@@ -4,6 +4,7 @@ package com.example.societysim.buildings;
 import com.example.societysim.IPlantable;
 import com.example.societysim.ItemStack;
 import com.example.societysim.Tickable;
+import com.example.societysim.Tooltip;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 
@@ -68,6 +69,37 @@ public class Farm extends Building implements Tickable {
         lastPlantedTick = 60; // Show indicator for 60 ticks
 
         return true;
+    }
+
+     /* ITooltipProvider override:
+     * Create a specialized tooltip for farms with crop information.
+     */
+    @Override
+    public Tooltip createTooltip(double mouseX, double mouseY) {
+        Tooltip tooltip = new Tooltip(mouseX + 10, mouseY);
+
+        // Add the building name
+        tooltip.addLine(getName());
+
+        // Add crop type information
+        tooltip.addLine("Crop: " + cropType.getProduceItem().getDisplayName());
+
+        // Add status information with appropriate coloring
+        if (hasProduceReady()) {
+            tooltip.addLine("Status: Ready to harvest");
+            tooltip.addLine("Produce: " + produceStock);
+        } else if (isGrowing()) {
+            tooltip.addLine("Status: Growing");
+            tooltip.addLine(String.format("Progress: %.1f%%", getGrowthFraction() * 100));
+        } else {
+            tooltip.addLine("Status: Ready for planting");
+        }
+
+        // Yield information
+        tooltip.addLine("Yield: " + cropType.getProducePerBatch() + " produce + " +
+                cropType.getSeedReturnPerBatch() + " seeds");
+
+        return tooltip;
     }
 
     /**

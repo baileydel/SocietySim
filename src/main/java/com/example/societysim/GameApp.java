@@ -15,7 +15,6 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
-import javafx.scene.text.Text;
 import javafx.stage.Stage;
 
 import java.time.Duration;
@@ -142,9 +141,7 @@ public class GameApp extends Application {
 
             // Select villager
             for (Villager v : villagers) {
-                double cx = v.getX() + v.getSize() / 2;
-                double cy = v.getY() + v.getSize() / 2;
-                if (Math.hypot(wx - cx, wy - cy) <= v.getSize() / 2) {
+                if (v.isMouseOver(e.getX(), e.getY(), camera)) {
                     selectedVillager = v;
                     return;
                 }
@@ -153,8 +150,7 @@ public class GameApp extends Application {
             // Select building
             for (Village vil : villages) {
                 for (Building b : vil.getBuildings()) {
-                    if (wx >= b.getX() && wx <= b.getX() + b.getWidth()
-                            && wy >= b.getY() && wy <= b.getY() + b.getHeight()) {
+                    if (b.isMouseOver(e.getX(), e.getY(), camera)) {
                         selectedBuilding = b;
 
                         // If the building is a farm, assign farmers to work there
@@ -178,8 +174,7 @@ public class GameApp extends Application {
 
             // Select village
             for (Village vil : villages) {
-                if (wx >= vil.getX() && wx <= vil.getX() + vil.getSize()
-                        && wy >= vil.getY() && wy <= vil.getY() + vil.getSize()) {
+                if (vil.isMouseOver(e.getX(), e.getY(), camera)) {
                     selectedVillage = vil;
                     return;
                 }
@@ -298,10 +293,8 @@ public class GameApp extends Application {
         if (selectedBuilding != null) drawSelection(gc, selectedBuilding);
         camera.end(gc);
 
-        // tooltips
-        for (Village vil : villages) drawTooltipIfHover(gc, vil);
-        for (Building b : getAllBuildings()) drawBuildingTooltipIfHover(gc, b);
-        for (Villager v : villagers) drawVillagerTooltipIfHover(gc, v);
+        // Check for tooltips and render them
+        checkAndRenderTooltips(gc);
 
         // info panels
         drawInfoPanels(gc);
@@ -332,6 +325,38 @@ public class GameApp extends Application {
     }
 
     /**
+     * Checks all tooltip providers to see if the mouse is over them,
+     * and renders the appropriate tooltip if found.
+     */
+    private void checkAndRenderTooltips(GraphicsContext gc) {
+        // Check villages first (lowest priority)
+        for (Village village : villages) {
+            if (village.isMouseOver(mouseX, mouseY, camera)) {
+                village.createTooltip(mouseX, mouseY).render(gc);
+                return; // Only show one tooltip at a time
+            }
+        }
+
+        // Check buildings
+        for (Village village : villages) {
+            for (Building building : village.getBuildings()) {
+                if (building.isMouseOver(mouseX, mouseY, camera)) {
+                    building.createTooltip(mouseX, mouseY).render(gc);
+                    return;
+                }
+            }
+        }
+
+        // Check villagers (highest priority)
+        for (Villager villager : villagers) {
+            if (villager.isMouseOver(mouseX, mouseY, camera)) {
+                villager.createTooltip(mouseX, mouseY).render(gc);
+                return;
+            }
+        }
+    }
+
+    /**
      * Gets all buildings from all villages.
      */
     private List<Building> getAllBuildings() {
@@ -358,95 +383,6 @@ public class GameApp extends Application {
         gc.setStroke(Color.CYAN);
         gc.setLineWidth(2.0 / camera.getScale());
         gc.strokeRect(b.getX(), b.getY(), b.getWidth(), b.getHeight());
-    }
-
-    private void drawTooltipIfHover(GraphicsContext gc, Village vil) {
-        double sx = vil.getX() * camera.getScale() + camera.getOffsetX();
-        double sy = vil.getY() * camera.getScale() + camera.getOffsetY();
-        double ss = vil.getSize() * camera.getScale();
-        if (mouseX >= sx && mouseX <= sx + ss && mouseY >= sy && mouseY <= sy + ss) {
-            long count = villagers.stream().filter(v ->
-                            v.isAlive()
-                                    && v.getX() >= vil.getX()
-                                    && v.getX() <= vil.getX() + vil.getSize()
-                                    && v.getY() >= vil.getY()
-                                    && v.getY() <= vil.getY() + vil.getSize())
-                    .count();
-            String info = String.format("%s\nEntities: %d\nSize: %.0f",
-                    vil.getName(), count, vil.getSize());
-            drawTooltip(gc, info, mouseX, mouseY);
-        }
-    }
-
-    private void drawBuildingTooltipIfHover(GraphicsContext gc, Building b) {
-        double sx = b.getX() * camera.getScale() + camera.getOffsetX();
-        double sy = b.getY() * camera.getScale() + camera.getOffsetY();
-        double sw = b.getWidth() * camera.getScale();
-        double sh = b.getHeight() * camera.getScale();
-
-        if (mouseX >= sx && mouseX <= sx + sw && mouseY >= sy && mouseY <= sy + sh) {
-            StringBuilder info = new StringBuilder(b.getName());
-
-            if (b instanceof Farm) {
-                Farm farm = (Farm) b;
-                IPlantable crop = farm.getCropType();
-
-                info.append("\nCrop: ").append(crop.getProduceItem().getDisplayName());
-
-                if (farm.hasProduceReady()) {
-                    info.append("\nStatus: Ready to harvest");
-                    info.append("\nProduce: ").append(farm.getProduceStock());
-                } else if (farm.isGrowing()) {
-                    info.append("\nStatus: Growing");
-                    info.append(String.format("\nProgress: %.1f%%", farm.getGrowthFraction() * 100));
-                } else {
-                    info.append("\nStatus: Ready for planting");
-                }
-            }
-
-            drawTooltip(gc, info.toString(), mouseX, mouseY);
-        }
-    }
-
-    private void drawVillagerTooltipIfHover(GraphicsContext gc, Villager v) {
-        double sx = v.getX() * camera.getScale() + camera.getOffsetX();
-        double sy = v.getY() * camera.getScale() + camera.getOffsetY();
-        double ss = v.getSize() * camera.getScale();
-
-        if (mouseX >= sx && mouseX <= sx + ss && mouseY >= sy && mouseY <= sy + ss) {
-            StringBuilder info = new StringBuilder("Villager");
-            info.append("\nRole: ").append(v.getRole());
-
-            Task task = v.getTask();
-            if (task != null) {
-                info.append("\nTask: ").append(task.getName());
-                info.append(String.format("\nProgress: %.1f%%", task.getProgressFraction() * 100));
-            } else {
-                info.append("\nIdle");
-            }
-
-            drawTooltip(gc, info.toString(), mouseX, mouseY);
-        }
-    }
-
-    private void drawTooltip(GraphicsContext gc, String info, double tx, double ty) {
-        String[] lines = info.split("\\n");
-        Text t = new Text(lines[0]);
-        t.setFont(gc.getFont());
-        double tw = 0;
-        for (String l : lines) {
-            tw = Math.max(tw, new Text(l).getLayoutBounds().getWidth());
-        }
-        double th = lines.length * (t.getLayoutBounds().getHeight() + 2);
-
-        gc.setFill(Color.web("#000000CC"));
-        gc.fillRect(tx + 10, ty - th, tw + 10, th + 6);
-        gc.setFill(Color.WHITE);
-        double y = ty - th + 6;
-        for (String l : lines) {
-            gc.fillText(l, tx + 15, y);
-            y += t.getLayoutBounds().getHeight() + 2;
-        }
     }
 
     private void drawInfoPanels(GraphicsContext gc) {

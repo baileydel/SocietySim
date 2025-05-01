@@ -4,11 +4,14 @@ package com.example.societysim.buildings;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.example.societysim.ITooltipProvider;
 import com.example.societysim.Tickable;
+import com.example.societysim.Tooltip;
+import com.example.societysim.engine.Camera;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 
-public class Village implements Tickable {
+public class Village implements Tickable, ITooltipProvider {
     private final String name;
     private final double x, y, size;
     private int population;
@@ -38,6 +41,45 @@ public class Village implements Tickable {
         for (Building b : buildings) {
             b.tick();                   // farms & others update too
         }
+    }
+
+
+    public boolean isMouseOver(double mouseX, double mouseY, Camera camera) {
+        // Convert screen coordinates to world coordinates
+        double worldX = camera.screenToWorldX(mouseX);
+        double worldY = camera.screenToWorldY(mouseY);
+
+        // Check if within village bounds but not inside any building
+        boolean insideVillage = worldX >= x && worldX <= x + size &&
+                worldY >= y && worldY <= y + size;
+
+        if (!insideVillage) return false;
+
+        // Check if mouse is over any building in the village
+        for (Building building : buildings) {
+            if (building.isMouseOver(mouseX, mouseY, camera)) {
+                return false; // Let the building handle the tooltip
+            }
+        }
+
+        return true; // Inside village but not inside any building
+    }
+
+    /**
+     * ITooltipProvider implementation:
+     * Create a tooltip for this village.
+     */
+
+    public Tooltip createTooltip(double mouseX, double mouseY) {
+        Tooltip tooltip = new Tooltip(mouseX + 10, mouseY);
+
+        // Basic village info
+        tooltip.addLine(name);
+        tooltip.addLine("Population: " + population);
+        tooltip.addLine("Buildings: " + buildings.size());
+        tooltip.addLine(String.format("Size: %.0f", size));
+
+        return tooltip;
     }
 
     public void render(GraphicsContext gc) {

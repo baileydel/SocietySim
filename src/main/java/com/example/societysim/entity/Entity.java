@@ -1,7 +1,10 @@
 package com.example.societysim.entity;
 
 import com.example.societysim.Inventory;
+import com.example.societysim.ITooltipProvider;
 import com.example.societysim.Tickable;
+import com.example.societysim.Tooltip;
+import com.example.societysim.engine.Camera;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 import javafx.geometry.Point2D;
@@ -11,8 +14,9 @@ import java.util.List;
 /**
  * Base game entity. Tracks unique ID, position, inventory, basic movement,
  * path history, and per-tick lifecycle, including predicted future path.
+ * Implements ITooltipProvider for consistent tooltip behavior.
  */
-public abstract class Entity implements Tickable {
+public abstract class Entity implements Tickable, ITooltipProvider {
     private static long nextId = 0;
     private final long id;
     protected double x, y;
@@ -55,7 +59,7 @@ public abstract class Entity implements Tickable {
         path.add(new Point2D(x, y));
     }
 
-    /** Access the entity’s inventory. */
+    /** Access the entity's inventory. */
     public Inventory getInventory() { return inventory; }
 
     /**
@@ -148,4 +152,38 @@ public abstract class Entity implements Tickable {
      */
     @Override
     public abstract void tick();
+
+    /**
+     * Renders this entity. Subclasses should override to implement specific rendering.
+     */
+    public abstract void render(GraphicsContext gc);
+
+    /**
+     * ITooltipProvider implementation:
+     * Base implementation of isMouseOver for entities.
+     * Default behavior assumes a square/rectangular shape.
+     * Subclasses might override for different shapes.
+     */
+    @Override
+    public boolean isMouseOver(double mouseX, double mouseY, Camera camera) {
+        // Convert screen coordinates to world coordinates
+        double worldX = camera.screenToWorldX(mouseX);
+        double worldY = camera.screenToWorldY(mouseY);
+
+        // This is just a base implementation.
+        // Subclasses should provide more specific bounds checking.
+        return false;
+    }
+
+    /**
+     * ITooltipProvider implementation:
+     * Create a tooltip with entity information.
+     * Subclasses should override to provide specific tooltip content.
+     */
+    @Override
+    public Tooltip createTooltip(double mouseX, double mouseY) {
+        // Create a basic tooltip with entity ID
+        return new Tooltip(mouseX + 10, mouseY)
+                .addLine("Entity #" + id);
+    }
 }

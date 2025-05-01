@@ -4,6 +4,7 @@ import com.example.societysim.*;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
 import com.example.societysim.buildings.Village;
+import com.example.societysim.engine.Camera;
 import com.example.societysim.tasks.HarvestTask;
 import com.example.societysim.tasks.PlantTask;
 import com.example.societysim.tasks.Task;
@@ -380,6 +381,58 @@ public class Villager extends Entity {
         }
     }
 
+    @Override
+    public boolean isMouseOver(double mouseX, double mouseY, Camera camera) {
+        // Convert screen coordinates to world coordinates
+        double worldX = camera.screenToWorldX(mouseX);
+        double worldY = camera.screenToWorldY(mouseY);
+
+        // Calculate distance from center of villager circle
+        double centerX = x + size / 2;
+        double centerY = y + size / 2;
+        double distance = Math.hypot(worldX - centerX, worldY - centerY);
+
+        // Is the mouse within the circle?
+        return distance <= size / 2;
+    }
+
+    /**
+     * ITooltipProvider implementation:
+     * Create a detailed tooltip for this villager.
+     */
+    @Override
+    public Tooltip createTooltip(double mouseX, double mouseY) {
+        Tooltip tooltip = new Tooltip(mouseX + 10, mouseY);
+
+        // Basic info
+        tooltip.addLine("Villager");
+        tooltip.addLine("Role: " + role);
+
+        // Task info
+        if (currentTask != null) {
+            tooltip.addLine("Task: " + currentTask.getName());
+            tooltip.addLine(String.format("Progress: %.1f%%",
+                    currentTask.getProgressFraction() * 100));
+
+            // Location task status
+            if (currentTask.hasRequiredLocation()) {
+                if (currentTask.isAtRequiredLocation(this)) {
+                    tooltip.addLine("At required location");
+                } else {
+                    tooltip.addLine("Moving to required location");
+                }
+            }
+        } else {
+            tooltip.addLine("Idle");
+        }
+
+        // Stats (optional - can be omitted for a more concise tooltip)
+        tooltip.addLine(String.format("Health: %.0f%%", health));
+        tooltip.addLine(String.format("Hunger: %.0f%%", hunger));
+
+        return tooltip;
+    }
+
     /**
      * Checks if this villager is at the specified building.
      */
@@ -390,6 +443,7 @@ public class Villager extends Entity {
                 && getY() <= building.getY() + building.getHeight();
     }
 
+    @Override
     public void render(GraphicsContext gc) {
         if (!alive) return;
 
