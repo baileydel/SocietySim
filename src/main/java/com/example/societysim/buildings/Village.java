@@ -1,21 +1,21 @@
-// src/main/java/com/example/societysim/Village.java
 package com.example.societysim.buildings;
 
 import java.util.ArrayList;
 import java.util.List;
 
-import com.example.societysim.ITooltipProvider;
 import com.example.societysim.Tickable;
-import com.example.societysim.Tooltip;
-import com.example.societysim.engine.Camera;
+import com.example.societysim.entity.Villager;
+import com.example.societysim.job.JobManager;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 
-public class Village implements Tickable, ITooltipProvider {
+public class Village implements Tickable {
     private final String name;
     private final double x, y, size;
     private int population;
     private final List<Building> buildings = new ArrayList<>();
+    private final List<Villager> villagers = new ArrayList<>();
+    private final JobManager jobManager;
 
     public Village(String name, double x, double y, double size, int initialPopulation) {
         this.name       = name;
@@ -23,6 +23,9 @@ public class Village implements Tickable, ITooltipProvider {
         this.y          = y;
         this.size       = size;
         this.population = initialPopulation;
+
+        // Create job manager for this village
+        this.jobManager = new JobManager(this);
     }
 
     /** Add any building (Farm, House, etc.) here. */
@@ -35,51 +38,57 @@ public class Village implements Tickable, ITooltipProvider {
         return buildings;
     }
 
-    @Override
-    public void tick() {
-        population++;                    // legacy growth
-        for (Building b : buildings) {
-            b.tick();                   // farms & others update too
+    /**
+     * Adds a villager to this village.
+     *
+     * @param villager the villager to add
+     */
+    public void addVillager(Villager villager) {
+        if (!villagers.contains(villager)) {
+            villagers.add(villager);
         }
-    }
-
-
-    public boolean isMouseOver(double mouseX, double mouseY, Camera camera) {
-        // Convert screen coordinates to world coordinates
-        double worldX = camera.screenToWorldX(mouseX);
-        double worldY = camera.screenToWorldY(mouseY);
-
-        // Check if within village bounds but not inside any building
-        boolean insideVillage = worldX >= x && worldX <= x + size &&
-                worldY >= y && worldY <= y + size;
-
-        if (!insideVillage) return false;
-
-        // Check if mouse is over any building in the village
-        for (Building building : buildings) {
-            if (building.isMouseOver(mouseX, mouseY, camera)) {
-                return false; // Let the building handle the tooltip
-            }
-        }
-
-        return true; // Inside village but not inside any building
     }
 
     /**
-     * ITooltipProvider implementation:
-     * Create a tooltip for this village.
+     * Removes a villager from this village.
+     *
+     * @param villager the villager to remove
+     * @return true if the villager was removed
      */
+    public boolean removeVillager(Villager villager) {
+        return villagers.remove(villager);
+    }
 
-    public Tooltip createTooltip(double mouseX, double mouseY) {
-        Tooltip tooltip = new Tooltip(mouseX + 10, mouseY);
+    /**
+     * Gets all villagers in this village.
+     *
+     * @return list of villagers
+     */
+    public List<Villager> getVillagers() {
+        return new ArrayList<>(villagers);
+    }
 
-        // Basic village info
-        tooltip.addLine(name);
-        tooltip.addLine("Population: " + population);
-        tooltip.addLine("Buildings: " + buildings.size());
-        tooltip.addLine(String.format("Size: %.0f", size));
+    /**
+     * Gets the job manager for this village.
+     *
+     * @return the job manager
+     */
+    public JobManager getJobManager() {
+        return jobManager;
+    }
 
-        return tooltip;
+    @Override
+    public void tick() {
+        // Tick the job manager
+        jobManager.tick();
+
+        // Tick buildings
+        for (Building b : buildings) {
+            b.tick();
+        }
+
+        // Legacy population growth (will be replaced by proper demographic system)
+        population++;
     }
 
     public void render(GraphicsContext gc) {

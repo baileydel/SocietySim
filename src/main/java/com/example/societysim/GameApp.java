@@ -5,6 +5,10 @@ import com.example.societysim.buildings.Farm;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.engine.*;
 import com.example.societysim.entity.Villager;
+import com.example.societysim.job.BakerJob;
+import com.example.societysim.job.FarmerJob;
+import com.example.societysim.job.Job;
+import com.example.societysim.job.JobManager;
 import com.example.societysim.tasks.Task;
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
@@ -20,6 +24,7 @@ import javafx.stage.Stage;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 public class GameApp extends Application {
     // Simulation & timing
@@ -60,13 +65,7 @@ public class GameApp extends Application {
         return currentFarmTaskMode;
     }
 
-    /**
-     * Sets the current farm task mode.
-     * @param mode the FarmTaskMode to set
-     */
-    public static void setFarmTaskMode(FarmTaskMode mode) {
-        currentFarmTaskMode = mode;
-    }
+
 
     @Override
     public void start(Stage stage) {
@@ -174,10 +173,7 @@ public class GameApp extends Application {
 
             // Select village
             for (Village vil : villages) {
-                if (vil.isMouseOver(e.getX(), e.getY(), camera)) {
-                    selectedVillage = vil;
-                    return;
-                }
+
             }
 
             // Click on empty space - deselect everything
@@ -331,10 +327,7 @@ public class GameApp extends Application {
     private void checkAndRenderTooltips(GraphicsContext gc) {
         // Check villages first (lowest priority)
         for (Village village : villages) {
-            if (village.isMouseOver(mouseX, mouseY, camera)) {
-                village.createTooltip(mouseX, mouseY).render(gc);
-                return; // Only show one tooltip at a time
-            }
+
         }
 
         // Check buildings
@@ -356,16 +349,6 @@ public class GameApp extends Application {
         }
     }
 
-    /**
-     * Gets all buildings from all villages.
-     */
-    private List<Building> getAllBuildings() {
-        List<Building> allBuildings = new ArrayList<>();
-        for (Village village : villages) {
-            allBuildings.addAll(village.getBuildings());
-        }
-        return allBuildings;
-    }
 
     private void drawSelection(GraphicsContext gc, Village vil) {
         gc.setStroke(Color.YELLOW);
@@ -385,6 +368,26 @@ public class GameApp extends Application {
         gc.strokeRect(b.getX(), b.getY(), b.getWidth(), b.getHeight());
     }
 
+    // Add a method to change a villager's job through UI
+    private void changeVillagerJob(Villager villager, Class<? extends Job> jobClass) {
+        if (villager == null) return;
+
+        // Find the village this villager belongs to
+        Village village = null;
+        for (Village v : villages) {
+            if (villager.getX() >= v.getX() && villager.getX() <= v.getX() + v.getSize() &&
+                    villager.getY() >= v.getY() && villager.getY() <= v.getY() + v.getSize()) {
+                village = v;
+                break;
+            }
+        }
+
+        if (village != null) {
+            JobManager jobManager = village.getJobManager();
+            jobManager.assignJob(villager, jobClass);
+        }
+    }
+
     private void drawInfoPanels(GraphicsContext gc) {
         int px = 10, py = 120; // Starting position adjusted for farm mode text
         if (selectedBuilding != null) drawBuildingPanel(gc, px, py);
@@ -392,20 +395,78 @@ public class GameApp extends Application {
         else if (selectedVillage != null) drawVillagePanel(gc, px, py);
     }
 
+    private void addJobChangeButtons(GraphicsContext gc, int px, int py) {
+        int buttonWidth = 80;
+        int buttonHeight = 25;
+        int buttonY = py + 310; // Below the existing panel
+
+        // Draw background for buttons
+        gc.setFill(Color.web("#222222CC"));
+        gc.fillRect(px, buttonY - 30, 280, 90);
+
+        gc.setFill(Color.WHITE);
+        gc.fillText("Change Job:", px + 10, buttonY - 10);
+
+        // Farmer button
+        gc.setFill(Color.FORESTGREEN);
+        gc.fillRect(px + 10, buttonY, buttonWidth, buttonHeight);
+        gc.setFill(Color.WHITE);
+        gc.fillText("Farmer", px + 25, buttonY + 17);
+
+        // Baker button
+        gc.setFill(Color.SANDYBROWN);
+        gc.fillRect(px + 100, buttonY, buttonWidth, buttonHeight);
+        gc.setFill(Color.WHITE);
+        gc.fillText("Baker", px + 120, buttonY + 17);
+
+        // Unemployed button
+        gc.setFill(Color.GRAY);
+        gc.fillRect(px + 190, buttonY, buttonWidth, buttonHeight);
+        gc.setFill(Color.WHITE);
+        gc.fillText("Unemployed", px + 195, buttonY + 17);
+
+        // In the mouse click handler for the canvas:
+        // if (selectedVillager != null) {
+        //    // Check if clicking on job buttons
+        //    if (mouseY >= buttonY && mouseY <= buttonY + buttonHeight) {
+        //        if (mouseX >= px + 10 && mouseX <= px + 10 + buttonWidth) {
+        //            changeVillagerJob(selectedVillager, FarmerJob.class);
+        //            return;
+        //        }
+        //        if (mouseX >= px + 100 && mouseX <= px + 100 + buttonWidth) {
+        //            changeVillagerJob(selectedVillager, BakerJob.class);
+        //            return;
+        //        }
+        //        if (mouseX >= px + 190 && mouseX <= px + 190 + buttonWidth) {
+        //            selectedVillager.setJob(null); // Remove job
+        //            return;
+        //        }
+        //    }
+        // }
+    }
+
     private void drawVillagePanel(GraphicsContext gc, int px, int py) {
-        gc.setFill(Color.web("#222222CC")); gc.fillRect(px, py, 200, 100);
+        gc.setFill(Color.web("#222222CC")); gc.fillRect(px, py, 200, 160);
         gc.setFill(Color.WHITE);
         gc.fillText("Village: " + selectedVillage.getName(), px + 10, py + 20);
-        long cnt = villagers.stream().filter(v ->
-                        v.isAlive()
-                                && v.getX() >= selectedVillage.getX()
-                                && v.getX() <= selectedVillage.getX() + selectedVillage.getSize()
-                                && v.getY() >= selectedVillage.getY()
-                                && v.getY() <= selectedVillage.getY() + selectedVillage.getSize())
-                .count();
-        gc.fillText("Entities: " + cnt, px + 10, py + 40);
-        gc.fillText(String.format("Size: %.0f", selectedVillage.getSize()), px + 10, py + 60);
-        gc.fillText("Buildings: " + selectedVillage.getBuildings().size(), px + 10, py + 80);
+        gc.fillText("Population: " + selectedVillage.getPopulation(), px + 10, py + 40);
+        gc.fillText("Buildings: " + selectedVillage.getBuildings().size(), px + 10, py + 60);
+
+        // Job statistics from job manager
+        JobManager jobManager = selectedVillage.getJobManager();
+        int y = py + 80;
+
+        gc.fillText("Jobs:", px + 10, y); y += 20;
+        Map<String, Integer> jobCounts = jobManager.getJobCounts();
+
+        for (Map.Entry<String, Integer> entry : jobCounts.entrySet()) {
+            String jobTitle = entry.getKey();
+            int count = entry.getValue();
+
+            if (count > 0) {
+                gc.fillText(jobTitle + ": " + count, px + 20, y); y += 20;
+            }
+        }
     }
 
     private void drawBuildingPanel(GraphicsContext gc, int px, int py) {
@@ -459,45 +520,56 @@ public class GameApp extends Application {
     }
 
     private void drawVillagerPanel(GraphicsContext gc, int px, int py) {
-        gc.setFill(Color.web("#222222CC")); gc.fillRect(px, py, 260, 280);
+        gc.setFill(Color.web("#222222CC")); gc.fillRect(px, py, 280, 300);
         gc.setFill(Color.WHITE);
         int y = py + 20;
         gc.fillText("Villager Details:", px + 10, y); y += 20;
-        gc.fillText("Role: " + selectedVillager.getRole(), px + 10, y); y += 20;
-        gc.fillText(String.format("Age: %.1f yrs", selectedVillager.getAgeYears()), px + 10, y);
-        y += 20;
 
-        // Show current task if any
+        // Show job information
+        Job job = selectedVillager.getCurrentJob();
+        if (job != null) {
+            gc.fillText("Job: " + job.getTitle(), px + 10, y); y += 20;
+            gc.fillText(job.getDescription(), px + 10, y); y += 20;
+            gc.fillText("Level: " + job.getLevel(), px + 10, y); y += 20;
+            gc.fillText("Experience: " + job.getExperience() + "/100", px + 10, y); y += 20;
+            gc.fillText("Tasks Completed: " + job.getTasksCompleted(), px + 10, y); y += 20;
+
+            // Job-specific bonuses
+            if (job instanceof FarmerJob) {
+                FarmerJob farmerJob = (FarmerJob) job;
+                gc.fillText("Planting Speed: +" + (int)(farmerJob.getPlantingSpeedBonus() * 100) + "%", px + 10, y); y += 20;
+                gc.fillText("Harvesting Speed: +" + (int)(farmerJob.getHarvestingSpeedBonus() * 100) + "%", px + 10, y); y += 20;
+                gc.fillText("Seed Yield: +" + (int)(farmerJob.getSeedYieldBonus() * 100) + "%", px + 10, y); y += 20;
+            } else if (job instanceof BakerJob) {
+                BakerJob bakerJob = (BakerJob) job;
+                gc.fillText("Baking Speed: +" + (int)(bakerJob.getBakingSpeedBonus() * 100) + "%", px + 10, y); y += 20;
+                gc.fillText("Wheat Efficiency: +" + (int)(bakerJob.getWheatEfficiencyBonus() * 100) + "%", px + 10, y); y += 20;
+                gc.fillText("Bread Quality: +" + (int)(bakerJob.getBreadQualityBonus() * 100) + "%", px + 10, y); y += 20;
+            }
+        } else {
+            gc.fillText("Job: Unemployed", px + 10, y); y += 20;
+        }
+
+        // Current task
         Task task = selectedVillager.getTask();
         if (task != null) {
             gc.setFill(Color.LIGHTGREEN);
-            gc.fillText("Task: " + task.getName(), px + 10, y);
-            y += 20;
-            gc.fillText(String.format("Progress: %.1f%%",
-                            task.getProgressFraction() * 100),
-                    px + 10, y);
-            y += 20;
-
-            // For location tasks, show if at required location
-            if (task.hasRequiredLocation()) {
-                if (task.isAtRequiredLocation(selectedVillager)) {
-                    gc.setFill(Color.LIGHTGREEN);
-                    gc.fillText("At required location", px + 10, y);
-                } else {
-                    gc.setFill(Color.ORANGE);
-                    gc.fillText("Moving to required location", px + 10, y);
-                }
-                y += 20;
-            }
+            gc.fillText("Task: " + task.getName(), px + 10, y); y += 20;
+            gc.fillText(String.format("Progress: %.1f%%", task.getProgressFraction() * 100), px + 10, y); y += 20;
+        } else {
+            gc.setFill(Color.LIGHTYELLOW);
+            gc.fillText("No active task", px + 10, y); y += 20;
         }
 
+        // Rest of villager details...
         gc.setFill(Color.WHITE);
-        y += 20;
+        gc.fillText(String.format("Age: %.1f yrs", selectedVillager.getAgeYears()), px + 10, y); y += 20;
         gc.fillText(String.format("Health: %.1f", selectedVillager.getHealth()), px + 10, y); y += 20;
         gc.fillText(String.format("Hunger: %.1f", selectedVillager.getHunger()), px + 10, y); y += 20;
         gc.fillText(String.format("Stamina: %.1f", selectedVillager.getStamina()), px + 10, y); y += 20;
         gc.fillText(String.format("Happiness: %.1f", selectedVillager.getHappiness()), px + 10, y); y += 20;
 
+        // Inventory
         gc.fillText("Inventory:", px + 10, y); y += 20;
         for (ItemStack stack : selectedVillager.getInventory().getStacks()) {
             gc.fillText(stack.toString(), px + 10, y); y += 20;

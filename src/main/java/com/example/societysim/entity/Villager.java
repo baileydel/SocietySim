@@ -5,6 +5,7 @@ import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.engine.Camera;
+import com.example.societysim.job.Job;
 import com.example.societysim.tasks.HarvestTask;
 import com.example.societysim.tasks.PlantTask;
 import com.example.societysim.tasks.Task;
@@ -28,6 +29,8 @@ public class Villager extends Entity {
     // Home village & role
     private final Village home;
     private String role;
+
+    private Job currentJob;
 
     // Stats & status
     private boolean alive = true;
@@ -60,8 +63,42 @@ public class Villager extends Entity {
         this.role = role;
     }
 
+    /**
+     * Gets the current job title of this villager.
+     *
+     * @return the job title, or "Unemployed" if no job is assigned
+     */
     public String getRole() {
-        return role;
+        return currentJob != null ? currentJob.getTitle() : "Unemployed";
+    }
+
+    /**
+     * Sets the villager's job.
+     * This will replace any existing job.
+     *
+     * @param job the new job to assign
+     */
+    public void setJob(Job job) {
+        // Clean up existing job if any
+        if (currentJob != null) {
+            currentJob = null;
+        }
+
+        // Assign new job
+        this.currentJob = job;
+        if (job != null) {
+            job.assignTo(this);
+        }
+    }
+
+
+    /**
+     * Gets the villager's current job.
+     *
+     * @return the current job, or null if none
+     */
+    public Job getCurrentJob() {
+        return currentJob;
     }
 
     public int getAge() {
@@ -95,6 +132,8 @@ public class Villager extends Entity {
     public double getHappiness() {
         return happiness;
     }
+
+
 
     /**
      * Attempts to assign a planting task to this villager at the specified farm.
@@ -242,9 +281,19 @@ public class Villager extends Entity {
 
     /**
      * Assigns a task to this villager, interrupting any current task.
+     * If the villager has a job, the job will modify the task as appropriate.
      */
     public void assignTask(Task task) {
         if (currentTask != null) currentTask.interrupt();
+
+        // Set this villager as assigned to the task
+        task.setAssignedVillager(this);
+
+        // Allow job to modify task if applicable
+        if (currentJob != null) {
+            currentJob.modifyTask(task);
+        }
+
         this.currentTask = task;
     }
 
@@ -278,6 +327,10 @@ public class Villager extends Entity {
     public void tick() {
         if (!alive) return;
         age++;
+
+        if (currentJob != null) {
+            currentJob.tick();
+        }
 
         // —— Task logic ——
         if (currentTask != null) {
