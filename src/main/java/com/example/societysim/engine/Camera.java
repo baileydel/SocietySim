@@ -1,4 +1,4 @@
-package com.example.societysim.rendering;
+package com.example.societysim.engine;
 
 import org.joml.Matrix4f;
 import org.joml.Vector3f;

@@ -1,7 +1,7 @@
 package com.example.societysim;
 
 
-import com.example.societysim.rendering.Camera;
+import com.example.societysim.engine.Camera;
 
 /**
  * Interface for any game object that can display a tooltip.

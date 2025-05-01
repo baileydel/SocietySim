@@ -491,11 +491,14 @@ public class UIRenderer {
             shader.setUniform("projectionMatrix", projectionMatrix);
         }
 
+        float scale = 0.5f;
+        Vector4f white = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
+
         // Render FPS, TPS, and calendar information
-        textRenderer.renderText(String.format("FPS: %.1f", fps), 20, 20, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
-        textRenderer.renderText(String.format("TPS: %.1f", tps), 20, 40, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
-        textRenderer.renderText(calendar.getDateString() + " " + calendar.getTimeString(), 20, 60, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
-        textRenderer.renderText("Season: " + calendar.getSeason(), 20, 80, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+        textRenderer.renderText(String.format("FPS: %.1f", fps), 20, 20, scale, white);
+        textRenderer.renderText(String.format("TPS: %.1f", tps), 20, 40, scale, white);
+        textRenderer.renderText(calendar.getDateString() + " " + calendar.getTimeString(), 20, 60, scale, white);
+        textRenderer.renderText("Season: " + calendar.getSeason(), 20, 80, scale, white);
 
         // Render villager panel text
         if (selectedVillager != null) {
@@ -529,59 +532,63 @@ public class UIRenderer {
      * @param villager the villager to display information for
      */
     private void renderVillagerPanelText(float x, float y, Villager villager) {
+        float scale = 0.5f;
+        Vector4f white = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
+
+
         // Title
-        textRenderer.renderText("Villager Details:", x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+        textRenderer.renderText("Villager Details:", x, y, scale, white);
         y += 20;
 
         // Job information
         Job job = villager.getCurrentJob();
         if (job != null) {
-            textRenderer.renderText("Job: " + job.getTitle(), x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+            textRenderer.renderText("Job: " + job.getTitle(), x, y, scale, white);
             y += 20;
-            textRenderer.renderText(job.getDescription(), x, y, 0.8f, new Vector4f(0.9f, 0.9f, 0.9f, 1.0f));
+            textRenderer.renderText(job.getDescription(), x, y,scale, white);
             y += 20;
-            textRenderer.renderText("Level: " + job.getLevel(), x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+            textRenderer.renderText("Level: " + job.getLevel(), x, y, scale, white);
             y += 20;
-            textRenderer.renderText("Experience: " + job.getExperience() + "/100", x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+            textRenderer.renderText("Experience: " + job.getExperience() + "/100", x, y, scale, white);
             y += 20;
-            textRenderer.renderText("Tasks Completed: " + job.getTasksCompleted(), x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+            textRenderer.renderText("Tasks Completed: " + job.getTasksCompleted(), x, y, scale, white);
             y += 20;
         } else {
-            textRenderer.renderText("Job: Unemployed", x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+            textRenderer.renderText("Job: Unemployed", x, y, scale, white);
             y += 20;
         }
 
         // Current task
         if (villager.getTask() != null) {
-            textRenderer.renderText("Task: " + villager.getTask().getName(), x, y, 1.0f, new Vector4f(0.5f, 1.0f, 0.5f, 1.0f));
+            textRenderer.renderText("Task: " + villager.getTask().getName(), x, y, scale, white);
             y += 20;
-            textRenderer.renderText(String.format("Progress: %.1f%%", villager.getTask().getProgressFraction() * 100), x, y, 1.0f, new Vector4f(0.5f, 1.0f, 0.5f, 1.0f));
+            textRenderer.renderText(String.format("Progress: %.1f%%", villager.getTask().getProgressFraction() * 100), x, y, scale, white);
             y += 20;
         } else {
-            textRenderer.renderText("No active task", x, y, 1.0f, new Vector4f(1.0f, 1.0f, 0.5f, 1.0f));
+            textRenderer.renderText("No active task", x, y, scale, white);
             y += 20;
         }
 
         // Stats
-        textRenderer.renderText(String.format("Age: %.1f yrs", villager.getAgeYears()), x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+        textRenderer.renderText(String.format("Age: %.1f yrs", villager.getAgeYears()), x, y, scale, white);
         y += 20;
-        textRenderer.renderText(String.format("Health: %.1f", villager.getHealth()), x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+        textRenderer.renderText(String.format("Health: %.1f", villager.getHealth()), x, y, scale, white);
         y += 20;
-        textRenderer.renderText(String.format("Hunger: %.1f", villager.getHunger()), x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+        textRenderer.renderText(String.format("Hunger: %.1f", villager.getHunger()), x, y, scale, white);
         y += 20;
-        textRenderer.renderText(String.format("Stamina: %.1f", villager.getStamina()), x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+        textRenderer.renderText(String.format("Stamina: %.1f", villager.getStamina()), x, y, scale, white);
         y += 20;
-        textRenderer.renderText(String.format("Happiness: %.1f", villager.getHappiness()), x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+        textRenderer.renderText(String.format("Happiness: %.1f", villager.getHappiness()), x, y, scale, white);
         y += 20;
 
         // Inventory
-        textRenderer.renderText("Inventory:", x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+        textRenderer.renderText("Inventory:", x, y, scale, white);
         y += 20;
 
         // List inventory items
         for (int i = 0; i < villager.getInventory().getStacks().size(); i++) {
             textRenderer.renderText(villager.getInventory().getStacks().get(i).toString(),
-                    x, y, 0.9f, new Vector4f(0.9f, 0.9f, 0.9f, 1.0f));
+                    x, y, scale, white);
             y += 20;
         }
     }
@@ -594,56 +601,59 @@ public class UIRenderer {
      * @param building the building to display information for
      */
     private void renderBuildingPanelText(float x, float y, Building building) {
+        float scale = 0.5f;
+        Vector4f white = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
+
         // Building name
-        textRenderer.renderText("Building: " + building.getName(), x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+        textRenderer.renderText("Building: " + building.getName(), x, y, scale, white);
         y += 20;
 
         // Farm-specific information
         if (building instanceof Farm) {
             Farm farm = (Farm) building;
 
-            textRenderer.renderText("Crop: " + farm.getCropType().getProduceItem().getDisplayName(), x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+            textRenderer.renderText("Crop: " + farm.getCropType().getProduceItem().getDisplayName(), x, y, scale, white);
             y += 20;
 
             // Farm status with appropriate colors
             if (farm.hasProduceReady()) {
-                textRenderer.renderText("Status: Ready to harvest!", x, y, 1.0f, new Vector4f(1.0f, 0.84f, 0.0f, 1.0f));
+                textRenderer.renderText("Status: Ready to harvest!", x, y,  scale, white);
                 y += 20;
-                textRenderer.renderText("Produce: " + farm.getProduceStock(), x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+                textRenderer.renderText("Produce: " + farm.getProduceStock(), x, y,  scale, white);
                 y += 20;
                 int batches = (int)(farm.getProduceStock() / farm.getCropType().getProducePerBatch());
-                textRenderer.renderText("Batches: " + batches, x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+                textRenderer.renderText("Batches: " + batches, x, y,  scale, white);
                 y += 20;
             } else if (farm.isGrowing()) {
-                textRenderer.renderText("Status: Growing", x, y, 1.0f, new Vector4f(0.2f, 0.8f, 0.2f, 1.0f));
+                textRenderer.renderText("Status: Growing", x, y,  scale, white);
                 y += 20;
                 int planted = farm.getPlantedBatches();
                 int prog = farm.getGrowProgress();
                 int dur = farm.getCropType().getGrowDuration();
-                textRenderer.renderText("Planted: " + planted + " batch" + (planted == 1 ? "" : "es"), x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+                textRenderer.renderText("Planted: " + planted + " batch" + (planted == 1 ? "" : "es"), x, y,  scale, white);
                 y += 20;
                 textRenderer.renderText(String.format("Progress: %d / %d (%.1f%%)",
-                        prog, dur, farm.getGrowthFraction() * 100), x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+                        prog, dur, farm.getGrowthFraction() * 100), x, y,  scale, white);
                 y += 20;
             } else if (farm.canPlant()) {
-                textRenderer.renderText("Status: Ready for planting", x, y, 1.0f, new Vector4f(0.53f, 0.81f, 0.98f, 1.0f));
+                textRenderer.renderText("Status: Ready for planting", x, y,  scale, white);
                 y += 20;
-                textRenderer.renderText("Seeds needed: " + farm.getCropType().getSeedsPerBatch() + " per batch", x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+                textRenderer.renderText("Seeds needed: " + farm.getCropType().getSeedsPerBatch() + " per batch", x, y,  scale, white);
                 y += 20;
             }
 
             // Yield information
             textRenderer.renderText("Yield: " + farm.getCropType().getProducePerBatch() + " produce + " +
-                    farm.getCropType().getSeedReturnPerBatch() + " seeds", x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+                    farm.getCropType().getSeedReturnPerBatch() + " seeds", x, y,  scale, white);
             y += 20;
 
             // Controls info
             textRenderer.renderText("Left-click: Send farmers here", x, y, 0.9f, new Vector4f(0.75f, 0.75f, 0.75f, 1.0f));
 
         } else {
-            textRenderer.renderText("Standard building", x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+            textRenderer.renderText("Standard building", x, y,  scale, white);
             y += 20;
-            textRenderer.renderText("Click to assign workers", x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+            textRenderer.renderText("Click to assign workers", x, y,  scale, white);
         }
     }
 
@@ -655,15 +665,18 @@ public class UIRenderer {
      * @param village the village to display information for
      */
     private void renderVillagePanelText(float x, float y, Village village) {
-        textRenderer.renderText("Village: " + village.getName(), x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+        float scale = 0.5f;
+        Vector4f white = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
+
+        textRenderer.renderText("Village: " + village.getName(), x, y, scale, white);
         y += 20;
-        textRenderer.renderText("Population: " + village.getPopulation(), x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+        textRenderer.renderText("Population: " + village.getPopulation(), x, y, scale, white);
         y += 20;
-        textRenderer.renderText("Buildings: " + village.getBuildings().size(), x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+        textRenderer.renderText("Buildings: " + village.getBuildings().size(), x, y, scale, white);
         y += 20;
 
         // Job statistics
-        textRenderer.renderText("Jobs:", x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+        textRenderer.renderText("Jobs:", x, y, scale, white);
         y += 20;
 
         // For simplicity, we'll just show placeholder job stats
@@ -677,7 +690,7 @@ public class UIRenderer {
             int count = entry.getValue();
 
             if (count > 0) {
-                textRenderer.renderText(jobTitle + ": " + count, x + 10, y, 0.9f, new Vector4f(0.9f, 0.9f, 0.9f, 1.0f));
+                textRenderer.renderText(jobTitle + ": " + count, x + 10, y, scale, white);
                 y += 20;
             }
         }
@@ -691,11 +704,13 @@ public class UIRenderer {
     private void renderTooltipText(Tooltip tooltip) {
         if (tooltip.getLines().isEmpty()) return;
 
+        float scale = 0.5f;
+        Vector4f white = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
         float x = tooltip.getX() + 5; // Padding
         float y = tooltip.getY() + 15; // Padding + line height
 
         for (String line : tooltip.getLines()) {
-            textRenderer.renderText(line, x, y, 1.0f, new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+            textRenderer.renderText(line, x, y, scale, white);
             y += 20; // Line height + spacing
         }
     }

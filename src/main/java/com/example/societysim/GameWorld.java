@@ -1,4 +1,4 @@
-package com.example.societysim.rendering;
+package com.example.societysim;
 
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Village;

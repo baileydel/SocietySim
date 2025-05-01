@@ -7,20 +7,24 @@ import org.lwjgl.stb.STBTTBakedChar;
 import org.lwjgl.system.MemoryStack;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
+import java.nio.channels.Channels;
+import java.nio.channels.ReadableByteChannel;
+import java.nio.channels.SeekableByteChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
 import static org.lwjgl.opengl.GL11.*;
-import static org.lwjgl.opengl.GL12.*;
 import static org.lwjgl.opengl.GL13.*;
 import static org.lwjgl.opengl.GL15.*;
-import static org.lwjgl.opengl.GL20.*;
+import static org.lwjgl.opengl.GL20.glEnableVertexAttribArray;
+import static org.lwjgl.opengl.GL20.glVertexAttribPointer;
 import static org.lwjgl.opengl.GL30.*;
-import static org.lwjgl.stb.STBTruetype.*;
-import static org.lwjgl.system.MemoryUtil.*;
+import static org.lwjgl.stb.STBTruetype.stbtt_BakeFontBitmap;
+import static org.lwjgl.stb.STBTruetype.stbtt_GetBakedQuad;
 
 /**
  * Handles font loading and text rendering using OpenGL and STB TrueType.
@@ -41,30 +45,37 @@ public class TextRenderer {
     private int vaoId;
     private int vboId;
 
+    // Debug flag
+    private boolean initialized = false;
+    private String initErrorMessage = null;
+
     /**
      * Creates a new text renderer.
      */
     public TextRenderer() {
-        init();
+        try {
+            init();
+            initialized = true;
+        } catch (Exception e) {
+            initErrorMessage = "Error initializing TextRenderer: " + e.getMessage();
+            e.printStackTrace();
+        }
     }
 
     /**
      * Initializes the text renderer by loading a font and setting up OpenGL objects.
      */
-    private void init() {
-        try {
-            // Create custom shader for text rendering
-            shader = createTextShader();
+    private void init() throws Exception {
+        // Create custom shader for text rendering
+        shader = createTextShader();
 
-            // Load and bake font
-            loadFont("C:\\Users\\Bailey\\Desktop\\SocietySim\\src\\main\\resources\\Roboto-Black.ttf");
+        // Load and bake font
+        loadFont("fonts/arial.ttf"); // Try to load from resources folder
 
-            // Set up vertex arrays for text rendering
-            setupTextRendering();
-        } catch (Exception e) {
-            System.err.println("Error initializing TextRenderer: " + e.getMessage());
-            e.printStackTrace();
-        }
+        // Set up vertex arrays for text rendering
+        setupTextRendering();
+
+        System.out.println("TextRenderer initialized successfully");
     }
 
     /**
@@ -96,11 +107,9 @@ public class TextRenderer {
                         "\n" +
                         "uniform sampler2D fontTexture;\n" +
                         "uniform vec4 textColor;\n" +
-                        "uniform float smoothing;\n" +
                         "\n" +
                         "void main() {\n" +
-                        "    float distance = texture(fontTexture, fragTexCoord).r;\n" +
-                        "    float alpha = smoothstep(0.5 - smoothing, 0.5 + smoothing, distance);\n" +
+                        "    float alpha = texture(fontTexture, fragTexCoord).r;\n" +
                         "    outColor = vec4(textColor.rgb, textColor.a * alpha);\n" +
                         "}\n";
 
@@ -109,52 +118,129 @@ public class TextRenderer {
 
     /**
      * Loads a TrueType font and creates a texture atlas.
+     * Tries multiple locations to find the font file.
      *
      * @param fontPath the path to the font file
      * @throws IOException if the font cannot be loaded
      */
     private void loadFont(String fontPath) throws IOException {
-        // Load font file
-        Path path = Paths.get(fontPath);
-        byte[] fontData = Files.readAllBytes(path);
-        ByteBuffer fontBuffer = BufferUtils.createByteBuffer(fontData.length);
-        fontBuffer.put(fontData);
-        fontBuffer.flip();
+        ByteBuffer fontBuffer = null;
 
-        // Create bitmap buffer for the font atlas
-        ByteBuffer bitmap = BufferUtils.createByteBuffer(BITMAP_WIDTH * BITMAP_HEIGHT);
+        // Try multiple ways to load the font
+        try {
+            // Try to load from resources
+            try (InputStream is = getClass().getClassLoader().getResourceAsStream(fontPath)) {
+                if (is != null) {
+                    try (ReadableByteChannel channel = Channels.newChannel(is)) {
+                        fontBuffer = loadFromChannel(channel);
+                        System.out.println("Font loaded from resources: " + fontPath);
+                    }
+                }
+            }
 
-        // Create char data buffer
-        charData = STBTTBakedChar.malloc(NUM_CHARS);
+            // Try to load from file system if resource loading failed
+            if (fontBuffer == null) {
+                Path path = Paths.get(fontPath);
+                if (Files.exists(path)) {
+                    try (SeekableByteChannel channel = Files.newByteChannel(path)) {
+                        fontBuffer = loadFromChannel(channel);
+                        System.out.println("Font loaded from file system: " + fontPath);
+                    }
+                }
+            }
 
-        // Bake font bitmap
-        int result = stbtt_BakeFontBitmap(
-                fontBuffer,
-                24.0f,          // Font height in pixels
-                bitmap,
-                BITMAP_WIDTH,
-                BITMAP_HEIGHT,
-                FIRST_CHAR,     // First character to bake
-                charData        // Character data buffer
-        );
+            // Try with default system fonts if previous attempts failed
+            if (fontBuffer == null) {
+                String[] fallbackPaths = {
+                        "C:/Windows/Fonts/arial.ttf", // Windows
+                        "/System/Library/Fonts/Helvetica.ttc", // macOS
+                        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf" // Linux
+                };
 
-        if (result <= 0) {
-            throw new IOException("Failed to bake font bitmap");
+                for (String fallbackPath : fallbackPaths) {
+                    Path path = Paths.get(fallbackPath);
+                    if (Files.exists(path)) {
+                        try (SeekableByteChannel channel = Files.newByteChannel(path)) {
+                            fontBuffer = loadFromChannel(channel);
+                            System.out.println("Font loaded from system path: " + fallbackPath);
+                            break;
+                        } catch (Exception e) {
+                            // Try next path
+                        }
+                    }
+                }
+            }
+
+            // If still null, throw exception
+            if (fontBuffer == null) {
+                throw new IOException("Could not find or load a suitable font");
+            }
+
+            // Create bitmap buffer for the font atlas
+            ByteBuffer bitmap = BufferUtils.createByteBuffer(BITMAP_WIDTH * BITMAP_HEIGHT);
+
+            // Create char data buffer
+            charData = STBTTBakedChar.malloc(NUM_CHARS);
+
+            // Bake font bitmap
+            int result = stbtt_BakeFontBitmap(
+                    fontBuffer,
+                    28.0f,          // Font height in pixels - increased size
+                    bitmap,
+                    BITMAP_WIDTH,
+                    BITMAP_HEIGHT,
+                    FIRST_CHAR,     // First character to bake
+                    charData        // Character data buffer
+            );
+
+            if (result <= 0) {
+                throw new IOException("Failed to bake font bitmap, result: " + result);
+            }
+
+            System.out.println("Font baked successfully, chars baked: " + result);
+
+            // Create OpenGL texture for the font atlas
+            fontTextureId = glGenTextures();
+            glBindTexture(GL_TEXTURE_2D, fontTextureId);
+
+            // Set texture parameters - important for proper text rendering
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+            // Upload texture data
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RED, BITMAP_WIDTH, BITMAP_HEIGHT,
+                    0, GL_RED, GL_UNSIGNED_BYTE, bitmap);
+
+            // Unbind texture
+            glBindTexture(GL_TEXTURE_2D, 0);
+
+            // Debug - save atlas to file if needed
+            // saveAtlasToFile(bitmap, BITMAP_WIDTH, BITMAP_HEIGHT, "font_atlas.png");
+
+            System.out.println("Font texture created with ID: " + fontTextureId);
+        } catch (Exception e) {
+            throw new IOException("Failed to load font: " + e.getMessage(), e);
+        }
+    }
+
+    private ByteBuffer loadFromChannel(ReadableByteChannel channel) throws IOException {
+        ByteBuffer buffer = BufferUtils.createByteBuffer(8 * 1024);
+
+        int bytesRead;
+        while ((bytesRead = channel.read(buffer)) != -1) {
+            if (buffer.remaining() == 0) {
+                // Grow buffer if needed
+                ByteBuffer newBuffer = BufferUtils.createByteBuffer(buffer.capacity() * 2);
+                buffer.flip();
+                newBuffer.put(buffer);
+                buffer = newBuffer;
+            }
         }
 
-        // Create OpenGL texture for the font atlas
-        fontTextureId = glGenTextures();
-        glBindTexture(GL_TEXTURE_2D, fontTextureId);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_ALPHA, BITMAP_WIDTH, BITMAP_HEIGHT, 0, GL_ALPHA, GL_UNSIGNED_BYTE, bitmap);
-
-        // Set texture parameters
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-
-        // Unbind texture
-        glBindTexture(GL_TEXTURE_2D, 0);
+        buffer.flip();
+        return buffer;
     }
 
     /**
@@ -183,6 +269,8 @@ public class TextRenderer {
 
         // Unbind VAO
         glBindVertexArray(0);
+
+        System.out.println("Text rendering buffers set up successfully");
     }
 
     /**
@@ -195,157 +283,109 @@ public class TextRenderer {
      * @param color the text color (RGBA)
      */
     public void renderText(String text, float x, float y, float scale, Vector4f color) {
-        // Bind our shader
-        shader.bind();
+        // Check if initialized properly
+        if (!initialized) {
+            System.err.println("Cannot render text - TextRenderer not initialized: " + initErrorMessage);
+            return;
+        }
 
-        // Set color uniform
-        shader.setUniform("textColor", color);
+        if (text == null || text.isEmpty()) {
+            return;
+        }
 
-        // Set smoothing factor
-        shader.setUniform("smoothing", 0.1f);
+        try {
+            // Bind our shader
+            shader.bind();
 
-        // Activate texture unit 0
-        glActiveTexture(GL_TEXTURE0);
+            // Set color uniform
+            shader.setUniform("textColor", color);
 
-        // Bind texture
-        glBindTexture(GL_TEXTURE_2D, fontTextureId);
+            // Activate texture unit 0
+            glActiveTexture(GL_TEXTURE0);
 
-        // Set font texture uniform
-        shader.setUniform("fontTexture", 0);
+            // Bind texture
+            glBindTexture(GL_TEXTURE_2D, fontTextureId);
 
-        // Bind VAO
-        glBindVertexArray(vaoId);
+            // Set font texture uniform
+            shader.setUniform("fontTexture", 0);
 
-        // Enable alpha blending
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            // Bind VAO
+            glBindVertexArray(vaoId);
 
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            // Cursor position
-            FloatBuffer xpos = stack.floats(x);
-            FloatBuffer ypos = stack.floats(y);
+            // Enable alpha blending
+            glEnable(GL_BLEND);
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-            // Character quad
-            STBTTAlignedQuad q = STBTTAlignedQuad.mallocStack(stack);
+            try (MemoryStack stack = MemoryStack.stackPush()) {
+                // Cursor position
+                FloatBuffer xpos = stack.floats(x);
+                FloatBuffer ypos = stack.floats(y);
 
-            // Render each character
-            for (int i = 0; i < text.length(); i++) {
-                char c = text.charAt(i);
+                // Character quad
+                STBTTAlignedQuad q = STBTTAlignedQuad.mallocStack(stack);
 
-                // Skip characters outside the baked range
-                if (c < FIRST_CHAR || c >= FIRST_CHAR + NUM_CHARS) {
-                    continue;
-                }
-
-                // Get character quad
-                stbtt_GetBakedQuad(charData, BITMAP_WIDTH, BITMAP_HEIGHT, c - FIRST_CHAR, xpos, ypos, q, true);
-
-                // Apply scale
-                float x0 = q.x0() * scale;
-                float y0 = q.y0() * scale;
-                float x1 = q.x1() * scale;
-                float y1 = q.y1() * scale;
-
-                // Create vertex buffer
+                // Vertex buffer for the quad (4 vertices, 5 floats per vertex)
                 FloatBuffer vertices = stack.mallocFloat(4 * 5);
 
-                // Top-left vertex
-                vertices.put(x0).put(y0).put(0.0f);    // Position
-                vertices.put(q.s0()).put(q.t0());      // Texture coordinates
+                // Render each character
+                for (int i = 0; i < text.length(); i++) {
+                    char c = text.charAt(i);
 
-                // Top-right vertex
-                vertices.put(x1).put(y0).put(0.0f);
-                vertices.put(q.s1()).put(q.t0());
+                    // Skip characters outside the baked range
+                    if (c < FIRST_CHAR || c >= FIRST_CHAR + NUM_CHARS) {
+                        continue;
+                    }
 
-                // Bottom-right vertex
-                vertices.put(x1).put(y1).put(0.0f);
-                vertices.put(q.s1()).put(q.t1());
+                    // Reset vertex buffer position
+                    vertices.clear();
 
-                // Bottom-left vertex
-                vertices.put(x0).put(y1).put(0.0f);
-                vertices.put(q.s0()).put(q.t1());
+                    // Get character quad
+                    stbtt_GetBakedQuad(charData, BITMAP_WIDTH, BITMAP_HEIGHT,
+                            c - FIRST_CHAR, xpos, ypos, q, true);
 
-                // Flip buffer for reading
-                vertices.flip();
+                    // Apply scale
+                    float x0 = x + q.x0() * scale;
+                    float y0 = y + q.y0() * scale;
+                    float x1 = x + q.x1() * scale;
+                    float y1 = y + q.y1() * scale;
 
-                // Update VBO with new vertex data
-                glBindBuffer(GL_ARRAY_BUFFER, vboId);
-                glBufferSubData(GL_ARRAY_BUFFER, 0, vertices);
+                    // Add vertices to buffer (counter-clockwise order)
+                    // Bottom-left
+                    vertices.put(x0).put(y1).put(0.0f);
+                    vertices.put(q.s0()).put(q.t1());
 
-                // Draw the character quad
-                glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
-            }
-        }
+                    // Bottom-right
+                    vertices.put(x1).put(y1).put(0.0f);
+                    vertices.put(q.s1()).put(q.t1());
 
-        // Clean up
-        glBindVertexArray(0);
-        glBindTexture(GL_TEXTURE_2D, 0);
-        shader.unbind();
-    }
+                    // Top-right
+                    vertices.put(x1).put(y0).put(0.0f);
+                    vertices.put(q.s1()).put(q.t0());
 
-    /**
-     * Calculates the width of the given text string.
-     *
-     * @param text the text to measure
-     * @param scale the text scale
-     * @return the width of the text in pixels
-     */
-    public float calculateTextWidth(String text, float scale) {
-        float width = 0;
+                    // Top-left
+                    vertices.put(x0).put(y0).put(0.0f);
+                    vertices.put(q.s0()).put(q.t0());
 
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            FloatBuffer xpos = stack.floats(0);
-            FloatBuffer ypos = stack.floats(0);
-            STBTTAlignedQuad q = STBTTAlignedQuad.mallocStack(stack);
+                    // Flip buffer for reading
+                    vertices.flip();
 
-            for (int i = 0; i < text.length(); i++) {
-                char c = text.charAt(i);
+                    // Update VBO with new vertex data
+                    glBindBuffer(GL_ARRAY_BUFFER, vboId);
+                    glBufferSubData(GL_ARRAY_BUFFER, 0, vertices);
 
-                if (c < FIRST_CHAR || c >= FIRST_CHAR + NUM_CHARS) {
-                    continue;
+                    // Draw the character quad
+                    glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
                 }
-
-                float x0 = xpos.get(0);
-                stbtt_GetBakedQuad(charData, BITMAP_WIDTH, BITMAP_HEIGHT, c - FIRST_CHAR, xpos, ypos, q, true);
-
-                width = Math.max(width, xpos.get(0) - x0);
             }
-        }
 
-        return width * scale;
-    }
+            // Clean up
+            glBindVertexArray(0);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            shader.unbind();
 
-    /**
-     * Calculates the height of the given text string.
-     *
-     * @param scale the text scale
-     * @return the height of the text in pixels
-     */
-    public float calculateTextHeight(float scale) {
-        // For simplicity, we'll use a fixed height based on the font size
-        // In a more advanced implementation, we'd measure the actual character height
-        return 24.0f * scale;
-    }
-
-    /**
-     * Cleans up OpenGL resources.
-     */
-    public void cleanup() {
-        // Delete texture
-        glDeleteTextures(fontTextureId);
-
-        // Delete buffers and VAO
-        glDeleteBuffers(vboId);
-        glDeleteVertexArrays(vaoId);
-
-        // Clean up shader
-        if (shader != null) {
-            shader.cleanup();
-        }
-
-        // Free STB resources
-        if (charData != null) {
-            charData.free();
+        } catch (Exception e) {
+            System.err.println("Error rendering text: " + e.getMessage());
+            e.printStackTrace();
         }
     }
 
@@ -356,5 +396,46 @@ public class TextRenderer {
      */
     public ShaderProgram getShader() {
         return shader;
+    }
+
+    /**
+     * Cleans up OpenGL resources.
+     */
+    public void cleanup() {
+        // Only cleanup if initialized
+        if (!initialized) {
+            return;
+        }
+
+        System.out.println("Cleaning up TextRenderer resources");
+
+        // Delete texture
+        if (fontTextureId != 0) {
+            glDeleteTextures(fontTextureId);
+            fontTextureId = 0;
+        }
+
+        // Delete buffers and VAO
+        if (vboId != 0) {
+            glDeleteBuffers(vboId);
+            vboId = 0;
+        }
+
+        if (vaoId != 0) {
+            glDeleteVertexArrays(vaoId);
+            vaoId = 0;
+        }
+
+        // Clean up shader
+        if (shader != null) {
+            shader.cleanup();
+            shader = null;
+        }
+
+        // Free STB resources
+        if (charData != null) {
+            charData.free();
+            charData = null;
+        }
     }
 }

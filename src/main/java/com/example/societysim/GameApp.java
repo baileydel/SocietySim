@@ -185,6 +185,8 @@ public class GameApp implements GameEngine {
         inputHandler = new InputHandler(camera, this);
         mouseHandler = new MouseHandler(camera, this, gameWorld);
 
+
+
         // Initialize renderers
         entityRenderer = new EntityRenderer(camera);
         buildingRenderer = new BuildingRenderer(camera);
@@ -313,7 +315,7 @@ public class GameApp implements GameEngine {
         );
     }
 
-    // GameEngine interface implementation
+    // com.example.societysim.engine.GameEngine interface implementation
 
     @Override
     public void resetSelection() {

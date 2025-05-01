@@ -2,7 +2,7 @@ package com.example.societysim.buildings;
 
 import com.example.societysim.Tickable;
 import com.example.societysim.Tooltip;
-import com.example.societysim.rendering.Camera;
+import com.example.societysim.engine.Camera;
 import org.joml.Vector2f;
 import org.joml.Vector4f;
 

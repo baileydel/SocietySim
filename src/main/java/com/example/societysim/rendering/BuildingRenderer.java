@@ -2,6 +2,7 @@ package com.example.societysim.rendering;
 
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
+import com.example.societysim.engine.Camera;
 import org.joml.Vector4f;
 import org.lwjgl.BufferUtils;
 

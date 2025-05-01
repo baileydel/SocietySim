@@ -1,9 +1,12 @@
 package com.example.societysim.rendering;
 
+import com.example.societysim.GameWorld;
 import com.example.societysim.Tooltip;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
 import com.example.societysim.buildings.Village;
+import com.example.societysim.engine.Camera;
+import com.example.societysim.engine.GameEngine;
 import com.example.societysim.entity.Villager;
 
 

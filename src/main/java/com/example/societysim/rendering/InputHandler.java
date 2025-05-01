@@ -1,6 +1,7 @@
 package com.example.societysim.rendering;
 
 import com.example.societysim.GameApp;
+import com.example.societysim.engine.Camera;
 
 import static org.lwjgl.glfw.GLFW.*;
 
