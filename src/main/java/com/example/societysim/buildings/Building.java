@@ -1,5 +1,6 @@
-package com.example.societysim;
+package com.example.societysim.buildings;
 
+import com.example.societysim.Tickable;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 

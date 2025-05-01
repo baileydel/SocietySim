@@ -21,6 +21,16 @@ public class Inventory {
     }
 
     /**
+     * Add a number of items of the given type to this inventory.
+     * @param item the Item type to add
+     * @param count the number of items to add
+     */
+    public void add(Item item, int count) {
+        if (count <= 0) return;
+        add(new ItemStack(item, count));
+    }
+
+    /**
      * Remove up to `count` of `item` from inventory.
      * @return how many were actually removed.
      */

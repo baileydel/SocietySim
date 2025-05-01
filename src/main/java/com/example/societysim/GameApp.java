@@ -1,14 +1,17 @@
 package com.example.societysim;
 
-
+import com.example.societysim.buildings.Building;
+import com.example.societysim.buildings.Farm;
+import com.example.societysim.buildings.Village;
 import com.example.societysim.engine.*;
 import com.example.societysim.entity.Villager;
-
+import com.example.societysim.tasks.Task;
 import javafx.animation.AnimationTimer;
 import javafx.application.Application;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
@@ -41,6 +44,30 @@ public class GameApp extends Application {
     private Village selectedVillage = null;
     private Villager selectedVillager = null;
     private Building selectedBuilding = null;
+
+    // Farm task modes
+    public enum FarmTaskMode {
+        AUTO,       // Automatically choose plant or harvest
+        PLANT_ONLY, // Only plant seeds
+        HARVEST_ONLY // Only harvest produce
+    }
+    private static FarmTaskMode currentFarmTaskMode = FarmTaskMode.AUTO;
+
+    /**
+     * Gets the current farm task mode.
+     * @return the current FarmTaskMode
+     */
+    public static FarmTaskMode getFarmTaskMode() {
+        return currentFarmTaskMode;
+    }
+
+    /**
+     * Sets the current farm task mode.
+     * @param mode the FarmTaskMode to set
+     */
+    public static void setFarmTaskMode(FarmTaskMode mode) {
+        currentFarmTaskMode = mode;
+    }
 
     @Override
     public void start(Stage stage) {
@@ -83,16 +110,36 @@ public class GameApp extends Application {
         camera.attachHandlers(canvas);
 
         // Input handlers
+        Scene scene = new Scene(new StackPane(canvas));
+
+        // Handle mouse movement for tooltips
         canvas.addEventHandler(MouseEvent.MOUSE_MOVED, e -> {
             mouseX = e.getX();
             mouseY = e.getY();
         });
+
+        // Handle keyboard input for farm mode cycling
+        scene.setOnKeyPressed(e -> {
+            if (e.getCode() == KeyCode.M && selectedBuilding instanceof Farm) {
+                cycleFarmTaskMode();
+            }
+        });
+
+        // Handle mouse clicks for selection and farm assignment
         canvas.addEventHandler(MouseEvent.MOUSE_CLICKED, e -> {
             double wx = camera.screenToWorldX(e.getX());
             double wy = camera.screenToWorldY(e.getY());
+
+            // Right click to cycle farm task mode
+            if (e.isSecondaryButtonDown() && selectedBuilding instanceof Farm) {
+                cycleFarmTaskMode();
+                return;
+            }
+
             selectedVillager = null;
             selectedBuilding = null;
             selectedVillage = null;
+
             // Select villager
             for (Villager v : villagers) {
                 double cx = v.getX() + v.getSize() / 2;
@@ -102,25 +149,33 @@ public class GameApp extends Application {
                     return;
                 }
             }
+
             // Select building
             for (Village vil : villages) {
                 for (Building b : vil.getBuildings()) {
                     if (wx >= b.getX() && wx <= b.getX() + b.getWidth()
                             && wy >= b.getY() && wy <= b.getY() + b.getHeight()) {
                         selectedBuilding = b;
-                        // send farmers to work/bake here
-                        for (Villager v : villagers) {
-                            if ("Farmer".equals(v.getRole())) {
-                                v.moveTo(
-                                        b.getX() + b.getWidth() / 2,
-                                        b.getY() + b.getHeight() / 2
-                                );
+
+                        // If the building is a farm, assign farmers to work there
+                        if (b instanceof Farm f) {
+                            assignFarmersToFarm(f);
+                        } else {
+                            // For other buildings (like houses), retain existing behavior
+                            for (Villager v : villagers) {
+                                if ("Farmer".equals(v.getRole())) {
+                                    v.moveTo(
+                                            b.getX() + b.getWidth() / 2,
+                                            b.getY() + b.getHeight() / 2
+                                    );
+                                }
                             }
                         }
                         return;
                     }
                 }
             }
+
             // Select village
             for (Village vil : villages) {
                 if (wx >= vil.getX() && wx <= vil.getX() + vil.getSize()
@@ -129,6 +184,8 @@ public class GameApp extends Application {
                     return;
                 }
             }
+
+            // Click on empty space - deselect everything
         });
 
         // Main loop
@@ -150,8 +207,61 @@ public class GameApp extends Application {
         }.start();
 
         stage.setTitle("Medieval Economy Simulation");
-        stage.setScene(new Scene(new StackPane(canvas)));
+        stage.setScene(scene);
         stage.show();
+    }
+
+    /**
+     * Cycles through the farm task modes (AUTO -> PLANT_ONLY -> HARVEST_ONLY)
+     */
+    private void cycleFarmTaskMode() {
+        switch (currentFarmTaskMode) {
+            case AUTO:
+                currentFarmTaskMode = FarmTaskMode.PLANT_ONLY;
+                break;
+            case PLANT_ONLY:
+                currentFarmTaskMode = FarmTaskMode.HARVEST_ONLY;
+                break;
+            case HARVEST_ONLY:
+                currentFarmTaskMode = FarmTaskMode.AUTO;
+                break;
+        }
+    }
+
+    /**
+     * Assigns farmers to work at the given farm based on the current farm task mode.
+     * This only moves villagers to the farm - the actual tasks will be assigned
+     * when they arrive at the location.
+     */
+    private void assignFarmersToFarm(Farm farm) {
+        for (Villager v : villagers) {
+            if (!"Farmer".equals(v.getRole())) {
+                continue;
+            }
+
+            // Move villager to farm - inside the farm area, not just at the edge
+            double farmCenterX = farm.getX() + farm.getWidth() / 2;
+            double farmCenterY = farm.getY() + farm.getHeight() / 2;
+
+            // Add a small random offset to prevent all villagers going to exact same spot
+            double offsetX = (Math.random() - 0.5) * farm.getWidth() * 0.6;
+            double offsetY = (Math.random() - 0.5) * farm.getHeight() * 0.6;
+
+            v.moveTo(
+                    farmCenterX + offsetX,
+                    farmCenterY + offsetY
+            );
+
+            // Only interrupt existing task if it's not already a farm task at this farm
+            if (v.getTask() != null && v.getTask().hasRequiredLocation()) {
+                // Don't interrupt if already working on this farm
+                if (v.isAtBuilding(farm)) {
+                    continue;
+                }
+            }
+
+            v.interruptTask();
+        }
     }
 
     private void updateFps(long now) {
@@ -190,6 +300,9 @@ public class GameApp extends Application {
 
         // tooltips
         for (Village vil : villages) drawTooltipIfHover(gc, vil);
+        for (Building b : getAllBuildings()) drawBuildingTooltipIfHover(gc, b);
+        for (Villager v : villagers) drawVillagerTooltipIfHover(gc, v);
+
         // info panels
         drawInfoPanels(gc);
 
@@ -199,6 +312,34 @@ public class GameApp extends Application {
         gc.fillText(String.format("TPS: %.1f", currentTps), 10, 40);
         gc.fillText(calendar.getDateString() + " " + calendar.getTimeString(), 10, 60);
         gc.fillText("Season: " + calendar.getSeason(), 10, 80);
+
+        // Farm task mode (if a farm is selected)
+        if (selectedBuilding instanceof Farm) {
+            String modeText = "Farm Mode: ";
+            switch (currentFarmTaskMode) {
+                case AUTO:
+                    modeText += "AUTO";
+                    break;
+                case PLANT_ONLY:
+                    modeText += "PLANT ONLY";
+                    break;
+                case HARVEST_ONLY:
+                    modeText += "HARVEST ONLY";
+                    break;
+            }
+            gc.fillText(modeText + " (Right-click or press M to cycle)", 10, 100);
+        }
+    }
+
+    /**
+     * Gets all buildings from all villages.
+     */
+    private List<Building> getAllBuildings() {
+        List<Building> allBuildings = new ArrayList<>();
+        for (Village village : villages) {
+            allBuildings.addAll(village.getBuildings());
+        }
+        return allBuildings;
     }
 
     private void drawSelection(GraphicsContext gc, Village vil) {
@@ -237,6 +378,57 @@ public class GameApp extends Application {
         }
     }
 
+    private void drawBuildingTooltipIfHover(GraphicsContext gc, Building b) {
+        double sx = b.getX() * camera.getScale() + camera.getOffsetX();
+        double sy = b.getY() * camera.getScale() + camera.getOffsetY();
+        double sw = b.getWidth() * camera.getScale();
+        double sh = b.getHeight() * camera.getScale();
+
+        if (mouseX >= sx && mouseX <= sx + sw && mouseY >= sy && mouseY <= sy + sh) {
+            StringBuilder info = new StringBuilder(b.getName());
+
+            if (b instanceof Farm) {
+                Farm farm = (Farm) b;
+                IPlantable crop = farm.getCropType();
+
+                info.append("\nCrop: ").append(crop.getProduceItem().getDisplayName());
+
+                if (farm.hasProduceReady()) {
+                    info.append("\nStatus: Ready to harvest");
+                    info.append("\nProduce: ").append(farm.getProduceStock());
+                } else if (farm.isGrowing()) {
+                    info.append("\nStatus: Growing");
+                    info.append(String.format("\nProgress: %.1f%%", farm.getGrowthFraction() * 100));
+                } else {
+                    info.append("\nStatus: Ready for planting");
+                }
+            }
+
+            drawTooltip(gc, info.toString(), mouseX, mouseY);
+        }
+    }
+
+    private void drawVillagerTooltipIfHover(GraphicsContext gc, Villager v) {
+        double sx = v.getX() * camera.getScale() + camera.getOffsetX();
+        double sy = v.getY() * camera.getScale() + camera.getOffsetY();
+        double ss = v.getSize() * camera.getScale();
+
+        if (mouseX >= sx && mouseX <= sx + ss && mouseY >= sy && mouseY <= sy + ss) {
+            StringBuilder info = new StringBuilder("Villager");
+            info.append("\nRole: ").append(v.getRole());
+
+            Task task = v.getTask();
+            if (task != null) {
+                info.append("\nTask: ").append(task.getName());
+                info.append(String.format("\nProgress: %.1f%%", task.getProgressFraction() * 100));
+            } else {
+                info.append("\nIdle");
+            }
+
+            drawTooltip(gc, info.toString(), mouseX, mouseY);
+        }
+    }
+
     private void drawTooltip(GraphicsContext gc, String info, double tx, double ty) {
         String[] lines = info.split("\\n");
         Text t = new Text(lines[0]);
@@ -258,7 +450,7 @@ public class GameApp extends Application {
     }
 
     private void drawInfoPanels(GraphicsContext gc) {
-        int px = 10, py = 100;
+        int px = 10, py = 120; // Starting position adjusted for farm mode text
         if (selectedBuilding != null) drawBuildingPanel(gc, px, py);
         else if (selectedVillager != null) drawVillagerPanel(gc, px, py);
         else if (selectedVillage != null) drawVillagePanel(gc, px, py);
@@ -281,7 +473,7 @@ public class GameApp extends Application {
     }
 
     private void drawBuildingPanel(GraphicsContext gc, int px, int py) {
-        int panelW = 220, panelH = 120;
+        int panelW = 220, panelH = 180; // Increased height for more info
         gc.setFill(Color.web("#222222CC")); gc.fillRect(px, py, panelW, panelH);
         gc.setFill(Color.WHITE);
         gc.fillText("Building: " + selectedBuilding.getName(), px + 10, py + 20);
@@ -289,12 +481,41 @@ public class GameApp extends Application {
             Farm farm = (Farm) selectedBuilding;
             IPlantable crop = farm.getCropType();
             gc.fillText("Crop: " + crop.getProduceItem().getDisplayName(), px + 10, py + 40);
-            int planted = farm.getPlantedBatches();
-            int prog = farm.getGrowProgress();
-            int dur = crop.getGrowDuration();
-            gc.fillText("Planted: " + planted + " batch" + (planted == 1 ? "" : "es"), px + 10, py + 60);
-            gc.fillText(String.format("Progress: %d / %d ticks", prog, dur), px + 10, py + 80);
-            gc.fillText("Produce: " + farm.getProduceStock(), px + 10, py + 100);
+
+            // Show farm status with appropriate colors
+            if (farm.hasProduceReady()) {
+                gc.setFill(Color.GOLD);
+                gc.fillText("Status: Ready to harvest!", px + 10, py + 60);
+                gc.setFill(Color.WHITE);
+                gc.fillText("Produce: " + farm.getProduceStock(), px + 10, py + 80);
+                int batches = farm.getAvailableBatches();
+                gc.fillText("Batches: " + batches, px + 10, py + 100);
+            } else if (farm.isGrowing()) {
+                gc.setFill(Color.LIMEGREEN);
+                gc.fillText("Status: Growing", px + 10, py + 60);
+                gc.setFill(Color.WHITE);
+                int planted = farm.getPlantedBatches();
+                int prog = farm.getGrowProgress();
+                int dur = crop.getGrowDuration();
+                gc.fillText("Planted: " + planted + " batch" + (planted == 1 ? "" : "es"), px + 10, py + 80);
+                gc.fillText(String.format("Progress: %d / %d (%.1f%%)",
+                        prog, dur, farm.getGrowthFraction() * 100), px + 10, py + 100);
+            } else if (farm.canPlant()) {
+                gc.setFill(Color.LIGHTSKYBLUE);
+                gc.fillText("Status: Ready for planting", px + 10, py + 60);
+                gc.setFill(Color.WHITE);
+                gc.fillText("Seeds needed: " + crop.getSeedsPerBatch() + " per batch", px + 10, py + 80);
+            }
+
+            // Show yield information
+            gc.fillText("Yield: " + crop.getProducePerBatch() + " produce + " +
+                    crop.getSeedReturnPerBatch() + " seeds", px + 10, py + 120);
+
+            // Controls info
+            gc.setFill(Color.LIGHTGRAY);
+            gc.fillText("Left-click: Send farmers here", px + 10, py + 140);
+            gc.fillText("Right-click/M: Change farm mode", px + 10, py + 160);
+
         } else {
             gc.fillText("Cooking site", px + 10, py + 40);
             gc.fillText("Click → Farmers BAKE here", px + 10, py + 60);
@@ -302,17 +523,47 @@ public class GameApp extends Application {
     }
 
     private void drawVillagerPanel(GraphicsContext gc, int px, int py) {
-        gc.setFill(Color.web("#222222CC")); gc.fillRect(px, py, 260, 260);
+        gc.setFill(Color.web("#222222CC")); gc.fillRect(px, py, 260, 280);
         gc.setFill(Color.WHITE);
         int y = py + 20;
         gc.fillText("Villager Details:", px + 10, y); y += 20;
         gc.fillText("Role: " + selectedVillager.getRole(), px + 10, y); y += 20;
         gc.fillText(String.format("Age: %.1f yrs", selectedVillager.getAgeYears()), px + 10, y);
-        y += 40;
+        y += 20;
+
+        // Show current task if any
+        Task task = selectedVillager.getTask();
+        if (task != null) {
+            gc.setFill(Color.LIGHTGREEN);
+            gc.fillText("Task: " + task.getName(), px + 10, y);
+            y += 20;
+            gc.fillText(String.format("Progress: %.1f%%",
+                            task.getProgressFraction() * 100),
+                    px + 10, y);
+            y += 20;
+
+            // For location tasks, show if at required location
+            if (task.hasRequiredLocation()) {
+                if (task.isAtRequiredLocation(selectedVillager)) {
+                    gc.setFill(Color.LIGHTGREEN);
+                    gc.fillText("At required location", px + 10, y);
+                } else {
+                    gc.setFill(Color.ORANGE);
+                    gc.fillText("Moving to required location", px + 10, y);
+                }
+                y += 20;
+            }
+        }
+
+        gc.setFill(Color.WHITE);
+        y += 20;
         gc.fillText(String.format("Health: %.1f", selectedVillager.getHealth()), px + 10, y); y += 20;
         gc.fillText(String.format("Hunger: %.1f", selectedVillager.getHunger()), px + 10, y); y += 20;
+        gc.fillText(String.format("Stamina: %.1f", selectedVillager.getStamina()), px + 10, y); y += 20;
+        gc.fillText(String.format("Happiness: %.1f", selectedVillager.getHappiness()), px + 10, y); y += 20;
+
         gc.fillText("Inventory:", px + 10, y); y += 20;
-        for (com.example.societysim.ItemStack stack : selectedVillager.getInventory().getStacks()) {
+        for (ItemStack stack : selectedVillager.getInventory().getStacks()) {
             gc.fillText(stack.toString(), px + 10, y); y += 20;
         }
     }

@@ -1,6 +1,11 @@
 package com.example.societysim.entity;
 
 import com.example.societysim.*;
+import com.example.societysim.buildings.Building;
+import com.example.societysim.buildings.Farm;
+import com.example.societysim.buildings.Village;
+import com.example.societysim.tasks.HarvestTask;
+import com.example.societysim.tasks.PlantTask;
 import com.example.societysim.tasks.Task;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
@@ -90,6 +95,139 @@ public class Villager extends Entity {
         return happiness;
     }
 
+    /**
+     * Attempts to assign a planting task to this villager at the specified farm.
+     * Will check if the farm can be planted and if the villager has seeds.
+     * The villager must be physically at the farm location for the task to progress.
+     *
+     * @param farm the farm to plant at
+     * @return true if the task was assigned successfully
+     */
+    public boolean plantAtFarm(Farm farm) {
+        try {
+            // Check if farm can be planted
+            if (!farm.canPlant()) {
+                return false;
+            }
+
+            // Check if villager has enough seeds
+            IPlantable cropType = farm.getCropType();
+            Item seedItem = cropType.getSeedItem();
+            int seedsNeeded = cropType.getSeedsPerBatch();
+
+            if (getInventory().getCount(seedItem) < seedsNeeded) {
+                return false;
+            }
+
+            // Create and assign the task
+            PlantTask task = new PlantTask(this, farm);
+            assignTask(task);
+            return true;
+        } catch (Exception e) {
+            // Task couldn't be created
+            return false;
+        }
+    }
+
+    /**
+     * Attempts to assign a harvesting task to this villager at the specified farm.
+     * Will check if the farm has produce ready to harvest.
+     * The villager must be physically at the farm location for the task to progress.
+     *
+     * @param farm the farm to harvest from
+     * @return true if the task was assigned successfully
+     */
+    public boolean harvestFromFarm(Farm farm) {
+        try {
+            // Check if farm has produce to harvest
+            if (!farm.hasProduceReady()) {
+                return false;
+            }
+
+            // Create and assign the task
+            HarvestTask task = new HarvestTask(this, farm);
+            assignTask(task);
+            return true;
+        } catch (Exception e) {
+            // Task couldn't be created
+            return false;
+        }
+    }
+
+    /**
+     * Determines if this villager can plant at the given farm by checking
+     * if they have the required seeds and the farm is in a plantable state.
+     *
+     * @param farm the farm to check
+     * @return true if the villager can plant
+     */
+    public boolean canPlantAtFarm(Farm farm) {
+        // Check if farm can be planted
+        if (!farm.canPlant()) {
+            return false;
+        }
+
+        // Check if villager has enough seeds
+        IPlantable cropType = farm.getCropType();
+        Item seedItem = cropType.getSeedItem();
+        int seedsNeeded = cropType.getSeedsPerBatch();
+
+        return getInventory().getCount(seedItem) >= seedsNeeded;
+    }
+
+    /**
+     * Determines if this villager can harvest from the given farm by checking
+     * if there's produce ready to harvest.
+     *
+     * @param farm the farm to check
+     * @return true if the villager can harvest
+     */
+    public boolean canHarvestFromFarm(Farm farm) {
+        return farm.hasProduceReady();
+    }
+
+    /**
+     * Automatically determines and assigns the appropriate farm task based on
+     * the farm's state, the villager's inventory, and the current farm task mode.
+     * Only assigns tasks if the villager is actually at the farm location.
+     *
+     * @param farm the farm to work on
+     * @return true if any task was assigned
+     */
+    public boolean workAtFarm(Farm farm) {
+        // Only assign tasks if we're actually at the farm
+        if (!isAtBuilding(farm)) {
+            return false;
+        }
+
+        // Check the current farm task mode
+        if (GameApp.getFarmTaskMode() == GameApp.FarmTaskMode.PLANT_ONLY) {
+            // Plant only if possible
+            return canPlantAtFarm(farm) && plantAtFarm(farm);
+        }
+        else if (GameApp.getFarmTaskMode() == GameApp.FarmTaskMode.HARVEST_ONLY) {
+            // Harvest only if possible
+            return canHarvestFromFarm(farm) && harvestFromFarm(farm);
+        }
+        else {
+            // AUTO mode - first try to harvest, then plant
+            if (canHarvestFromFarm(farm)) {
+                return harvestFromFarm(farm);
+            }
+
+            if (canPlantAtFarm(farm)) {
+                return plantAtFarm(farm);
+            }
+        }
+
+        // No tasks could be assigned
+        return false;
+    }
+
+    /**
+     * Legacy method for direct harvesting without using tasks.
+     * This should be replaced with task-based harvesting.
+     */
     public ItemStack harvestFarm(Farm farm) {
         // attempt harvest
         ItemStack produce = farm.harvestProduce(1);
@@ -101,11 +239,17 @@ public class Villager extends Entity {
         return produce;
     }
 
+    /**
+     * Assigns a task to this villager, interrupting any current task.
+     */
     public void assignTask(Task task) {
         if (currentTask != null) currentTask.interrupt();
         this.currentTask = task;
     }
 
+    /**
+     * Interrupts the current task if any.
+     */
     public void interruptTask() {
         if (currentTask != null) {
             currentTask.interrupt();
@@ -113,6 +257,9 @@ public class Villager extends Entity {
         }
     }
 
+    /**
+     * Gets the current task if any.
+     */
     public Task getTask() {
         return currentTask;
     }
@@ -131,24 +278,35 @@ public class Villager extends Entity {
         if (!alive) return;
         age++;
 
-        // —— Cooking task logic ——
+        // —— Task logic ——
         if (currentTask != null) {
-            boolean inHouse = false;
-            for (Building b : home.getBuildings()) {
-                if (!(b instanceof Farm)
-                        && getX() >= b.getX() && getX() <= b.getX() + b.getWidth()
-                        && getY() >= b.getY() && getY() <= b.getY() + b.getHeight()) {
-                    inHouse = true;
-                    break;
+            // Check if task has location requirements
+            if (currentTask.hasRequiredLocation()) {
+                // Task will handle internal progress only when at location
+                currentTask.tick();
+
+                if (currentTask.isComplete()) {
+                    currentTask = null;
+                    // Pick a new target after task completes
+                    pickNewTarget();
+                }
+
+                // Continue movement if not at required location
+                if (!currentTask.isAtRequiredLocation(this)) {
+                    applyMovement();
+                }
+            } else {
+                // Non-locational task, just progress it
+                currentTask.tick();
+                if (currentTask.isComplete()) {
+                    currentTask = null;
                 }
             }
-            if (!inHouse) {
-                interruptTask();
-            } else {
-                currentTask.tick();
-                if (currentTask.isComplete()) currentTask = null;
+
+            // Skip other behaviors while task is active
+            if (currentTask != null) {
+                return;
             }
-            return;
         }
 
         // —— Movement ——
@@ -157,7 +315,14 @@ public class Villager extends Entity {
         double dist = Math.hypot(dx, dy);
         if (dist < getSpeed()) {
             setPosition(targetX, targetY);
-            pickNewTarget();
+
+            // If arrived at a destination, check for possible farm tasks
+            checkForFarmTasks();
+
+            // If no task assigned and reached destination, pick new target
+            if (currentTask == null) {
+                pickNewTarget();
+            }
         } else {
             applyMovement();
         }
@@ -167,31 +332,62 @@ public class Villager extends Entity {
         stamina = Math.max(0, stamina - 0.02);
         happiness = Math.max(0, happiness - 0.005);
 
-        // —— Farm and baking logic ——
+        // Check for other building interactions (non-farm)
+        checkForCookingOpportunity();
+    }
+
+    /**
+     * Check if we're at a farm and can perform any farm tasks.
+     */
+    private void checkForFarmTasks() {
         for (Building b : home.getBuildings()) {
-            if (!(b instanceof Farm)
-                    && getX() >= b.getX() && getX() <= b.getX() + b.getWidth()
-                    && getY() >= b.getY() && getY() <= b.getY() + b.getHeight()) {
-                // try consume wheat and start cooking
-                Item wheat = new WheatPlantable().getProduceItem();
-                if (getInventory().remove(wheat, 3) == 3) {
-                    // assignTask(new CookingTask(this));
-                    return;
-                }
-            }
-            if (b instanceof Farm) {
+            if (b instanceof Farm && isAtBuilding(b)) {
                 Farm farm = (Farm) b;
-                if (harvestFarm(farm) == null) {
-                    Item seed = farm.getCropType().getSeedItem();
-                    int needed = farm.getCropType().getSeedsPerBatch();
-                    if (getInventory().getCount(seed) >= needed) {
-                        getInventory().remove(seed, needed);
-                        farm.plant(1);
-                    }
+
+                // Try to assign appropriate farm task if we don't have one
+                if (currentTask == null) {
+                    workAtFarm(farm);
                 }
-                break;
+
+                // Farm task was assigned, no need to check other buildings
+                if (currentTask != null) {
+                    break;
+                }
             }
         }
+    }
+
+    /**
+     * Check if we're at a cooking building and can cook.
+     */
+    private void checkForCookingOpportunity() {
+        for (Building b : home.getBuildings()) {
+            if (!(b instanceof Farm) && isAtBuilding(b)) {
+                // try consume wheat and start cooking
+                Item wheat = new WheatPlantable().getProduceItem();
+                if (getInventory().getCount(wheat) >= 3) {
+                    // Start cooking task
+                    try {
+                        com.example.societysim.tasks.CookingTask cookingTask =
+                                new com.example.societysim.tasks.CookingTask(this, b);
+                        assignTask(cookingTask);
+                        return;
+                    } catch (Exception e) {
+                        // Failed to create cooking task, continue normal behavior
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Checks if this villager is at the specified building.
+     */
+    public boolean isAtBuilding(Building building) {
+        return getX() >= building.getX()
+                && getX() <= building.getX() + building.getWidth()
+                && getY() >= building.getY()
+                && getY() <= building.getY() + building.getHeight();
     }
 
     public void render(GraphicsContext gc) {
@@ -211,6 +407,10 @@ public class Villager extends Entity {
             gc.fillRect(getX(), getY() - barH - 2, barW, barH);
             gc.setFill(Color.LIMEGREEN);
             gc.fillRect(getX(), getY() - barH - 2, barW * frac, barH);
+
+            // Draw task name above villager
+            gc.setFill(Color.WHITE);
+            gc.fillText(currentTask.getName(), getX(), getY() - barH - 6);
         }
     }
 }

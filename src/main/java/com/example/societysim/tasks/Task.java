@@ -8,7 +8,7 @@ import com.example.societysim.entity.Villager;
 public abstract class Task {
     private final String name;
     private final int duration;     // total ticks required
-    private int progress = 0;       // ticks completed
+    protected int progress = 0;       // ticks completed
 
     /**
      * Creates a task that can be done anywhere.

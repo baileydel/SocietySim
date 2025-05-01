@@ -1,8 +1,10 @@
 // src/main/java/com/example/societysim/Village.java
-package com.example.societysim;
+package com.example.societysim.buildings;
 
 import java.util.ArrayList;
 import java.util.List;
+
+import com.example.societysim.Tickable;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 

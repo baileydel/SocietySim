@@ -11,4 +11,6 @@ module com.example.societysim {
     opens com.example.societysim.entity to javafx.fxml;
     exports com.example.societysim.engine;
     opens com.example.societysim.engine to javafx.fxml;
+    exports com.example.societysim.buildings;
+    opens com.example.societysim.buildings to javafx.fxml;
 }

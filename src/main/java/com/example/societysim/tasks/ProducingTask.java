@@ -1,6 +1,6 @@
 package com.example.societysim.tasks;
 
-import com.example.societysim.Building;
+import com.example.societysim.buildings.Building;
 import com.example.societysim.ItemStack;
 import com.example.societysim.entity.Villager;
 import java.util.List;
