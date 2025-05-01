@@ -1,7 +1,7 @@
 package com.example.societysim;
 
-import com.example.societysim.engine.Camera;
-import javafx.scene.canvas.GraphicsContext;
+
+import com.example.societysim.rendering.Camera;
 
 /**
  * Interface for any game object that can display a tooltip.

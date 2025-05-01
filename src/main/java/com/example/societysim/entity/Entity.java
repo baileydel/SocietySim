@@ -4,10 +4,10 @@ import com.example.societysim.Inventory;
 import com.example.societysim.ITooltipProvider;
 import com.example.societysim.Tickable;
 import com.example.societysim.Tooltip;
-import com.example.societysim.engine.Camera;
-import javafx.scene.canvas.GraphicsContext;
-import javafx.scene.paint.Color;
-import javafx.geometry.Point2D;
+import com.example.societysim.rendering.Camera;
+import org.joml.Vector2f;
+import org.joml.Vector4f;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -15,48 +15,71 @@ import java.util.List;
  * Base game entity. Tracks unique ID, position, inventory, basic movement,
  * path history, and per-tick lifecycle, including predicted future path.
  * Implements ITooltipProvider for consistent tooltip behavior.
+ * Updated for OpenGL rendering compatibility.
  */
 public abstract class Entity implements Tickable, ITooltipProvider {
     private static long nextId = 0;
     private final long id;
-    protected double x, y;
+    protected float x, y;
 
     // Basic movement
-    protected double speed = 1.0;
-    protected double targetX, targetY;
+    protected float speed = 1.0f;
+    protected float targetX, targetY;
 
     // Shared inventory for all entities
     protected final Inventory inventory = new Inventory();
 
     // History of past positions for rendering
-    private final List<Point2D> path = new ArrayList<>();
+    private final List<Vector2f> path = new ArrayList<>();
+    private static final int MAX_PATH_POINTS = 100; // Limit path length for rendering efficiency
+
+    // Visual properties
+    protected Vector4f color = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f); // Default white
+    protected Vector4f selectedColor = new Vector4f(1.0f, 0.843f, 0.0f, 1.0f); // Gold for selection
+
+    // Path rendering properties
+    protected Vector4f pathColor = new Vector4f(0.7f, 0.7f, 0.7f, 0.5f); // Light gray, semi-transparent
+    protected Vector4f futurePathColor = new Vector4f(0.5f, 0.5f, 0.5f, 0.3f); // Darker gray, more transparent
 
     /**
      * Construct at given coordinates and record starting position.
+     *
+     * @param x the x-coordinate
+     * @param y the y-coordinate
      */
     public Entity(double x, double y) {
         this.id = nextId++;
-        this.x = x;
-        this.y = y;
-        path.add(new Point2D(x, y));
+        this.x = (float) x;
+        this.y = (float) y;
+        path.add(new Vector2f(this.x, this.y));
     }
 
     /** Unique identifier. */
     public long getId() { return id; }
 
     /** Current X coordinate. */
-    public double getX() { return x; }
+    public float getX() { return x; }
 
     /** Current Y coordinate. */
-    public double getY() { return y; }
+    public float getY() { return y; }
 
     /**
      * Teleport to new coordinates and record in history.
+     *
+     * @param x the new x-coordinate
+     * @param y the new y-coordinate
      */
-    public void setPosition(double x, double y) {
+    public void setPosition(float x, float y) {
         this.x = x;
         this.y = y;
-        path.add(new Point2D(x, y));
+
+        // Add to path history
+        path.add(new Vector2f(x, y));
+
+        // Limit path length
+        if (path.size() > MAX_PATH_POINTS) {
+            path.remove(0);
+        }
     }
 
     /** Access the entity's inventory. */
@@ -64,86 +87,126 @@ public abstract class Entity implements Tickable, ITooltipProvider {
 
     /**
      * Command the entity to move toward (tx,ty).
+     *
+     * @param tx the target x-coordinate
+     * @param ty the target y-coordinate
      */
     public void moveTo(double tx, double ty) {
-        this.targetX = tx;
-        this.targetY = ty;
+        this.targetX = (float) tx;
+        this.targetY = (float) ty;
     }
 
     /** Configure movement speed per tick. */
-    public void setSpeed(double speed) { this.speed = speed; }
-    public double getSpeed()   { return speed; }
+    public void setSpeed(float speed) { this.speed = speed; }
+
+    /** Get the current movement speed. */
+    public float getSpeed() { return speed; }
 
     /**
      * Apply one tick of default movement toward target and record new position.
      * Subclasses should call this within tick() to enable basic movement.
      */
     protected void applyMovement() {
-        double dx = targetX - x;
-        double dy = targetY - y;
-        double dist = Math.hypot(dx, dy);
+        float dx = targetX - x;
+        float dy = targetY - y;
+        float dist = (float) Math.hypot(dx, dy);
+
         if (dist <= speed) {
-            x = targetX;
-            y = targetY;
+            setPosition(targetX, targetY);
         } else {
-            x += speed * dx / dist;
-            y += speed * dy / dist;
+            float newX = x + speed * dx / dist;
+            float newY = y + speed * dy / dist;
+            setPosition(newX, newY);
         }
-        path.add(new Point2D(x, y));
     }
 
     /**
-     * Render the history of traveled path.
+     * Gets the path history for rendering.
+     *
+     * @return the path history as a list of points
      */
-    public void renderPath(GraphicsContext gc) {
-        if (path.size() < 2) return;
-        gc.setStroke(Color.LIGHTGRAY);
-        gc.setLineDashes(null);
-        gc.beginPath();
-        Point2D start = path.get(0);
-        gc.moveTo(start.getX(), start.getY());
-        for (int i = 1; i < path.size(); i++) {
-            Point2D p = path.get(i);
-            gc.lineTo(p.getX(), p.getY());
-        }
-        gc.stroke();
+    public List<Vector2f> getPath() {
+        return new ArrayList<>(path);
     }
 
     /**
      * Compute a simple straight-line future path from current pos to target,
      * sampled at each speed-interval tick.
+     *
+     * @return a list of future path points
      */
-    public List<Point2D> computeFuturePath() {
-        List<Point2D> future = new ArrayList<>();
-        double fx = x, fy = y;
-        double dx = targetX - fx;
-        double dy = targetY - fy;
-        double dist = Math.hypot(dx, dy);
+    public List<Vector2f> computeFuturePath() {
+        List<Vector2f> future = new ArrayList<>();
+        float fx = x, fy = y;
+        float dx = targetX - fx;
+        float dy = targetY - fy;
+        float dist = (float) Math.hypot(dx, dy);
+
         if (dist == 0) return future;
+
         int steps = (int) Math.ceil(dist / speed);
-        double stepX = dx / steps;
-        double stepY = dy / steps;
+        float stepX = dx / steps;
+        float stepY = dy / steps;
+
         for (int i = 1; i <= steps; i++) {
-            future.add(new Point2D(fx + stepX * i, fy + stepY * i));
+            future.add(new Vector2f(fx + stepX * i, fy + stepY * i));
         }
+
         return future;
     }
 
     /**
-     * Render the predicted future path as a dashed line.
+     * Gets the color for this entity.
+     *
+     * @param isSelected whether the entity is selected
+     * @return the color as RGBA
      */
-    public void renderFuturePath(GraphicsContext gc) {
-        List<Point2D> future = computeFuturePath();
-        if (future.size() < 2) return;
-        gc.setStroke(Color.GRAY);
-        gc.setLineDashes(5, 5);
-        gc.beginPath();
-        gc.moveTo(x, y);
-        for (Point2D p : future) {
-            gc.lineTo(p.getX(), p.getY());
+    public Vector4f getColor(boolean isSelected) {
+        if (isSelected) {
+            return selectedColor;
         }
-        gc.stroke();
-        gc.setLineDashes(null);
+        return color;
+    }
+
+    /**
+     * Sets the color for this entity.
+     *
+     * @param color the new color
+     */
+    public void setColor(Vector4f color) {
+        this.color = color;
+    }
+
+    /**
+     * Gets the color for rendering the path history.
+     *
+     * @return the path color as RGBA
+     */
+    public Vector4f getPathColor() {
+        return pathColor;
+    }
+
+    /**
+     * Gets the color for rendering the future path.
+     *
+     * @return the future path color as RGBA
+     */
+    public Vector4f getFuturePathColor() {
+        return futurePathColor;
+    }
+
+    /**
+     * Checks if a point is inside this entity.
+     * This is a basic implementation that should be overridden by subclasses
+     * to provide more specific collision detection.
+     *
+     * @param worldX the x-coordinate in world space
+     * @param worldY the y-coordinate in world space
+     * @return true if the point is inside the entity
+     */
+    public boolean isInside(float worldX, float worldY) {
+        // This is a placeholder. Subclasses should override.
+        return false;
     }
 
     /**
@@ -154,36 +217,33 @@ public abstract class Entity implements Tickable, ITooltipProvider {
     public abstract void tick();
 
     /**
-     * Renders this entity. Subclasses should override to implement specific rendering.
-     */
-    public abstract void render(GraphicsContext gc);
-
-    /**
      * ITooltipProvider implementation:
-     * Base implementation of isMouseOver for entities.
-     * Default behavior assumes a square/rectangular shape.
-     * Subclasses might override for different shapes.
+     * Default implementation that checks if mouse is over this entity.
      */
-    @Override
     public boolean isMouseOver(double mouseX, double mouseY, Camera camera) {
-        // Convert screen coordinates to world coordinates
-        double worldX = camera.screenToWorldX(mouseX);
-        double worldY = camera.screenToWorldY(mouseY);
+        float worldX = camera.screenToWorldX((float) mouseX);
+        float worldY = camera.screenToWorldY((float) mouseY);
 
-        // This is just a base implementation.
-        // Subclasses should provide more specific bounds checking.
-        return false;
+        return isInside(worldX, worldY);
     }
 
     /**
      * ITooltipProvider implementation:
-     * Create a tooltip with entity information.
+     * Create a basic tooltip with entity information.
      * Subclasses should override to provide specific tooltip content.
      */
     @Override
     public Tooltip createTooltip(double mouseX, double mouseY) {
         // Create a basic tooltip with entity ID
-        return new Tooltip(mouseX + 10, mouseY)
+        return new Tooltip((float) mouseX + 10, (float) mouseY)
                 .addLine("Entity #" + id);
     }
+
+    /**
+     * Gets the vertices for rendering this entity.
+     * Subclasses should override this to provide specific vertex data.
+     *
+     * @return a list of vertices for rendering
+     */
+    public abstract List<Vector2f> getVertices();
 }

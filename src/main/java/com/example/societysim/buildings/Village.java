@@ -2,38 +2,66 @@ package com.example.societysim.buildings;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import com.example.societysim.Tickable;
+import com.example.societysim.Tooltip;
 import com.example.societysim.entity.Villager;
 import com.example.societysim.job.JobManager;
-import javafx.scene.canvas.GraphicsContext;
-import javafx.scene.paint.Color;
+import com.example.societysim.rendering.Camera;
+import org.joml.Vector2f;
+import org.joml.Vector4f;
 
+/**
+ * Represents a village that contains buildings and villagers.
+ * Updated for OpenGL rendering compatibility.
+ */
 public class Village implements Tickable {
     private final String name;
-    private final double x, y, size;
+    private final float x, y, size;
     private int population;
     private final List<Building> buildings = new ArrayList<>();
     private final List<Villager> villagers = new ArrayList<>();
     private final JobManager jobManager;
 
+    // Cached values for rendering
+    private Vector4f color = new Vector4f(0.2f, 0.2f, 0.2f, 1.0f); // Dark gray
+    private Vector4f borderColor = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f); // White
+
+    /**
+     * Creates a new village at the specified position.
+     *
+     * @param name the village name
+     * @param x the x-coordinate
+     * @param y the y-coordinate
+     * @param size the village size (width and height)
+     * @param initialPopulation the initial population
+     */
     public Village(String name, double x, double y, double size, int initialPopulation) {
-        this.name       = name;
-        this.x          = x;
-        this.y          = y;
-        this.size       = size;
+        this.name = name;
+        this.x = (float) x;
+        this.y = (float) y;
+        this.size = (float) size;
         this.population = initialPopulation;
 
         // Create job manager for this village
         this.jobManager = new JobManager(this);
     }
 
-    /** Add any building (Farm, House, etc.) here. */
-    public void addBuilding(Building b) {
-        buildings.add(b);
+    /**
+     * Adds a building to this village.
+     *
+     * @param building the building to add
+     */
+    public void addBuilding(Building building) {
+        buildings.add(building);
     }
 
-    /** Expose buildings for GameApp to render & click on. */
+    /**
+     * Gets all buildings in this village.
+     *
+     * @return a list of all buildings
+     */
     public List<Building> getBuildings() {
         return buildings;
     }
@@ -91,25 +119,100 @@ public class Village implements Tickable {
         population++;
     }
 
-    public void render(GraphicsContext gc) {
-        // Draw village square
-        gc.setFill(Color.web("#333333"));
-        gc.fillRect(x, y, size, size);
-        gc.setStroke(Color.WHITE);
-        gc.strokeRect(x, y, size, size);
-        gc.setFill(Color.WHITE);
-        gc.fillText(name, x + 10, y + 20);
-
-        // Draw buildings inside
-        for (Building b : buildings) {
-            b.render(gc);
-        }
+    /**
+     * Checks if a point is inside this village.
+     *
+     * @param worldX the x-coordinate in world space
+     * @param worldY the y-coordinate in world space
+     * @return true if the point is inside the village
+     */
+    public boolean isInside(float worldX, float worldY) {
+        return worldX >= x && worldX <= x + size &&
+                worldY >= y && worldY <= y + size;
     }
 
-    // getters for GameApp
+    /**
+     * Checks if the mouse is over this village.
+     *
+     * @param mouseX the mouse x-coordinate in screen space
+     * @param mouseY the mouse y-coordinate in screen space
+     * @param camera the camera for coordinate transforms
+     * @return true if the mouse is over this village
+     */
+    public boolean isMouseOver(double mouseX, double mouseY, Camera camera) {
+        float worldX = camera.screenToWorldX((float) mouseX);
+        float worldY = camera.screenToWorldY((float) mouseY);
+        return isInside(worldX, worldY);
+    }
+
+    /**
+     * Creates a tooltip for this village.
+     *
+     * @param mouseX the mouse x-coordinate
+     * @param mouseY the mouse y-coordinate
+     * @return a tooltip with village information
+     */
+    public Tooltip createTooltip(float mouseX, float mouseY) {
+        Tooltip tooltip = new Tooltip(mouseX + 10, mouseY);
+
+        // Add village information
+        tooltip.addLine(name);
+        tooltip.addLine("Population: " + population);
+        tooltip.addLine("Buildings: " + buildings.size());
+
+        // Add job statistics if available
+        Map<String, Integer> jobCounts = jobManager.getJobCounts();
+        if (!jobCounts.isEmpty()) {
+            tooltip.addLine("Jobs:");
+            for (Map.Entry<String, Integer> entry : jobCounts.entrySet()) {
+                if (entry.getValue() > 0) {
+                    tooltip.addLine("  " + entry.getKey() + ": " + entry.getValue());
+                }
+            }
+        }
+
+        return tooltip;
+    }
+
+    /**
+     * Gets the vertices for rendering this village.
+     *
+     * @return a list of 4 vertices (x, y coordinates) for the village square
+     */
+    public List<Vector2f> getVertices() {
+        List<Vector2f> vertices = new ArrayList<>();
+
+        // Square vertices (counter-clockwise)
+        vertices.add(new Vector2f(x, y));                 // Top-left
+        vertices.add(new Vector2f(x + size, y));          // Top-right
+        vertices.add(new Vector2f(x + size, y + size));   // Bottom-right
+        vertices.add(new Vector2f(x, y + size));          // Bottom-left
+
+        return vertices;
+    }
+
+    /**
+     * Gets the fill color for this village.
+     *
+     * @return the fill color as RGBA
+     */
+    public Vector4f getColor() {
+        return color;
+    }
+
+    /**
+     * Gets the border color for this village.
+     *
+     * @return the border color as RGBA
+     */
+    public Vector4f getBorderColor() {
+        return borderColor;
+    }
+
+    // Getters
     public String getName() { return name; }
-    public double getX()    { return x; }
-    public double getY()    { return y; }
-    public double getSize() { return size; }
-    public int    getPopulation() { return population; }
+    public float getX() { return x; }
+    public float getY() { return y; }
+    public float getSize() { return size; }
+    public int getPopulation() { return population; }
 }

@@ -1,6 +1,8 @@
 module com.example.societysim {
-    requires javafx.controls;
-    requires javafx.fxml;
+    requires org.joml;
+    requires org.lwjgl.stb;
+    requires org.lwjgl.glfw;
+    requires org.lwjgl.opengl;
 
 
     opens com.example.societysim to javafx.fxml;

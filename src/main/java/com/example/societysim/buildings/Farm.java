@@ -1,22 +1,20 @@
 package com.example.societysim.buildings;
 
-
 import com.example.societysim.IPlantable;
 import com.example.societysim.ItemStack;
-import com.example.societysim.Tickable;
 import com.example.societysim.Tooltip;
-import javafx.scene.canvas.GraphicsContext;
-import javafx.scene.paint.Color;
+import org.joml.Vector4f;
 
 /**
  * A farm where you must plant seeds; seedlings take GROW_DURATION
- * ticks to mature into wheat, which you then harvest.
+ * ticks to mature into produce, which you then harvest.
+ * Updated for OpenGL rendering compatibility.
  */
-public class Farm extends Building implements Tickable {
+public class Farm extends Building {
     private final IPlantable cropType;
     private int plantedBatches = 0;
-    private int growProgress   = 0;
-    private int produceStock   = 0;
+    private int growProgress = 0;
+    private int produceStock = 0;
 
     // Track activity status for visual feedback
     private int lastPlantedAmount = 0;
@@ -24,9 +22,43 @@ public class Farm extends Building implements Tickable {
     private int lastHarvestAmount = 0;
     private int lastHarvestTick = -100;
 
+    // Colors for different farm states
+    private final Vector4f readyToPlantColor = new Vector4f(0.5f, 0.35f, 0.05f, 1.0f); // Brown
+    private final Vector4f growingColor = new Vector4f(0.0f, 0.5f, 0.0f, 1.0f); // Green
+    private final Vector4f readyToHarvestColor = new Vector4f(0.85f, 0.65f, 0.13f, 1.0f); // Gold
+
+    // Progress bar colors
+    private final Vector4f progressBarBgColor = new Vector4f(0.5f, 0.5f, 0.5f, 0.8f); // Gray
+    private final Vector4f progressBarFillColor = new Vector4f(0.0f, 0.8f, 0.0f, 0.8f); // Bright green
+
+    /**
+     * Creates a new farm.
+     *
+     * @param x the x-coordinate
+     * @param y the y-coordinate
+     * @param width the width
+     * @param height the height
+     * @param cropType the type of crop to grow
+     */
     public Farm(double x, double y, double width, double height, IPlantable cropType) {
         super("Farm", x, y, width, height);
         this.cropType = cropType;
+
+        // Set initial color based on farm state
+        updateColor();
+    }
+
+    /**
+     * Updates the farm's color based on its current state.
+     */
+    private void updateColor() {
+        if (hasProduceReady()) {
+            setColor(readyToHarvestColor);
+        } else if (isGrowing()) {
+            setColor(growingColor);
+        } else {
+            setColor(readyToPlantColor);
+        }
     }
 
     public IPlantable getCropType() {
@@ -41,6 +73,9 @@ public class Farm extends Building implements Tickable {
                 produceStock += plantedBatches * cropType.getProducePerBatch();
                 plantedBatches = 0;
                 growProgress = 0;
+
+                // Update color when state changes
+                updateColor();
             }
         }
 
@@ -55,6 +90,7 @@ public class Farm extends Building implements Tickable {
 
     /**
      * Plant `batches` worth of seeds (villager must remove seeds from inventory beforehand).
+     *
      * @param batches number of batches to plant
      * @return true if planting succeeded
      */
@@ -68,14 +104,14 @@ public class Farm extends Building implements Tickable {
         lastPlantedAmount = batches;
         lastPlantedTick = 60; // Show indicator for 60 ticks
 
+        // Update color when state changes
+        updateColor();
+
         return true;
     }
 
-     /* ITooltipProvider override:
-     * Create a specialized tooltip for farms with crop information.
-     */
     @Override
-    public Tooltip createTooltip(double mouseX, double mouseY) {
+    public Tooltip createTooltip(float mouseX, float mouseY) {
         Tooltip tooltip = new Tooltip(mouseX + 10, mouseY);
 
         // Add the building name
@@ -104,6 +140,7 @@ public class Farm extends Building implements Tickable {
 
     /**
      * Check if this farm is ready for planting (no crops growing).
+     *
      * @return true if the farm can be planted
      */
     public boolean canPlant() {
@@ -112,6 +149,7 @@ public class Farm extends Building implements Tickable {
 
     /**
      * Check if this farm has produce ready to harvest.
+     *
      * @return true if there is produce to harvest
      */
     public boolean hasProduceReady() {
@@ -120,6 +158,7 @@ public class Farm extends Building implements Tickable {
 
     /**
      * Check if crops are still growing.
+     *
      * @return true if crops are growing
      */
     public boolean isGrowing() {
@@ -128,6 +167,7 @@ public class Farm extends Building implements Tickable {
 
     /**
      * Returns the growth progress as a fraction (0.0 to 1.0).
+     *
      * @return growth progress fraction
      */
     public double getGrowthFraction() {
@@ -137,6 +177,7 @@ public class Farm extends Building implements Tickable {
 
     /**
      * Calculate how many batches can be harvested from current produce stock.
+     *
      * @return number of available batches
      */
     public int getAvailableBatches() {
@@ -159,6 +200,7 @@ public class Farm extends Building implements Tickable {
 
     /**
      * Harvest up to `maxBatches` worth of produce as an ItemStack.
+     *
      * @param maxBatches maximum number of batches to harvest
      * @return ItemStack of harvested produce, or null if none
      */
@@ -174,11 +216,17 @@ public class Farm extends Building implements Tickable {
         lastHarvestAmount = amount;
         lastHarvestTick = 60; // Show indicator for 60 ticks
 
+        // Update color when state changes
+        if (produceStock == 0) {
+            updateColor();
+        }
+
         return new ItemStack(cropType.getProduceItem(), amount);
     }
 
     /**
      * Harvest seeds returned per batch as an ItemStack.
+     *
      * @param batches number of batches
      * @return ItemStack of harvested seeds, or null if none
      */
@@ -188,50 +236,39 @@ public class Farm extends Building implements Tickable {
         return new ItemStack(cropType.getSeedItem(), amount);
     }
 
-    @Override
-    public void render(GraphicsContext gc) {
-        super.render(gc);
+    /**
+     * Gets the progress bar background color.
+     *
+     * @return the progress bar background color
+     */
+    public Vector4f getProgressBarBgColor() {
+        return progressBarBgColor;
+    }
 
-        // Show current produce stock
-        gc.setFill(Color.YELLOW);
-        gc.fillText("P:" + produceStock,
-                getX() + 5,
-                getY() + getHeight() - 5);
+    /**
+     * Gets the progress bar fill color.
+     *
+     * @return the progress bar fill color
+     */
+    public Vector4f getProgressBarFillColor() {
+        return progressBarFillColor;
+    }
 
-        // Show planted batches if any
-        if (plantedBatches > 0) {
-            gc.setFill(Color.LIGHTGREEN);
-            gc.fillText("B:" + plantedBatches,
-                    getX() + getWidth() - 25,
-                    getY() + getHeight() - 5);
-        }
+    /**
+     * Gets information about the last planting activity.
+     *
+     * @return an array with [amount, tick count remaining]
+     */
+    public int[] getLastPlantedInfo() {
+        return new int[] { lastPlantedAmount, lastPlantedTick };
+    }
 
-        // Draw growth bar if planted
-        if (plantedBatches > 0) {
-            double frac = (double) growProgress / cropType.getGrowDuration();
-            double barW = getWidth(), barH = 4;
-            gc.setFill(Color.GRAY);
-            gc.fillRect(getX(), getY() - barH - 2, barW, barH);
-            gc.setFill(Color.LIMEGREEN);
-            gc.fillRect(getX(), getY() - barH - 2, barW * frac, barH);
-        }
-
-        // Show planting indicator
-        if (lastPlantedTick > 0) {
-            double alpha = lastPlantedTick / 60.0;
-            gc.setFill(new Color(0, 0.7, 0, alpha));
-            gc.fillText("+" + lastPlantedAmount + " planted",
-                    getX() + getWidth() / 2 - 25,
-                    getY() - 15);
-        }
-
-        // Show harvest indicator
-        if (lastHarvestTick > 0) {
-            double alpha = lastHarvestTick / 60.0;
-            gc.setFill(new Color(1, 0.8, 0, alpha));
-            gc.fillText("+" + lastHarvestAmount + " harvested",
-                    getX() + getWidth() / 2 - 30,
-                    getY() - (lastPlantedTick > 0 ? 30 : 15));
-        }
+    /**
+     * Gets information about the last harvesting activity.
+     *
+     * @return an array with [amount, tick count remaining]
+     */
+    public int[] getLastHarvestInfo() {
+        return new int[] { lastHarvestAmount, lastHarvestTick };
     }
 }
