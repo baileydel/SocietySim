@@ -6,6 +6,7 @@ import com.example.societysim.buildings.Village;
 import com.example.societysim.engine.*;
 import com.example.societysim.entity.Villager;
 import com.example.societysim.rendering.*;
+import org.joml.Vector4f;
 import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.*;
 import org.lwjgl.system.*;
@@ -22,7 +23,7 @@ import static org.lwjgl.system.MemoryStack.*;
 import static org.lwjgl.system.MemoryUtil.*;
 
 /**
- * Main application class using LWJGL and OpenGL.
+ * Main application class using LWJGL and OpenGL with enhanced mouse navigation.
  */
 public class GameApp implements GameEngine {
 
@@ -59,6 +60,11 @@ public class GameApp implements GameEngine {
     private Village selectedVillage = null;
     private Villager selectedVillager = null;
     private Building selectedBuilding = null;
+
+    // UI feedback for navigation
+    private boolean showNavigationHelp = true;
+    private long navigationHelpTimer = 0;
+    private static final long NAVIGATION_HELP_DURATION = 5000; // 5 seconds
 
     // Farm task modes
     public enum FarmTaskMode {
@@ -107,6 +113,14 @@ public class GameApp implements GameEngine {
 
             // Handle other key inputs
             inputHandler.handleKeyInput(window, key, scancode, action, mods);
+
+            // Navigation help toggle
+            if (key == GLFW_KEY_H && action == GLFW_PRESS) {
+                showNavigationHelp = !showNavigationHelp;
+                if (showNavigationHelp) {
+                    navigationHelpTimer = System.currentTimeMillis();
+                }
+            }
         });
 
         // Setup resize callback
@@ -167,6 +181,9 @@ public class GameApp implements GameEngine {
 
         // Initialize game components
         initGame();
+
+        // Initialize navigation help timer
+        navigationHelpTimer = System.currentTimeMillis();
     }
 
     private void initGame() {
@@ -180,8 +197,14 @@ public class GameApp implements GameEngine {
         // Create game world
         gameWorld = new GameWorld();
 
-        // Create camera and input handlers
+        // Create camera and input handlers with enhanced navigation capabilities
         camera = new Camera(width, height);
+
+        // Set camera constraints to prevent going too far outside the game area
+        float worldSize = 1000f; // Adjust based on game world size
+        camera.setDragConstraints(-worldSize, -worldSize, worldSize, worldSize);
+
+        // Initialize input handlers
         inputHandler = new InputHandler(camera, this);
         mouseHandler = new MouseHandler(camera, this, gameWorld);
 
@@ -222,6 +245,33 @@ public class GameApp implements GameEngine {
         engine.registerSystem(farmer);
     }
 
+    /**
+     * Creates and returns a tooltip with navigation instructions.
+     *
+     * @return a tooltip with navigation instructions
+     */
+    private Tooltip createNavigationHelpTooltip() {
+        Tooltip helpTooltip = new Tooltip(width / 2 - 150, 70);
+        helpTooltip.addLine("Navigation Controls:");
+        helpTooltip.addLine("• Middle Mouse Button: Drag to pan camera");
+        helpTooltip.addLine("• Shift + Left Mouse: Alternative pan camera");
+        helpTooltip.addLine("• Mouse Wheel: Zoom in/out");
+        helpTooltip.addLine("• Left Click: Select entities/buildings");
+        helpTooltip.addLine("• Right Click: Move selected villager");
+        helpTooltip.addLine("• Double-Click Villager: Drag villager");
+        helpTooltip.addLine("• WASD: Alternative pan camera");
+        helpTooltip.addLine("• H: Toggle this help display");
+        helpTooltip.addLine("• R: Reset camera view");
+
+        // Use a different style for the navigation help
+        helpTooltip.setColors(
+                new Vector4f(0.0f, 0.1f, 0.2f, 0.8f), // Dark blue background
+                new Vector4f(0.9f, 0.9f, 1.0f, 1.0f)  // Light blue-white text
+        );
+
+        return helpTooltip;
+    }
+
     private void loop() {
         // Set the clear color
         glClearColor(0.1f, 0.1f, 0.1f, 0.0f);
@@ -253,6 +303,11 @@ public class GameApp implements GameEngine {
             // Update FPS and TPS counters
             updateFps(now);
             updateTps(now);
+
+            // Check if we should hide navigation help after timeout
+            if (showNavigationHelp && System.currentTimeMillis() - navigationHelpTimer > NAVIGATION_HELP_DURATION) {
+                showNavigationHelp = false;
+            }
 
             // Render frame
             render();
@@ -295,14 +350,25 @@ public class GameApp implements GameEngine {
         // Render buildings
         buildingRenderer.render(gameWorld.getAllBuildings(), selectedBuilding);
 
-        // Render village borders
-        buildingRenderer.renderVillageBorders(gameWorld.getVillages(), selectedVillage);
-
         // Render entities
         entityRenderer.render(gameWorld.getVillagers(), selectedVillager);
 
         // Reset camera for UI rendering
         camera.resetTransform();
+
+        // Get the current tooltip from the mouse handler
+        Tooltip tooltip = mouseHandler.getTooltip();
+
+        // Override tooltip with navigation help if it's active
+        if (showNavigationHelp) {
+            tooltip = createNavigationHelpTooltip();
+        }
+
+        // Add camera status info for debugging if needed
+        if (mouseHandler.isCameraDragging()) {
+            // Add camera position info to tooltip if needed
+            // This is optional but can be helpful for debugging
+        }
 
         // Render UI elements
         uiRenderer.render(
@@ -312,7 +378,7 @@ public class GameApp implements GameEngine {
                 selectedVillager,
                 selectedBuilding,
                 selectedVillage,
-                mouseHandler.getTooltip()
+                tooltip
         );
     }
 

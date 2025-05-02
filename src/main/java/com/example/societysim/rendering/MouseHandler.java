@@ -9,13 +9,12 @@ import com.example.societysim.engine.Camera;
 import com.example.societysim.engine.GameEngine;
 import com.example.societysim.entity.Villager;
 
-
 import java.util.List;
 
 import static org.lwjgl.glfw.GLFW.*;
 
 /**
- * Handles mouse input for the game.
+ * Handles mouse input for the game with improved navigation controls.
  */
 public class MouseHandler {
     private Camera camera;
@@ -25,17 +24,31 @@ public class MouseHandler {
     // Mouse position
     private double mouseX = 0;
     private double mouseY = 0;
+    private double lastMouseX = 0;
+    private double lastMouseY = 0;
 
     // Mouse button states
     private boolean leftMousePressed = false;
     private boolean rightMousePressed = false;
     private boolean middleMousePressed = false;
 
-    // Dragging state
-    private boolean dragging = false;
+    // Dragging modes
+    private boolean cameraDragging = false;
+    private boolean selectionDragging = false;
+
+    // Selection states
+    private boolean isDraggingEntity = false;
+    private Villager draggedVillager = null;
+
+    // Mouse behavior preferences
+    private boolean usePrimaryButtonForDrag = false; // When true, left button drags camera
+    private static final float ZOOM_SENSITIVITY = 0.5f;
+    private static final float DOUBLE_CLICK_TIME = 0.3f; // seconds
+    private long lastClickTime = 0;
 
     // Tooltip
     private Tooltip currentTooltip = null;
+    private Tooltip dragTooltip = null;
 
     /**
      * Creates a new mouse handler.
@@ -57,21 +70,48 @@ public class MouseHandler {
      * @param ypos the mouse y-coordinate
      */
     public void handleMouseMove(double xpos, double ypos) {
+        // Store previous position
+        lastMouseX = mouseX;
+        lastMouseY = mouseY;
+
         // Update mouse position
         mouseX = xpos;
         mouseY = ypos;
 
-        // Handle camera dragging
-        if (dragging) {
-            camera.drag((float)xpos, (float)ypos);
-        }
+        // Calculate movement delta
+        double dx = mouseX - lastMouseX;
+        double dy = mouseY - lastMouseY;
 
-        // Update tooltips
-        updateTooltip();
+        // Handle camera dragging - use camera.drag() function
+        if (cameraDragging) {
+            camera.drag((float)mouseX, (float)mouseY);
+
+            // Optionally show a dragging tooltip
+            if (dragTooltip == null) {
+                dragTooltip = new Tooltip((float)mouseX + 15, (float)mouseY + 15);
+                dragTooltip.addLine("Dragging Map");
+            } else {
+                dragTooltip.setPosition((float)mouseX + 15, (float)mouseY + 15);
+            }
+        }
+        // Handle entity dragging when implemented
+        else if (isDraggingEntity && draggedVillager != null) {
+            // Convert screen to world coordinates
+            float worldX = camera.screenToWorldX((float)mouseX);
+            float worldY = camera.screenToWorldY((float)mouseY);
+
+            // Set the villager's target to follow the mouse
+            draggedVillager.moveTo(worldX, worldY);
+        }
+        // Update tooltips when not dragging
+        else {
+            updateTooltip();
+            dragTooltip = null;
+        }
     }
 
     /**
-     * Handles mouse button events.
+     * Handles mouse button events with improved features for navigation.
      *
      * @param button the mouse button
      * @param action the button action (press or release)
@@ -82,21 +122,52 @@ public class MouseHandler {
         if (button == GLFW_MOUSE_BUTTON_LEFT) {
             leftMousePressed = (action == GLFW_PRESS);
 
+            // Handle left click or drag
             if (leftMousePressed) {
-                handleLeftClick();
+                // Check for double-click
+                long currentTime = System.currentTimeMillis();
+                boolean isDoubleClick = (currentTime - lastClickTime) / 1000.0f < DOUBLE_CLICK_TIME;
+                lastClickTime = currentTime;
+
+                // If configured for camera drag with left button or holding shift
+                if (usePrimaryButtonForDrag || (mods & GLFW_MOD_SHIFT) != 0) {
+                    startCameraDrag();
+                } else {
+                    // Check for entity to drag first
+                    Villager villager = checkVillagerSelection(
+                            camera.screenToWorldX((float)mouseX),
+                            camera.screenToWorldY((float)mouseY));
+
+                    if (villager != null && isDoubleClick) {
+                        // Start entity dragging on double-click
+                        startEntityDrag(villager);
+                    } else {
+                        // Otherwise normal selection
+                        handleLeftClick();
+                    }
+                }
+            } else {
+                // Left button released
+                stopDragging();
             }
         } else if (button == GLFW_MOUSE_BUTTON_RIGHT) {
             rightMousePressed = (action == GLFW_PRESS);
 
             if (rightMousePressed) {
-                handleRightClick();
+                if ((mods & GLFW_MOD_SHIFT) != 0) {
+                    startCameraDrag(); // Allow right+shift for camera drag too
+                } else {
+                    handleRightClick();
+                }
+            } else {
+                stopDragging();
             }
         } else if (button == GLFW_MOUSE_BUTTON_MIDDLE) {
             middleMousePressed = (action == GLFW_PRESS);
 
             // Middle button controls camera dragging
             if (middleMousePressed) {
-                startDragging();
+                startCameraDrag();
             } else {
                 stopDragging();
             }
@@ -104,41 +175,77 @@ public class MouseHandler {
     }
 
     /**
-     * Handles mouse scroll events.
+     * Handles mouse scroll events with enhanced zoom behavior.
      *
      * @param xoffset horizontal scroll amount (unused)
      * @param yoffset vertical scroll amount
      */
     public void handleScroll(double xoffset, double yoffset) {
+        // Scale yoffset by sensitivity factor for smoother zooming
+        float zoomAmount = (float)yoffset * ZOOM_SENSITIVITY;
+
         // Control camera zoom with scroll wheel
-        camera.zoom((float)mouseX, (float)mouseY, (float)yoffset);
+        camera.zoom((float)mouseX, (float)mouseY, zoomAmount);
+
+        // Update tooltips after zooming
+        updateTooltip();
     }
 
     /**
      * Starts camera dragging.
      */
-    private void startDragging() {
-        dragging = true;
+    private void startCameraDrag() {
+        cameraDragging = true;
+        selectionDragging = false;
+        isDraggingEntity = false;
         camera.startDrag((float)mouseX, (float)mouseY);
     }
 
     /**
-     * Stops camera dragging.
+     * Starts dragging an entity.
+     *
+     * @param villager the villager to drag
+     */
+    private void startEntityDrag(Villager villager) {
+        draggedVillager = villager;
+        isDraggingEntity = true;
+        cameraDragging = false;
+        selectionDragging = false;
+
+        // Select the villager
+        gameEngine.selectVillager(villager);
+    }
+
+    /**
+     * Stops any active dragging.
      */
     private void stopDragging() {
-        dragging = false;
-        camera.endDrag();
+        if (cameraDragging) {
+            camera.endDrag();
+            cameraDragging = false;
+        }
+
+        if (isDraggingEntity) {
+            isDraggingEntity = false;
+            draggedVillager = null;
+        }
+
+        dragTooltip = null;
     }
 
     /**
      * Handles left mouse button clicks.
      */
     private void handleLeftClick() {
-        if (dragging) return;
+        if (cameraDragging || isDraggingEntity) return;
 
         // Convert screen coordinates to world coordinates
         float worldX = camera.screenToWorldX((float)mouseX);
         float worldY = camera.screenToWorldY((float)mouseY);
+
+        // Debug output
+        System.out.println("Click at screen: " + mouseX + "," + mouseY +
+                " world: " + worldX + "," + worldY);
 
         // Reset selection state
         gameEngine.resetSelection();
@@ -146,6 +253,7 @@ public class MouseHandler {
         // Check for villager selection
         Villager selectedVillager = checkVillagerSelection(worldX, worldY);
         if (selectedVillager != null) {
+            System.out.println("Selected villager at " + selectedVillager.getX() + "," + selectedVillager.getY());
             gameEngine.selectVillager(selectedVillager);
             return;
         }
@@ -153,6 +261,7 @@ public class MouseHandler {
         // Check for building selection
         Building selectedBuilding = checkBuildingSelection(worldX, worldY);
         if (selectedBuilding != null) {
+            System.out.println("Selected building at " + selectedBuilding.getX() + "," + selectedBuilding.getY());
             gameEngine.selectBuilding(selectedBuilding);
 
             // If the building is a farm, assign farmers to work there
@@ -168,6 +277,7 @@ public class MouseHandler {
         // Check for village selection
         Village selectedVillage = checkVillageSelection(worldX, worldY);
         if (selectedVillage != null) {
+            System.out.println("Selected village at " + selectedVillage.getX() + "," + selectedVillage.getY());
             gameEngine.selectVillage(selectedVillage);
             return;
         }
@@ -177,7 +287,20 @@ public class MouseHandler {
      * Handles right mouse button clicks.
      */
     private void handleRightClick() {
-        if (dragging) return;
+        if (cameraDragging) return;
+
+        // Convert to world coordinates
+        float worldX = camera.screenToWorldX((float)mouseX);
+        float worldY = camera.screenToWorldY((float)mouseY);
+
+        // Get the current selection
+        Villager selectedVillager = gameEngine.getSelectedVillager();
+
+        // If we have a selected villager, move them to the clicked location
+        if (selectedVillager != null) {
+            selectedVillager.moveTo(worldX, worldY);
+            return;
+        }
 
         // Right-click on a selected farm toggles farm task mode
         Building selectedBuilding = gameEngine.getSelectedBuilding();
@@ -248,6 +371,11 @@ public class MouseHandler {
      * Updates the current tooltip based on mouse position.
      */
     private void updateTooltip() {
+        // Do not update tooltip while dragging
+        if (cameraDragging || isDraggingEntity) {
+            return;
+        }
+
         // Reset tooltip
         currentTooltip = null;
 
@@ -259,7 +387,7 @@ public class MouseHandler {
         List<Villager> villagers = gameWorld.getVillagers();
         for (Villager villager : villagers) {
             if (villager.isInside(worldX, worldY)) {
-                currentTooltip = villager.createTooltip((float)mouseX, (float)mouseY);
+                currentTooltip = villager.createTooltip(mouseX, mouseY);
                 return;
             }
         }
@@ -286,11 +414,14 @@ public class MouseHandler {
     }
 
     /**
-     * Gets the current tooltip to display.
+     * Gets the current tooltip to display (either object tooltip or drag tooltip).
      *
      * @return the current tooltip, or null if none
      */
     public Tooltip getTooltip() {
+        if (dragTooltip != null) {
+            return dragTooltip;
+        }
         return currentTooltip;
     }
 
@@ -310,5 +441,32 @@ public class MouseHandler {
      */
     public double getMouseY() {
         return mouseY;
+    }
+
+    /**
+     * Sets whether the primary (left) mouse button should be used for camera dragging.
+     *
+     * @param usePrimaryForDrag true to use left button for dragging, false to use middle button
+     */
+    public void setUsePrimaryButtonForDrag(boolean usePrimaryForDrag) {
+        this.usePrimaryButtonForDrag = usePrimaryForDrag;
+    }
+
+    /**
+     * Checks if the camera is currently being dragged.
+     *
+     * @return true if camera is being dragged
+     */
+    public boolean isCameraDragging() {
+        return cameraDragging;
+    }
+
+    /**
+     * Checks if an entity is currently being dragged.
+     *
+     * @return true if an entity is being dragged
+     */
+    public boolean isEntityDragging() {
+        return isDraggingEntity;
     }
 }

@@ -3,11 +3,9 @@ package com.example.societysim.engine;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
-
-
 /**
  * Camera system for OpenGL rendering that handles projection,
- * transformations, and coordinate mapping.
+ * transformations, and coordinate mapping with improved mouse control.
  */
 public class Camera {
     // Transformation matrices
@@ -26,6 +24,18 @@ public class Camera {
     // Drag state
     private float lastDragX = 0, lastDragY = 0;
     private boolean dragging = false;
+
+    // Zoom constraints and behavior settings
+    private static final float MIN_ZOOM = 0.1f;
+    private static final float MAX_ZOOM = 10.0f;
+    private static final float ZOOM_SPEED = 0.15f;
+
+    // Drag constraints
+    private float minOffsetX = Float.MIN_VALUE;
+    private float maxOffsetX = Float.MAX_VALUE;
+    private float minOffsetY = Float.MIN_VALUE;
+    private float maxOffsetY = Float.MAX_VALUE;
+    private boolean constrainDragging = false;
 
     /**
      * Creates a camera with default viewport dimensions.
@@ -97,8 +107,21 @@ public class Camera {
      */
     public void drag(float mouseX, float mouseY) {
         if (dragging) {
-            offsetX += (mouseX - lastDragX) / scale;
-            offsetY += (mouseY - lastDragY) / scale;
+            float dx = (mouseX - lastDragX) / scale;
+            float dy = (mouseY - lastDragY) / scale;
+
+            float newOffsetX = offsetX + dx;
+            float newOffsetY = offsetY + dy;
+
+            // Apply constraints if enabled
+            if (constrainDragging) {
+                newOffsetX = Math.max(minOffsetX, Math.min(maxOffsetX, newOffsetX));
+                newOffsetY = Math.max(minOffsetY, Math.min(maxOffsetY, newOffsetY));
+            }
+
+            offsetX = newOffsetX;
+            offsetY = newOffsetY;
+
             lastDragX = mouseX;
             lastDragY = mouseY;
         }
@@ -112,23 +135,38 @@ public class Camera {
     }
 
     /**
-     * Zooms the camera view.
+     * Zooms the camera view centered on the mouse position.
+     * This implementation guarantees that the world point under the cursor stays fixed.
      *
      * @param mouseX the x-coordinate of the mouse (zoom center)
      * @param mouseY the y-coordinate of the mouse (zoom center)
      * @param amount the zoom amount (positive for zoom in, negative for zoom out)
      */
     public void zoom(float mouseX, float mouseY, float amount) {
-        float oldScale = scale;
-        // Adjust scale with limits
-        scale *= Math.pow(1.001f, amount);
-        scale = Math.max(0.1f, Math.min(10.0f, scale));
+        if (amount == 0) return;
 
-        float factor = scale / oldScale;
+        // Calculate zoom direction and factor
+        float zoomFactor;
+        if (amount > 0) {
+            zoomFactor = 1.0f + ZOOM_SPEED; // Zoom in
+        } else {
+            zoomFactor = 1.0f / (1.0f + ZOOM_SPEED); // Zoom out
+        }
 
-        // Zoom relative to cursor position
-        offsetX -= (mouseX - offsetX) * (factor - 1) / oldScale;
-        offsetY -= (mouseY - offsetY) * (factor - 1) / oldScale;
+        // Calculate world position under mouse before zoom
+        float worldX = (mouseX - offsetX * scale) / scale;
+        float worldY = (mouseY - offsetY * scale) / scale;
+
+        // Calculate new scale with limits
+        float newScale = scale * zoomFactor;
+        newScale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, newScale));
+
+        // Set the new scale
+        scale = newScale;
+
+        // Calculate the new offset to keep worldX,worldY under the mouse
+        offsetX = (mouseX - worldX * scale) / scale;
+        offsetY = (mouseY - worldY * scale) / scale;
     }
 
     /**
@@ -136,9 +174,9 @@ public class Camera {
      * Call this before rendering world objects.
      */
     public void applyTransform() {
-        // Update view matrix
+        // Update view matrix - this must match our coordinate conversion formulas
         viewMatrix.identity()
-                .translate(new Vector3f(offsetX, offsetY, 0))
+                .translate(new Vector3f(offsetX * scale, offsetY * scale, 0))
                 .scale(new Vector3f(scale, scale, 1.0f));
     }
 
@@ -180,6 +218,49 @@ public class Camera {
     }
 
     /**
+     * Converts world coordinates to screen (viewport) coordinates.
+     *
+     * @param worldX the x-coordinate in world space
+     * @return the x-coordinate in screen space
+     */
+    public float worldToScreenX(float worldX) {
+        return worldX * scale + offsetX * scale;
+    }
+
+    /**
+     * Converts world coordinates to screen (viewport) coordinates.
+     *
+     * @param worldY the y-coordinate in world space
+     * @return the y-coordinate in screen space
+     */
+    public float worldToScreenY(float worldY) {
+        return worldY * scale + offsetY * scale;
+    }
+
+    /**
+     * Sets camera drag constraints.
+     *
+     * @param minX minimum X offset
+     * @param minY minimum Y offset
+     * @param maxX maximum X offset
+     * @param maxY maximum Y offset
+     */
+    public void setDragConstraints(float minX, float minY, float maxX, float maxY) {
+        this.minOffsetX = minX;
+        this.minOffsetY = minY;
+        this.maxOffsetX = maxX;
+        this.maxOffsetY = maxY;
+        this.constrainDragging = true;
+    }
+
+    /**
+     * Disables camera drag constraints.
+     */
+    public void clearDragConstraints() {
+        this.constrainDragging = false;
+    }
+
+    /**
      * Sets the X offset of the camera.
      *
      * @param offsetX the new X offset
@@ -203,7 +284,7 @@ public class Camera {
      * @param scale the new scale factor
      */
     public void setScale(float scale) {
-        this.scale = Math.max(0.1f, Math.min(10.0f, scale));
+        this.scale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, scale));
     }
 
     // Getters
@@ -230,5 +311,9 @@ public class Camera {
 
     public Matrix4f getModelMatrix() {
         return modelMatrix;
+    }
+
+    public boolean isDragging() {
+        return dragging;
     }
 }
