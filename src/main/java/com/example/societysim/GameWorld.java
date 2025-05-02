@@ -56,12 +56,14 @@ public class GameWorld {
         village.addBuilding(farm);
         engine.registerSystem(farm);
 
-        // Add villager
-        Villager farmer = new Villager(village, 8);
-        farmer.setRole("Farmer");
-        farmer.getInventory().add(new ItemStack(new WheatPlantable().getSeedItem(), 5));
-        addVillager(farmer);
-        engine.registerSystem(farmer);
+        for (int i = 0; i < 500; i++) {
+            Villager villager = new Villager(village, 8);
+            villager.setRole("Farmer");
+            villager.getInventory().add(new ItemStack(new WheatPlantable().getSeedItem(), 5));
+            addVillager(villager);
+            engine.registerSystem(villager);
+        }
+
     }
 
     /**
