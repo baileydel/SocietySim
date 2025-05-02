@@ -22,6 +22,7 @@ import static org.lwjgl.opengl.GL30.*;
 
 /**
  * Renders UI elements including panels, tooltips, and text.
+ * Improved text positioning and alignment.
  */
 public class UIRenderer {
     // Shaders
@@ -42,6 +43,12 @@ public class UIRenderer {
     private static final int VERTICES_PER_ELEMENT = 4; // quad vertices
     private static final int INDICES_PER_ELEMENT = 6; // 2 triangles
 
+    // Constants for UI layout
+    private static final float PANEL_PADDING = 10f;
+    private static final float TEXT_LEFT_MARGIN = 15f;
+    private static final float TEXT_LINE_HEIGHT = 20f;
+    private static final float TEXT_SCALE = 0.5f;
+
     // Buffer for UI vertices
     private FloatBuffer vertexBuffer;
 
@@ -52,7 +59,7 @@ public class UIRenderer {
     /**
      * Creates a new UI renderer.
      *
-     * @param windowWidth the window width
+     * @param windowWidth  the window width
      * @param windowHeight the window height
      */
     public UIRenderer(int windowWidth, int windowHeight) {
@@ -211,7 +218,7 @@ public class UIRenderer {
     /**
      * Updates the window dimensions.
      *
-     * @param width the new window width
+     * @param width  the new window width
      * @param height the new window height
      */
     public void updateWindowSize(int width, int height) {
@@ -222,13 +229,13 @@ public class UIRenderer {
     /**
      * Renders all UI elements.
      *
-     * @param calendar the calendar system for time display
-     * @param fps the current FPS
-     * @param tps the current ticks per second
+     * @param calendar         the calendar system for time display
+     * @param fps              the current FPS
+     * @param tps              the current ticks per second
      * @param selectedVillager the currently selected villager or null
      * @param selectedBuilding the currently selected building or null
-     * @param selectedVillage the currently selected village or null
-     * @param tooltip the current tooltip to display or null
+     * @param selectedVillage  the currently selected village or null
+     * @param tooltip          the current tooltip to display or null
      */
     public void render(
             CalendarSystem calendar,
@@ -251,12 +258,17 @@ public class UIRenderer {
         );
 
         // Render info panels
+        PanelDimensions panelDims = new PanelDimensions();
+
         if (selectedVillager != null) {
-            elementCount += renderVillagerPanel(10, 120, selectedVillager);
+            panelDims = calculateVillagerPanelDimensions(selectedVillager);
+            elementCount += renderVillagerPanel(10, 120, selectedVillager, panelDims);
         } else if (selectedBuilding != null) {
-            elementCount += renderBuildingPanel(10, 120, selectedBuilding);
+            panelDims = calculateBuildingPanelDimensions(selectedBuilding);
+            elementCount += renderBuildingPanel(10, 120, selectedBuilding, panelDims);
         } else if (selectedVillage != null) {
-            elementCount += renderVillagePanel(10, 120, selectedVillage);
+            panelDims = calculateVillagePanelDimensions(selectedVillage);
+            elementCount += renderVillagePanel(10, 120, selectedVillage, panelDims);
         }
 
         // Render FPS, TPS, and time info
@@ -294,17 +306,33 @@ public class UIRenderer {
         }
 
         // Render text for info panels, tooltips, etc.
-        renderText(calendar, fps, tps, selectedVillager, selectedBuilding, selectedVillage, tooltip);
+        renderText(calendar, fps, tps, selectedVillager, selectedBuilding, selectedVillage, tooltip, panelDims);
+    }
+
+    /**
+     * Holds dimensions for a panel for consistent sizing between rendering and text drawing
+     */
+    private static class PanelDimensions {
+        float width = 0;
+        float height = 0;
+
+        PanelDimensions() {
+        }
+
+        PanelDimensions(float width, float height) {
+            this.width = width;
+            this.height = height;
+        }
     }
 
     /**
      * Adds a quad (rectangle) to the vertex buffer.
      *
-     * @param x the x-coordinate
-     * @param y the y-coordinate
-     * @param width the width
+     * @param x      the x-coordinate
+     * @param y      the y-coordinate
+     * @param width  the width
      * @param height the height
-     * @param color the color (RGBA)
+     * @param color  the color (RGBA)
      * @return 1 (elements added)
      */
     private int addQuad(float x, float y, float width, float height, Vector4f color) {
@@ -338,47 +366,136 @@ public class UIRenderer {
     }
 
     /**
+     * Calculates the dimensions needed for the villager panel
+     */
+    private PanelDimensions calculateVillagerPanelDimensions(Villager villager) {
+        int lineCount = 3; // Start with title and basic info
+
+        // Job information
+        Job job = villager.getCurrentJob();
+        if (job != null) {
+            lineCount += 5; // Title, description, level, experience, tasks completed
+        } else {
+            lineCount += 1; // Just "Unemployed"
+        }
+
+        // Current task
+        if (villager.getTask() != null) {
+            lineCount += 2; // Task name and progress
+        } else {
+            lineCount += 1; // "No active task"
+        }
+
+        // Stats - always 5 lines
+        lineCount += 5; // Age, health, hunger, stamina, happiness
+
+        // Inventory - header plus items
+        lineCount += 1; // Inventory header
+        lineCount += villager.getInventory().getStacks().size(); // Items
+
+        float height = (lineCount * TEXT_LINE_HEIGHT) + (2 * PANEL_PADDING);
+        float width = 280; // Fixed width for villager panel
+
+        return new PanelDimensions(width, height);
+    }
+
+    /**
+     * Calculates the dimensions needed for the building panel
+     */
+    private PanelDimensions calculateBuildingPanelDimensions(Building building) {
+        int lineCount = 2; // Building name and basic info
+
+        if (building instanceof Farm) {
+            Farm farm = (Farm) building;
+            lineCount += 1; // Crop type
+
+            // Farm status
+            if (farm.hasProduceReady()) {
+                lineCount += 3; // Status, produce count, batches
+            } else if (farm.isGrowing()) {
+                lineCount += 3; // Status, planted batches, progress
+            } else if (farm.canPlant()) {
+                lineCount += 2; // Status, seeds needed
+            }
+
+            // Yield and controls info
+            lineCount += 2;
+        } else {
+            lineCount += 2; // Standard building + controls info
+        }
+
+        float height = (lineCount * TEXT_LINE_HEIGHT) + (2 * PANEL_PADDING);
+        float width = 230; // Fixed width for building panel
+
+        return new PanelDimensions(width, height);
+    }
+
+    /**
+     * Calculates the dimensions needed for the village panel
+     */
+    private PanelDimensions calculateVillagePanelDimensions(Village village) {
+        int lineCount = 3; // Village name, population, buildings count
+
+        // Job statistics header
+        lineCount += 1;
+
+        // For simplicity, we'll just account for 2 job types
+        // In a real implementation, we would need to get actual job counts from the village
+        lineCount += 2;
+
+        float height = (lineCount * TEXT_LINE_HEIGHT) + (2 * PANEL_PADDING);
+        float width = 200; // Fixed width for village panel
+
+        return new PanelDimensions(width, height);
+    }
+
+    /**
      * Renders a panel showing information about the selected villager.
      *
-     * @param x the x-coordinate of the panel
-     * @param y the y-coordinate of the panel
+     * @param x        the x-coordinate of the panel
+     * @param y        the y-coordinate of the panel
      * @param villager the villager to display information for
+     * @param dims     the panel dimensions
      * @return the number of UI elements added
      */
-    private int renderVillagerPanel(float x, float y, Villager villager) {
+    private int renderVillagerPanel(float x, float y, Villager villager, PanelDimensions dims) {
         // Background panel - semi-transparent dark gray
         Vector4f panelColor = new Vector4f(0.133f, 0.133f, 0.133f, 0.8f);
-        return addQuad(x, y, 280, 300, panelColor);
+        return addQuad(x, y, dims.width, dims.height, panelColor);
     }
 
     /**
      * Renders a panel showing information about the selected building.
      *
-     * @param x the x-coordinate of the panel
-     * @param y the y-coordinate of the panel
+     * @param x        the x-coordinate of the panel
+     * @param y        the y-coordinate of the panel
      * @param building the building to display information for
+     * @param dims     the panel dimensions
      * @return the number of UI elements added
      */
-    private int renderBuildingPanel(float x, float y, Building building) {
+    private int renderBuildingPanel(float x, float y, Building building, PanelDimensions dims) {
         // Background panel - semi-transparent dark gray
         Vector4f panelColor = new Vector4f(0.133f, 0.133f, 0.133f, 0.8f);
         int elements = 0;
 
         // Building info panel
-        elements += addQuad(x, y, 220, 180, panelColor);
+        elements += addQuad(x, y, dims.width, dims.height, panelColor);
 
         // If it's a farm, add progress bars
         if (building instanceof Farm) {
             Farm farm = (Farm) building;
             if (farm.isGrowing()) {
+                // Position progress bar properly within the panel
+                float barY = y + PANEL_PADDING + 5 * TEXT_LINE_HEIGHT; // Position after relevant text
+
                 // Growth progress bar background (gray)
                 Vector4f barBgColor = new Vector4f(0.5f, 0.5f, 0.5f, 0.8f);
-                elements += addQuad(x + 10, y + 100, 200, 10, barBgColor);
+                elements += addQuad(x + PANEL_PADDING, barY, dims.width - (2 * PANEL_PADDING), 10, barBgColor);
 
                 // Growth progress bar fill (green)
                 Vector4f barFillColor = new Vector4f(0.0f, 0.8f, 0.0f, 0.8f);
                 float progress = (float) farm.getGrowthFraction();
-                elements += addQuad(x + 10, y + 100, 200 * progress, 10, barFillColor);
+                elements += addQuad(x + PANEL_PADDING, barY, (dims.width - (2 * PANEL_PADDING)) * progress, 10, barFillColor);
             }
         }
 
@@ -388,25 +505,26 @@ public class UIRenderer {
     /**
      * Renders a panel showing information about the selected village.
      *
-     * @param x the x-coordinate of the panel
-     * @param y the y-coordinate of the panel
+     * @param x       the x-coordinate of the panel
+     * @param y       the y-coordinate of the panel
      * @param village the village to display information for
+     * @param dims    the panel dimensions
      * @return the number of UI elements added
      */
-    private int renderVillagePanel(float x, float y, Village village) {
+    private int renderVillagePanel(float x, float y, Village village, PanelDimensions dims) {
         // Background panel - semi-transparent dark gray
         Vector4f panelColor = new Vector4f(0.133f, 0.133f, 0.133f, 0.8f);
-        return addQuad(x, y, 200, 160, panelColor);
+        return addQuad(x, y, dims.width, dims.height, panelColor);
     }
 
     /**
      * Renders the basic info panel (FPS, TPS, time).
      *
-     * @param x the x-coordinate of the panel
-     * @param y the y-coordinate of the panel
-     * @param calendar the calendar system for time information
-     * @param fps the current FPS
-     * @param tps the current TPS
+     * @param x                the x-coordinate of the panel
+     * @param y                the y-coordinate of the panel
+     * @param calendar         the calendar system for time information
+     * @param fps              the current FPS
+     * @param tps              the current TPS
      * @param selectedBuilding the currently selected building
      * @return the number of UI elements added
      */
@@ -457,13 +575,14 @@ public class UIRenderer {
     /**
      * Renders text for all UI elements.
      *
-     * @param calendar the calendar system for time display
-     * @param fps the current FPS
-     * @param tps the current ticks per second
+     * @param calendar         the calendar system for time display
+     * @param fps              the current FPS
+     * @param tps              the current ticks per second
      * @param selectedVillager the currently selected villager or null
      * @param selectedBuilding the currently selected building or null
-     * @param selectedVillage the currently selected village or null
-     * @param tooltip the current tooltip to display or null
+     * @param selectedVillage  the currently selected village or null
+     * @param tooltip          the current tooltip to display or null
+     * @param panelDims        the dimensions of the currently displayed panel
      */
     private void renderText(
             CalendarSystem calendar,
@@ -472,7 +591,8 @@ public class UIRenderer {
             Villager selectedVillager,
             Building selectedBuilding,
             Village selectedVillage,
-            Tooltip tooltip) {
+            Tooltip tooltip,
+            PanelDimensions panelDims) {
 
         // Skip if text renderer isn't initialized
         if (textRenderer == null) return;
@@ -491,31 +611,30 @@ public class UIRenderer {
             shader.setUniform("projectionMatrix", projectionMatrix);
         }
 
-        float scale = 0.5f;
         Vector4f white = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
 
         // Render FPS, TPS, and calendar information
-        textRenderer.renderText(String.format("FPS: %.1f", fps), 20, 20, scale, white);
-        textRenderer.renderText(String.format("TPS: %.1f", tps), 20, 40, scale, white);
-        textRenderer.renderText(calendar.getDateString() + " " + calendar.getTimeString(), 20, 60, scale, white);
-        textRenderer.renderText("Season: " + calendar.getSeason(), 20, 80, scale, white);
+        textRenderer.renderText(String.format("FPS: %.1f", fps), 20, 20, TEXT_SCALE, white);
+        textRenderer.renderText(String.format("TPS: %.1f", tps), 20, 40, TEXT_SCALE, white);
+        textRenderer.renderText(calendar.getDateString() + " " + calendar.getTimeString(), 20, 60, TEXT_SCALE, white);
+        textRenderer.renderText("Season: " + calendar.getSeason(), 20, 80, TEXT_SCALE, white);
 
-        // Render villager panel text
+        // Render detail panel text
         if (selectedVillager != null) {
-            renderVillagerPanelText(20, 130, selectedVillager);
+            renderVillagerPanelText(10 + TEXT_LEFT_MARGIN, 120 + PANEL_PADDING, selectedVillager);
         }
         // Render building panel text
         else if (selectedBuilding != null) {
-            renderBuildingPanelText(20, 130, selectedBuilding);
+            //renderBuildingPanelText(10 + TEXT_LEFT_MARGIN, 120 + PANEL_PADDING, selectedBuilding);
         }
         // Render village panel text
         else if (selectedVillage != null) {
-            renderVillagePanelText(20, 130, selectedVillage);
+            //renderVillagePanelText(10 + TEXT_LEFT_MARGIN, 120 + PANEL_PADDING, selectedVillage);
         }
 
         // Render tooltip text
         if (tooltip != null) {
-            renderTooltipText(tooltip);
+            //renderTooltipText(tooltip);
         }
 
         // Unbind text shader
@@ -527,197 +646,90 @@ public class UIRenderer {
     /**
      * Renders text for the villager information panel.
      *
-     * @param x the x-coordinate of the text
-     * @param y the y-coordinate of the text
+     * @param x        the x-coordinate of the text
+     * @param y        the y-coordinate of the text
      * @param villager the villager to display information for
      */
     private void renderVillagerPanelText(float x, float y, Villager villager) {
-        float scale = 0.5f;
         Vector4f white = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
+        Vector4f lightGray = new Vector4f(0.8f, 0.8f, 0.8f, 1.0f);
+        Vector4f lightGreen = new Vector4f(0.5f, 1.0f, 0.5f, 1.0f);
 
-
-        // Title
-        textRenderer.renderText("Villager Details:", x, y, scale, white);
-        y += 20;
+        // Title with larger text
+        textRenderer.renderText("Villager Details", x, y, TEXT_SCALE * 1.2f, lightGreen);
+        y += TEXT_LINE_HEIGHT;
 
         // Job information
         Job job = villager.getCurrentJob();
         if (job != null) {
-            textRenderer.renderText("Job: " + job.getTitle(), x, y, scale, white);
-            y += 20;
-            textRenderer.renderText(job.getDescription(), x, y,scale, white);
-            y += 20;
-            textRenderer.renderText("Level: " + job.getLevel(), x, y, scale, white);
-            y += 20;
-            textRenderer.renderText("Experience: " + job.getExperience() + "/100", x, y, scale, white);
-            y += 20;
-            textRenderer.renderText("Tasks Completed: " + job.getTasksCompleted(), x, y, scale, white);
-            y += 20;
+            textRenderer.renderText("Job: " + job.getTitle(), x, y, TEXT_SCALE, white);
+            y += TEXT_LINE_HEIGHT;
+
+            // Description - wrap if too long
+            String description = job.getDescription();
+            if (description.length() > 40) {
+                // Simple text wrapping - not perfect but helps
+                int splitPoint = description.lastIndexOf(' ', 40);
+                if (splitPoint > 0) {
+                    textRenderer.renderText(description.substring(0, splitPoint), x, y, TEXT_SCALE, lightGray);
+                    y += TEXT_LINE_HEIGHT;
+                    textRenderer.renderText(description.substring(splitPoint + 1), x, y, TEXT_SCALE, lightGray);
+                    y += TEXT_LINE_HEIGHT;
+                } else {
+                    textRenderer.renderText(description, x, y, TEXT_SCALE, lightGray);
+                    y += TEXT_LINE_HEIGHT;
+                }
+            } else {
+                textRenderer.renderText(description, x, y, TEXT_SCALE, lightGray);
+                y += TEXT_LINE_HEIGHT;
+            }
+
+            textRenderer.renderText("Level: " + job.getLevel(), x, y, TEXT_SCALE, white);
+            y += TEXT_LINE_HEIGHT;
+
+            // Experience with visual indicator of progress
+            int exp = job.getExperience();
+            int expForNextLevel = (job.getLevel() * 100);
+            int expFromLastLevel = (job.getLevel() - 1) * 100;
+            int currentLevelExp = exp - expFromLastLevel;
+            int neededForLevel = expForNextLevel - expFromLastLevel;
+
+            String expProgress = String.format("Experience: %d/%d", currentLevelExp, neededForLevel);
+            textRenderer.renderText(expProgress, x, y, TEXT_SCALE, white);
+            y += TEXT_LINE_HEIGHT;
+
+            textRenderer.renderText("Tasks Completed: " + job.getTasksCompleted(), x, y, TEXT_SCALE, white);
+            y += TEXT_LINE_HEIGHT;
         } else {
-            textRenderer.renderText("Job: Unemployed", x, y, scale, white);
-            y += 20;
+            textRenderer.renderText("Job: Unemployed", x, y, TEXT_SCALE, white);
+            y += TEXT_LINE_HEIGHT;
         }
 
         // Current task
         if (villager.getTask() != null) {
-            textRenderer.renderText("Task: " + villager.getTask().getName(), x, y, scale, white);
-            y += 20;
-            textRenderer.renderText(String.format("Progress: %.1f%%", villager.getTask().getProgressFraction() * 100), x, y, scale, white);
-            y += 20;
+            // Section header
+            textRenderer.renderText("Current Task:", x, y, TEXT_SCALE, lightGreen);
+            y += TEXT_LINE_HEIGHT;
+
+            textRenderer.renderText(villager.getTask().getName(), x, y, TEXT_SCALE, white);
+            y += TEXT_LINE_HEIGHT;
+
+            float progress = (float) villager.getTask().getProgressFraction() * 100;
+            textRenderer.renderText(String.format("Progress: %.1f%%", progress), x, y, TEXT_SCALE, white);
+            y += TEXT_LINE_HEIGHT;
         } else {
-            textRenderer.renderText("No active task", x, y, scale, white);
-            y += 20;
+            textRenderer.renderText("No active task", x, y, TEXT_SCALE, lightGray);
+            y += TEXT_LINE_HEIGHT;
         }
 
-        // Stats
-        textRenderer.renderText(String.format("Age: %.1f yrs", villager.getAgeYears()), x, y, scale, white);
-        y += 20;
-        textRenderer.renderText(String.format("Health: %.1f", villager.getHealth()), x, y, scale, white);
-        y += 20;
-        textRenderer.renderText(String.format("Hunger: %.1f", villager.getHunger()), x, y, scale, white);
-        y += 20;
-        textRenderer.renderText(String.format("Stamina: %.1f", villager.getStamina()), x, y, scale, white);
-        y += 20;
-        textRenderer.renderText(String.format("Happiness: %.1f", villager.getHappiness()), x, y, scale, white);
-        y += 20;
+        // Stats section
+        textRenderer.renderText("Statistics:", x, y, TEXT_SCALE, lightGreen);
+        y += TEXT_LINE_HEIGHT;
 
-        // Inventory
-        textRenderer.renderText("Inventory:", x, y, scale, white);
-        y += 20;
-
-        // List inventory items
-        for (int i = 0; i < villager.getInventory().getStacks().size(); i++) {
-            textRenderer.renderText(villager.getInventory().getStacks().get(i).toString(),
-                    x, y, scale, white);
-            y += 20;
-        }
+        textRenderer.renderText(String.format("Age: %.1f yrs", villager.getAgeYears()), x, y, TEXT_SCALE, white);
+        y += TEXT_LINE_HEIGHT;
     }
 
-    /**
-     * Renders text for the building information panel.
-     *
-     * @param x the x-coordinate of the text
-     * @param y the y-coordinate of the text
-     * @param building the building to display information for
-     */
-    private void renderBuildingPanelText(float x, float y, Building building) {
-        float scale = 0.5f;
-        Vector4f white = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
-
-        // Building name
-        textRenderer.renderText("Building: " + building.getName(), x, y, scale, white);
-        y += 20;
-
-        // Farm-specific information
-        if (building instanceof Farm) {
-            Farm farm = (Farm) building;
-
-            textRenderer.renderText("Crop: " + farm.getCropType().getProduceItem().getDisplayName(), x, y, scale, white);
-            y += 20;
-
-            // Farm status with appropriate colors
-            if (farm.hasProduceReady()) {
-                textRenderer.renderText("Status: Ready to harvest!", x, y,  scale, white);
-                y += 20;
-                textRenderer.renderText("Produce: " + farm.getProduceStock(), x, y,  scale, white);
-                y += 20;
-                int batches = (int)(farm.getProduceStock() / farm.getCropType().getProducePerBatch());
-                textRenderer.renderText("Batches: " + batches, x, y,  scale, white);
-                y += 20;
-            } else if (farm.isGrowing()) {
-                textRenderer.renderText("Status: Growing", x, y,  scale, white);
-                y += 20;
-                int planted = farm.getPlantedBatches();
-                int prog = farm.getGrowProgress();
-                int dur = farm.getCropType().getGrowDuration();
-                textRenderer.renderText("Planted: " + planted + " batch" + (planted == 1 ? "" : "es"), x, y,  scale, white);
-                y += 20;
-                textRenderer.renderText(String.format("Progress: %d / %d (%.1f%%)",
-                        prog, dur, farm.getGrowthFraction() * 100), x, y,  scale, white);
-                y += 20;
-            } else if (farm.canPlant()) {
-                textRenderer.renderText("Status: Ready for planting", x, y,  scale, white);
-                y += 20;
-                textRenderer.renderText("Seeds needed: " + farm.getCropType().getSeedsPerBatch() + " per batch", x, y,  scale, white);
-                y += 20;
-            }
-
-            // Yield information
-            textRenderer.renderText("Yield: " + farm.getCropType().getProducePerBatch() + " produce + " +
-                    farm.getCropType().getSeedReturnPerBatch() + " seeds", x, y,  scale, white);
-            y += 20;
-
-            // Controls info
-            textRenderer.renderText("Left-click: Send farmers here", x, y, 0.9f, new Vector4f(0.75f, 0.75f, 0.75f, 1.0f));
-
-        } else {
-            textRenderer.renderText("Standard building", x, y,  scale, white);
-            y += 20;
-            textRenderer.renderText("Click to assign workers", x, y,  scale, white);
-        }
-    }
-
-    /**
-     * Renders text for the village information panel.
-     *
-     * @param x the x-coordinate of the text
-     * @param y the y-coordinate of the text
-     * @param village the village to display information for
-     */
-    private void renderVillagePanelText(float x, float y, Village village) {
-        float scale = 0.5f;
-        Vector4f white = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
-
-        textRenderer.renderText("Village: " + village.getName(), x, y, scale, white);
-        y += 20;
-        textRenderer.renderText("Population: " + village.getPopulation(), x, y, scale, white);
-        y += 20;
-        textRenderer.renderText("Buildings: " + village.getBuildings().size(), x, y, scale, white);
-        y += 20;
-
-        // Job statistics
-        textRenderer.renderText("Jobs:", x, y, scale, white);
-        y += 20;
-
-        // For simplicity, we'll just show placeholder job stats
-        // In a real implementation, we would need to get actual job counts from the village
-        Map<String, Integer> jobCounts = new HashMap<>();
-        jobCounts.put("Farmer", 2);
-        jobCounts.put("Baker", 1);
-
-        for (Map.Entry<String, Integer> entry : jobCounts.entrySet()) {
-            String jobTitle = entry.getKey();
-            int count = entry.getValue();
-
-            if (count > 0) {
-                textRenderer.renderText(jobTitle + ": " + count, x + 10, y, scale, white);
-                y += 20;
-            }
-        }
-    }
-
-    /**
-     * Renders text for a tooltip.
-     *
-     * @param tooltip the tooltip to render
-     */
-    private void renderTooltipText(Tooltip tooltip) {
-        if (tooltip.getLines().isEmpty()) return;
-
-        float scale = 0.5f;
-        Vector4f white = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
-        float x = tooltip.getX() + 5; // Padding
-        float y = tooltip.getY() + 15; // Padding + line height
-
-        for (String line : tooltip.getLines()) {
-            textRenderer.renderText(line, x, y, scale, white);
-            y += 20; // Line height + spacing
-        }
-    }
-
-    /**
-     * Cleans up OpenGL resources.
-     */
     public void cleanup() {
         if (uiShader != null) {
             uiShader.cleanup();

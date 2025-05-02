@@ -6,16 +6,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A tooltip that can be rendered on the screen.
+ * An improved tooltip that can be rendered on the screen.
  * Contains text lines and styling information.
- * Updated for OpenGL rendering compatibility.
+ * Updated for better text alignment and positioning.
  */
 public class Tooltip {
     private final List<String> lines = new ArrayList<>();
     private float x, y;
     private Vector4f backgroundColor = new Vector4f(0.0f, 0.0f, 0.0f, 0.8f); // Semi-transparent black
     private Vector4f textColor = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f); // White
-    private float padding = 5.0f;
+    private Vector4f titleColor = new Vector4f(1.0f, 0.843f, 0.0f, 1.0f); // Gold for title
+    private float padding = 10.0f;
     private float lineSpacing = 2.0f;
 
     // Cached dimensions
@@ -23,15 +24,16 @@ public class Tooltip {
     private float height = 0;
     private boolean dimensionsDirty = true;
 
-    // Font metrics approximation
+    // Font metrics approximation - adjusted for better precision
     private static final float CHAR_WIDTH = 8.0f; // Average character width
     private static final float LINE_HEIGHT = 20.0f; // Line height
+    private static final float MIN_WIDTH = 120.0f; // Minimum tooltip width
 
     /**
      * Creates a tooltip at the specified position with initial text.
      *
-     * @param x X position
-     * @param y Y position
+     * @param x    X position
+     * @param y    Y position
      * @param text Initial tooltip text (may contain newlines)
      */
     public Tooltip(float x, float y, String text) {
@@ -85,7 +87,7 @@ public class Tooltip {
      * Sets background and text colors.
      *
      * @param backgroundColor Background color
-     * @param textColor Text color
+     * @param textColor       Text color
      * @return this tooltip for method chaining
      */
     public Tooltip setColors(Vector4f backgroundColor, Vector4f textColor) {
@@ -102,6 +104,17 @@ public class Tooltip {
      */
     public Tooltip setTextColor(Vector4f textColor) {
         this.textColor = textColor;
+        return this;
+    }
+
+    /**
+     * Sets the title color.
+     *
+     * @param titleColor Title color
+     * @return this tooltip for method chaining
+     */
+    public Tooltip setTitleColor(Vector4f titleColor) {
+        this.titleColor = titleColor;
         return this;
     }
 
@@ -199,6 +212,15 @@ public class Tooltip {
     }
 
     /**
+     * Gets the title color of this tooltip.
+     *
+     * @return the title color
+     */
+    public Vector4f getTitleColor() {
+        return titleColor;
+    }
+
+    /**
      * Gets the padding of this tooltip.
      *
      * @return the padding in pixels
@@ -228,14 +250,17 @@ public class Tooltip {
         }
 
         // Calculate width based on longest line
-        float maxLineWidth = 0;
+        float maxLineWidth = MIN_WIDTH / CHAR_WIDTH; // Start with minimum width in characters
         for (String line : lines) {
-            float lineWidth = line.length() * CHAR_WIDTH;
+            float lineWidth = line.length();
             maxLineWidth = Math.max(maxLineWidth, lineWidth);
         }
 
+        // Apply a small multiplier for variable-width fonts
+        float widthMultiplier = 0.8f; // Adjust based on actual font metrics
+
         // Set dimensions with padding
-        width = maxLineWidth + padding * 2;
+        width = Math.max(MIN_WIDTH, maxLineWidth * CHAR_WIDTH * widthMultiplier + padding * 2);
         height = lines.size() * LINE_HEIGHT + (lines.size() - 1) * lineSpacing + padding * 2;
 
         dimensionsDirty = false;
