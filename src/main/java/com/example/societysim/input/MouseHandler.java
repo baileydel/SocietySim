@@ -1,4 +1,4 @@
-package com.example.societysim.rendering;
+package com.example.societysim.input;
 
 import com.example.societysim.GameWorld;
 import com.example.societysim.Tooltip;
@@ -8,6 +8,7 @@ import com.example.societysim.buildings.Village;
 import com.example.societysim.engine.Camera;
 import com.example.societysim.engine.GameEngine;
 import com.example.societysim.entity.Villager;
+import com.example.societysim.ui.UIManager;
 
 import java.util.List;
 
@@ -20,6 +21,7 @@ public class MouseHandler {
     private Camera camera;
     private GameEngine gameEngine;
     private GameWorld gameWorld;
+    private UIManager uiManager;
 
     // Mouse position
     private double mouseX = 0;
@@ -46,10 +48,6 @@ public class MouseHandler {
     private static final float DOUBLE_CLICK_TIME = 0.3f; // seconds
     private long lastClickTime = 0;
 
-    // Tooltip
-    private Tooltip currentTooltip = null;
-    private Tooltip dragTooltip = null;
-
     /**
      * Creates a new mouse handler.
      *
@@ -61,6 +59,7 @@ public class MouseHandler {
         this.camera = camera;
         this.gameEngine = gameEngine;
         this.gameWorld = gameWorld;
+        this.uiManager = gameEngine.getUIManager();
     }
 
     /**
@@ -87,12 +86,9 @@ public class MouseHandler {
             camera.drag((float)mouseX, (float)mouseY);
 
             // Optionally show a dragging tooltip
-            if (dragTooltip == null) {
-                dragTooltip = new Tooltip((float)mouseX + 15, (float)mouseY + 15);
-                dragTooltip.addLine("Dragging Map");
-            } else {
-                dragTooltip.setPosition((float)mouseX + 15, (float)mouseY + 15);
-            }
+            Tooltip dragTooltip = new Tooltip((float)mouseX + 15, (float)mouseY + 15);
+            dragTooltip.addLine("Dragging Map");
+            uiManager.setDragTooltip(dragTooltip);
         }
         // Handle entity dragging when implemented
         else if (isDraggingEntity && draggedVillager != null) {
@@ -106,7 +102,7 @@ public class MouseHandler {
         // Update tooltips when not dragging
         else {
             updateTooltip();
-            dragTooltip = null;
+            uiManager.setDragTooltip(null);
         }
     }
 
@@ -213,7 +209,7 @@ public class MouseHandler {
         selectionDragging = false;
 
         // Select the villager
-        gameEngine.selectVillager(villager);
+        uiManager.selectVillager(villager);
     }
 
     /**
@@ -230,7 +226,7 @@ public class MouseHandler {
             draggedVillager = null;
         }
 
-        dragTooltip = null;
+        uiManager.setDragTooltip(null);
     }
 
     /**
@@ -243,33 +239,27 @@ public class MouseHandler {
         float worldX = camera.screenToWorldX((float)mouseX);
         float worldY = camera.screenToWorldY((float)mouseY);
 
-        // Debug output
-        System.out.println("Click at screen: " + mouseX + "," + mouseY +
-                " world: " + worldX + "," + worldY);
-
         // Reset selection state
-        gameEngine.resetSelection();
+        uiManager.resetSelection();
 
         // Check for villager selection
         Villager selectedVillager = checkVillagerSelection(worldX, worldY);
         if (selectedVillager != null) {
-            System.out.println("Selected villager at " + selectedVillager.getX() + "," + selectedVillager.getY());
-            gameEngine.selectVillager(selectedVillager);
+            uiManager.selectVillager(selectedVillager);
             return;
         }
 
         // Check for building selection
         Building selectedBuilding = checkBuildingSelection(worldX, worldY);
         if (selectedBuilding != null) {
-            System.out.println("Selected building at " + selectedBuilding.getX() + "," + selectedBuilding.getY());
-            gameEngine.selectBuilding(selectedBuilding);
+            uiManager.selectBuilding(selectedBuilding);
 
             // If the building is a farm, assign farmers to work there
             if (selectedBuilding instanceof Farm) {
-                gameEngine.assignFarmersToFarm((Farm)selectedBuilding);
+                uiManager.assignFarmersToFarm((Farm)selectedBuilding);
             } else {
                 // For other buildings, send workers there
-                gameEngine.sendWorkersToBuilding(selectedBuilding);
+                uiManager.sendWorkersToBuilding(selectedBuilding);
             }
             return;
         }
@@ -277,8 +267,7 @@ public class MouseHandler {
         // Check for village selection
         Village selectedVillage = checkVillageSelection(worldX, worldY);
         if (selectedVillage != null) {
-            System.out.println("Selected village at " + selectedVillage.getX() + "," + selectedVillage.getY());
-            gameEngine.selectVillage(selectedVillage);
+            uiManager.selectVillage(selectedVillage);
             return;
         }
     }
@@ -294,7 +283,7 @@ public class MouseHandler {
         float worldY = camera.screenToWorldY((float)mouseY);
 
         // Get the current selection
-        Villager selectedVillager = gameEngine.getSelectedVillager();
+        Villager selectedVillager = uiManager.getSelectedVillager();
 
         // If we have a selected villager, move them to the clicked location
         if (selectedVillager != null) {
@@ -303,9 +292,9 @@ public class MouseHandler {
         }
 
         // Right-click on a selected farm toggles farm task mode
-        Building selectedBuilding = gameEngine.getSelectedBuilding();
+        Building selectedBuilding = uiManager.getSelectedBuilding();
         if (selectedBuilding instanceof Farm) {
-            gameEngine.cycleFarmTaskMode();
+            uiManager.cycleFarmTaskMode();
         }
     }
 
@@ -376,53 +365,50 @@ public class MouseHandler {
             return;
         }
 
-        // Reset tooltip
-        currentTooltip = null;
-
         // Convert screen coordinates to world coordinates
         float worldX = camera.screenToWorldX((float)mouseX);
         float worldY = camera.screenToWorldY((float)mouseY);
+
+        // Reset tooltip
+        Tooltip currentTooltip = null;
 
         // Check for tooltips on villagers (highest priority)
         List<Villager> villagers = gameWorld.getVillagers();
         for (Villager villager : villagers) {
             if (villager.isInside(worldX, worldY)) {
                 currentTooltip = villager.createTooltip(mouseX, mouseY);
-                return;
+                break;
             }
         }
 
-        // Check for tooltips on buildings
-        List<Village> villages = gameWorld.getVillages();
-        for (Village village : villages) {
-            for (Building building : village.getBuildings()) {
-                if (building.isInside(worldX, worldY)) {
-                    currentTooltip = building.createTooltip((float)mouseX, (float)mouseY);
-                    return;
+        // Check for tooltips on buildings if no villager tooltip
+        if (currentTooltip == null) {
+            List<Village> villages = gameWorld.getVillages();
+            for (Village village : villages) {
+                for (Building building : village.getBuildings()) {
+                    if (building.isInside(worldX, worldY)) {
+                        currentTooltip = building.createTooltip((float)mouseX, (float)mouseY);
+                        break;
+                    }
+                }
+                if (currentTooltip != null) break;
+            }
+        }
+
+        // Check for tooltips on villages if no building tooltip
+        if (currentTooltip == null) {
+            List<Village> villages = gameWorld.getVillages();
+            for (Village village : villages) {
+                if (worldX >= village.getX() && worldX <= village.getX() + village.getSize() &&
+                        worldY >= village.getY() && worldY <= village.getY() + village.getSize()) {
+                    currentTooltip = village.createTooltip((float)mouseX, (float)mouseY);
+                    break;
                 }
             }
         }
 
-        // Check for tooltips on villages (lowest priority)
-        for (Village village : villages) {
-            if (worldX >= village.getX() && worldX <= village.getX() + village.getSize() &&
-                    worldY >= village.getY() && worldY <= village.getY() + village.getSize()) {
-                currentTooltip = village.createTooltip((float)mouseX, (float)mouseY);
-                return;
-            }
-        }
-    }
-
-    /**
-     * Gets the current tooltip to display (either object tooltip or drag tooltip).
-     *
-     * @return the current tooltip, or null if none
-     */
-    public Tooltip getTooltip() {
-        if (dragTooltip != null) {
-            return dragTooltip;
-        }
-        return currentTooltip;
+        // Update UI manager with new tooltip
+        uiManager.setCurrentTooltip(currentTooltip);
     }
 
     /**

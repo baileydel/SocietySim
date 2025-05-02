@@ -1,4 +1,4 @@
-package com.example.societysim.rendering;
+package com.example.societysim.input;
 
 import com.example.societysim.GameApp;
 import com.example.societysim.engine.Camera;

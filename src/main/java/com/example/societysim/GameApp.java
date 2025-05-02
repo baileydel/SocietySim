@@ -1,20 +1,16 @@
 package com.example.societysim;
 
-import com.example.societysim.buildings.Building;
-import com.example.societysim.buildings.Farm;
-import com.example.societysim.buildings.Village;
 import com.example.societysim.engine.*;
-import com.example.societysim.entity.Villager;
+import com.example.societysim.input.InputHandler;
+import com.example.societysim.input.MouseHandler;
 import com.example.societysim.rendering.*;
-import org.joml.Vector4f;
+import com.example.societysim.ui.UIManager;
 import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.*;
 import org.lwjgl.system.*;
 
 import java.nio.*;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
 
 import static org.lwjgl.glfw.Callbacks.*;
 import static org.lwjgl.glfw.GLFW.*;
@@ -46,7 +42,6 @@ public class GameApp implements GameEngine {
     // OpenGL Renderers
     private EntityRenderer entityRenderer;
     private BuildingRenderer buildingRenderer;
-    private UIRenderer uiRenderer;
 
     // Camera and input
     private Camera camera;
@@ -56,24 +51,8 @@ public class GameApp implements GameEngine {
     // Game world
     private GameWorld gameWorld;
 
-    // Selection
-    private Village selectedVillage = null;
-    private Villager selectedVillager = null;
-    private Building selectedBuilding = null;
-
-    // UI feedback for navigation
-    private boolean showNavigationHelp = true;
-    private long navigationHelpTimer = 0;
-    private static final long NAVIGATION_HELP_DURATION = 5000; // 5 seconds
-
-    // Farm task modes
-    public enum FarmTaskMode {
-        AUTO,       // Automatically choose plant or harvest
-        PLANT_ONLY, // Only plant seeds
-        HARVEST_ONLY // Only harvest produce
-    }
-
-    private static FarmTaskMode currentFarmTaskMode = FarmTaskMode.AUTO;
+    // UI manager
+    private UIManager uiManager;
 
     public void run() {
         init();
@@ -116,10 +95,7 @@ public class GameApp implements GameEngine {
 
             // Navigation help toggle
             if (key == GLFW_KEY_H && action == GLFW_PRESS) {
-                showNavigationHelp = !showNavigationHelp;
-                if (showNavigationHelp) {
-                    navigationHelpTimer = System.currentTimeMillis();
-                }
+                uiManager.toggleNavigationHelp();
             }
         });
 
@@ -129,11 +105,9 @@ public class GameApp implements GameEngine {
             this.height = height;
             glViewport(0, 0, width, height);
 
-            // Update camera and renderers
+            // Update camera and UI
             camera.updateViewport(width, height);
-            if (uiRenderer != null) {
-                uiRenderer.updateWindowSize(width, height);
-            }
+            uiManager.updateWindowSize(width, height);
         });
 
         // Setup mouse callbacks
@@ -181,9 +155,6 @@ public class GameApp implements GameEngine {
 
         // Initialize game components
         initGame();
-
-        // Initialize navigation help timer
-        navigationHelpTimer = System.currentTimeMillis();
     }
 
     private void initGame() {
@@ -196,6 +167,7 @@ public class GameApp implements GameEngine {
 
         // Create game world
         gameWorld = new GameWorld();
+        gameWorld.setSimulationEngine(engine);
 
         // Create camera and input handlers with enhanced navigation capabilities
         camera = new Camera(width, height);
@@ -204,6 +176,9 @@ public class GameApp implements GameEngine {
         float worldSize = 1000f; // Adjust based on game world size
         camera.setDragConstraints(-worldSize, -worldSize, worldSize, worldSize);
 
+        // Initialize UI manager
+        uiManager = new UIManager(width, height, camera, gameWorld);
+
         // Initialize input handlers
         inputHandler = new InputHandler(camera, this);
         mouseHandler = new MouseHandler(camera, this, gameWorld);
@@ -211,65 +186,14 @@ public class GameApp implements GameEngine {
         // Initialize renderers
         entityRenderer = new EntityRenderer(camera);
         buildingRenderer = new BuildingRenderer(camera);
-        uiRenderer = new UIRenderer(width, height);
 
-        // Create initial village and entities
-        createInitialWorld();
+        // Create initial world
+        gameWorld.createInitialWorld();
 
         // Register systems
         engine.registerSystem(new PopulationSystem());
         engine.registerSystem(new ProductionSystem());
         engine.registerSystem(new TradeSystem());
-    }
-
-    private void createInitialWorld() {
-        // Create a village
-        Village village = new Village("Village A", 300, 80, 200, 100);
-        gameWorld.addVillage(village);
-        engine.registerSystem(village);
-
-        // Add buildings
-        Building house = new Building("House", village.getX() + 20, village.getY() + 40, 30, 30);
-        village.addBuilding(house);
-        engine.registerSystem(house);
-
-        Farm farm = new Farm(village.getX() + 60, village.getY() + 40, 40, 40, new WheatPlantable());
-        village.addBuilding(farm);
-        engine.registerSystem(farm);
-
-        // Add villager
-        Villager farmer = new Villager(village, 8);
-        farmer.setRole("Farmer");
-        farmer.getInventory().add(new ItemStack(new WheatPlantable().getSeedItem(), 5));
-        gameWorld.addVillager(farmer);
-        engine.registerSystem(farmer);
-    }
-
-    /**
-     * Creates and returns a tooltip with navigation instructions.
-     *
-     * @return a tooltip with navigation instructions
-     */
-    private Tooltip createNavigationHelpTooltip() {
-        Tooltip helpTooltip = new Tooltip(width / 2 - 150, 70);
-        helpTooltip.addLine("Navigation Controls:");
-        helpTooltip.addLine("• Middle Mouse Button: Drag to pan camera");
-        helpTooltip.addLine("• Shift + Left Mouse: Alternative pan camera");
-        helpTooltip.addLine("• Mouse Wheel: Zoom in/out");
-        helpTooltip.addLine("• Left Click: Select entities/buildings");
-        helpTooltip.addLine("• Right Click: Move selected villager");
-        helpTooltip.addLine("• Double-Click Villager: Drag villager");
-        helpTooltip.addLine("• WASD: Alternative pan camera");
-        helpTooltip.addLine("• H: Toggle this help display");
-        helpTooltip.addLine("• R: Reset camera view");
-
-        // Use a different style for the navigation help
-        helpTooltip.setColors(
-                new Vector4f(0.0f, 0.1f, 0.2f, 0.8f), // Dark blue background
-                new Vector4f(0.9f, 0.9f, 1.0f, 1.0f)  // Light blue-white text
-        );
-
-        return helpTooltip;
     }
 
     private void loop() {
@@ -300,14 +224,12 @@ public class GameApp implements GameEngine {
             // Update input handlers
             inputHandler.update();
 
+            // Update UI
+            uiManager.update();
+
             // Update FPS and TPS counters
             updateFps(now);
             updateTps(now);
-
-            // Check if we should hide navigation help after timeout
-            if (showNavigationHelp && System.currentTimeMillis() - navigationHelpTimer > NAVIGATION_HELP_DURATION) {
-                showNavigationHelp = false;
-            }
 
             // Render frame
             render();
@@ -320,7 +242,7 @@ public class GameApp implements GameEngine {
         // Clean up renderers
         entityRenderer.cleanup();
         buildingRenderer.cleanup();
-        uiRenderer.cleanup();
+        uiManager.cleanup();
     }
 
     private void updateFps(long now) {
@@ -348,145 +270,22 @@ public class GameApp implements GameEngine {
         camera.applyTransform();
 
         // Render buildings
-        buildingRenderer.render(gameWorld.getAllBuildings(), selectedBuilding);
+        buildingRenderer.render(gameWorld.getAllBuildings(), uiManager.getSelectedBuilding());
 
         // Render entities
-        entityRenderer.render(gameWorld.getVillagers(), selectedVillager);
+        entityRenderer.render(gameWorld.getVillagers(), uiManager.getSelectedVillager());
 
         // Reset camera for UI rendering
         camera.resetTransform();
 
-        // Get the current tooltip from the mouse handler
-        Tooltip tooltip = mouseHandler.getTooltip();
-
-        // Override tooltip with navigation help if it's active
-        if (showNavigationHelp) {
-            tooltip = createNavigationHelpTooltip();
-        }
-
-        // Add camera status info for debugging if needed
-        if (mouseHandler.isCameraDragging()) {
-            // Add camera position info to tooltip if needed
-            // This is optional but can be helpful for debugging
-        }
-
         // Render UI elements
-        uiRenderer.render(
-                calendar,
-                currentFps,
-                currentTps,
-                selectedVillager,
-                selectedBuilding,
-                selectedVillage,
-                tooltip
-        );
+        uiManager.render(calendar, currentFps, currentTps);
     }
 
-    // com.example.societysim.engine.GameEngine interface implementation
-
+    // GameEngine interface implementation
     @Override
-    public void resetSelection() {
-        selectedVillager = null;
-        selectedBuilding = null;
-        selectedVillage = null;
-    }
-
-    @Override
-    public void selectVillager(Villager villager) {
-        selectedVillager = villager;
-        selectedBuilding = null;
-        selectedVillage = null;
-    }
-
-    @Override
-    public void selectBuilding(Building building) {
-        selectedBuilding = building;
-        selectedVillager = null;
-        selectedVillage = null;
-    }
-
-    @Override
-    public void selectVillage(Village village) {
-        selectedVillage = village;
-        selectedVillager = null;
-        selectedBuilding = null;
-    }
-
-    @Override
-    public Building getSelectedBuilding() {
-        return selectedBuilding;
-    }
-
-    @Override
-    public Villager getSelectedVillager() {
-        return selectedVillager;
-    }
-
-    @Override
-    public Village getSelectedVillage() {
-        return selectedVillage;
-    }
-
-    @Override
-    public boolean hasSelectedFarm() {
-        return selectedBuilding instanceof Farm;
-    }
-
-    @Override
-    public void cycleFarmTaskMode() {
-        switch (currentFarmTaskMode) {
-            case AUTO:
-                currentFarmTaskMode = FarmTaskMode.PLANT_ONLY;
-                break;
-            case PLANT_ONLY:
-                currentFarmTaskMode = FarmTaskMode.HARVEST_ONLY;
-                break;
-            case HARVEST_ONLY:
-                currentFarmTaskMode = FarmTaskMode.AUTO;
-                break;
-        }
-    }
-
-    @Override
-    public void assignFarmersToFarm(Farm farm) {
-        // Find all farmers
-        List<Villager> farmers = new ArrayList<>();
-        for (Villager villager : gameWorld.getVillagers()) {
-            if ("Farmer".equals(villager.getRole())) {
-                farmers.add(villager);
-            }
-        }
-
-        // Move farmers to farm
-        for (Villager farmer : farmers) {
-            // Move to a random position within the farm
-            float farmCenterX = farm.getX() + farm.getWidth() / 2;
-            float farmCenterY = farm.getY() + farm.getHeight() / 2;
-            float offsetX = (float)(Math.random() - 0.5) * farm.getWidth() * 0.6f;
-            float offsetY = (float)(Math.random() - 0.5) * farm.getHeight() * 0.6f;
-
-            farmer.moveTo(farmCenterX + offsetX, farmCenterY + offsetY);
-
-            // Interrupt current task if not already at this farm
-            if (!farmer.isAtBuilding(farm)) {
-                farmer.interruptTask();
-            }
-        }
-    }
-
-    @Override
-    public void sendWorkersToBuilding(Building building) {
-        // Find all workers
-        for (Villager villager : gameWorld.getVillagers()) {
-            // Move worker to building
-            float buildingCenterX = building.getX() + building.getWidth() / 2;
-            float buildingCenterY = building.getY() + building.getHeight() / 2;
-
-            villager.moveTo(buildingCenterX, buildingCenterY);
-
-            // Interrupt current task
-            villager.interruptTask();
-        }
+    public UIManager getUIManager() {
+        return uiManager;
     }
 
     // Main program entry point
