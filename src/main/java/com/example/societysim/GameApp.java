@@ -185,8 +185,6 @@ public class GameApp implements GameEngine {
         inputHandler = new InputHandler(camera, this);
         mouseHandler = new MouseHandler(camera, this, gameWorld);
 
-
-
         // Initialize renderers
         entityRenderer = new EntityRenderer(camera);
         buildingRenderer = new BuildingRenderer(camera);
@@ -296,6 +294,9 @@ public class GameApp implements GameEngine {
 
         // Render buildings
         buildingRenderer.render(gameWorld.getAllBuildings(), selectedBuilding);
+
+        // Render village borders
+        buildingRenderer.renderVillageBorders(gameWorld.getVillages(), selectedVillage);
 
         // Render entities
         entityRenderer.render(gameWorld.getVillagers(), selectedVillager);
@@ -421,8 +422,6 @@ public class GameApp implements GameEngine {
             villager.interruptTask();
         }
     }
-
-
 
     // Main program entry point
     public static void main(String[] args) {

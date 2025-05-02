@@ -2,7 +2,9 @@ package com.example.societysim.rendering;
 
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
+import com.example.societysim.buildings.Village;
 import com.example.societysim.engine.Camera;
+import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.BufferUtils;
 
@@ -34,6 +36,11 @@ public class BuildingRenderer {
 
     // Buffer for building vertices
     private FloatBuffer vertexBuffer;
+
+    // Village border settings
+    private static final float VILLAGE_BORDER_WIDTH = 2.0f;
+    private static final Vector4f VILLAGE_BORDER_COLOR = new Vector4f(1.0f, 1.0f, 1.0f, 0.8f); // White, semi-transparent
+    private static final Vector4f SELECTED_VILLAGE_BORDER_COLOR = new Vector4f(0.0f, 1.0f, 1.0f, 1.0f); // Cyan
 
     /**
      * Creates a new building renderer.
@@ -102,6 +109,9 @@ public class BuildingRenderer {
 
             // Initialize buffer for vertex data
             vertexBuffer = BufferUtils.createFloatBuffer(MAX_BUILDINGS * VERTICES_PER_BUILDING * VERTEX_SIZE);
+
+            // Initialize line rendering for village borders
+            RenderUtils.initLineRendering();
 
         } catch (Exception e) {
             System.err.println("Error initializing BuildingRenderer: " + e.getMessage());
@@ -208,6 +218,35 @@ public class BuildingRenderer {
     }
 
     /**
+     * Renders village borders for all villages, highlighting the selected village.
+     *
+     * @param villages the list of villages to render borders for
+     * @param selectedVillage the currently selected village, or null if none
+     */
+    public void renderVillageBorders(List<Village> villages, Village selectedVillage) {
+        if (villages == null || villages.isEmpty()) return;
+
+        // Get the transform matrix from camera
+        Matrix4f transformMatrix = camera.getTransformMatrix();
+
+        // Render village borders
+        for (Village village : villages) {
+            // Get village properties
+            float x = village.getX();
+            float y = village.getY();
+            float size = village.getSize();
+
+            // Determine border color based on selection state
+            Vector4f borderColor = (village.equals(selectedVillage))
+                    ? SELECTED_VILLAGE_BORDER_COLOR
+                    : VILLAGE_BORDER_COLOR;
+
+            // Render village outline
+            RenderUtils.renderOutline(x, y, size, size, borderColor, transformMatrix, VILLAGE_BORDER_WIDTH);
+        }
+    }
+
+    /**
      * Adds a quad (rectangle) to the vertex buffer.
      *
      * @param x the x-coordinate
@@ -285,5 +324,8 @@ public class BuildingRenderer {
         glDeleteBuffers(vboId);
         glDeleteBuffers(eboId);
         glDeleteVertexArrays(vaoId);
+
+        // Clean up line rendering resources
+        RenderUtils.cleanup();
     }
 }
