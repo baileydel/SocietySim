@@ -20,6 +20,7 @@ import static org.lwjgl.system.MemoryUtil.*;
 
 /**
  * Main application class using LWJGL and OpenGL with enhanced mouse navigation.
+ * Updated to support infinite world size.
  */
 public class GameApp implements GameEngine {
 
@@ -167,9 +168,8 @@ public class GameApp implements GameEngine {
         // Create camera and input handlers with enhanced navigation capabilities
         camera = new Camera(width, height);
 
-        // Set camera constraints to prevent going too far outside the game area
-        float worldSize = 1000f; // Adjust based on game world size
-        camera.setDragConstraints(-worldSize, -worldSize, worldSize, worldSize);
+        // No need to set camera constraints for infinite world
+        // camera.clearDragConstraints();
 
         // Initialize UI manager
         uiManager = new UIManager(width, height, camera, gameWorld);

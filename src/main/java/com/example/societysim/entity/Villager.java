@@ -25,12 +25,6 @@ public class Villager extends Entity {
     // Physical properties
     private final float size;
 
-    // World boundaries - much larger than village boundaries
-    private static final float WORLD_MIN_X = -2000f;
-    private static final float WORLD_MIN_Y = -2000f;
-    private static final float WORLD_MAX_X = 2000f;
-    private static final float WORLD_MAX_Y = 2000f;
-
     // Home village & role
     private final Village home;
     private String role;
@@ -108,11 +102,9 @@ public class Villager extends Entity {
      */
     private void pickNewTarget() {
         // Choose whether to stay near village or wander further
-        float explorationRadius;
-
         if (random.nextFloat() < 0.7f) {
             // 70% chance to stay relatively close to village
-            explorationRadius = home.getSize() * 2;
+            float explorationRadius = home.getSize() * 2;
 
             float centerX = home.getX() + home.getSize() / 2;
             float centerY = home.getY() + home.getSize() / 2;
@@ -124,15 +116,15 @@ public class Villager extends Entity {
             float tx = centerX + (float)Math.cos(angle) * distance;
             float ty = centerY + (float)Math.sin(angle) * distance;
 
-            // Ensure within world bounds
-            tx = Math.max(WORLD_MIN_X, Math.min(WORLD_MAX_X - size, tx));
-            ty = Math.max(WORLD_MIN_Y, Math.min(WORLD_MAX_Y - size, ty));
-
             moveTo(tx, ty);
         } else {
-            // 30% chance to explore further away
-            float tx = WORLD_MIN_X + random.nextFloat() * (WORLD_MAX_X - WORLD_MIN_X - size);
-            float ty = WORLD_MIN_Y + random.nextFloat() * (WORLD_MAX_Y - WORLD_MIN_Y - size);
+            // 30% chance to explore further away - now unlimited
+            float randomDistance = 500 + random.nextFloat() * 500; // Between 500 and 1000 units
+            float angle = random.nextFloat() * (float)Math.PI * 2;
+
+            float tx = home.getX() + (float)Math.cos(angle) * randomDistance;
+            float ty = home.getY() + (float)Math.sin(angle) * randomDistance;
+
             moveTo(tx, ty);
         }
     }

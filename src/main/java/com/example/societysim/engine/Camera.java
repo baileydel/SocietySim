@@ -6,6 +6,7 @@ import org.joml.Vector3f;
 /**
  * Camera system for OpenGL rendering that handles projection,
  * transformations, and coordinate mapping with improved mouse control.
+ * Updated to support infinite world size.
  */
 public class Camera {
     // Transformation matrices
@@ -26,15 +27,11 @@ public class Camera {
     private boolean dragging = false;
 
     // Zoom constraints and behavior settings
-    private static final float MIN_ZOOM = 0.1f;
-    private static final float MAX_ZOOM = 10.0f;
+    private static final float MIN_ZOOM = 0.05f;  // Increased zoom out capability
+    private static final float MAX_ZOOM = 25.0f;  // Increased zoom in capability
     private static final float ZOOM_SPEED = 0.15f;
 
-    // Drag constraints
-    private float minOffsetX = Float.MIN_VALUE;
-    private float maxOffsetX = Float.MAX_VALUE;
-    private float minOffsetY = Float.MIN_VALUE;
-    private float maxOffsetY = Float.MAX_VALUE;
+    // Drag constraints (now removed for infinite world)
     private boolean constrainDragging = false;
 
     /**
@@ -110,17 +107,9 @@ public class Camera {
             float dx = (mouseX - lastDragX) / scale;
             float dy = (mouseY - lastDragY) / scale;
 
-            float newOffsetX = offsetX + dx;
-            float newOffsetY = offsetY + dy;
-
-            // Apply constraints if enabled
-            if (constrainDragging) {
-                newOffsetX = Math.max(minOffsetX, Math.min(maxOffsetX, newOffsetX));
-                newOffsetY = Math.max(minOffsetY, Math.min(maxOffsetY, newOffsetY));
-            }
-
-            offsetX = newOffsetX;
-            offsetY = newOffsetY;
+            // No limits on offsetX and offsetY - infinite world
+            offsetX += dx;
+            offsetY += dy;
 
             lastDragX = mouseX;
             lastDragY = mouseY;
@@ -239,6 +228,7 @@ public class Camera {
 
     /**
      * Sets camera drag constraints.
+     * Now a no-op method since we're allowing infinite world size.
      *
      * @param minX minimum X offset
      * @param minY minimum Y offset
@@ -246,11 +236,8 @@ public class Camera {
      * @param maxY maximum Y offset
      */
     public void setDragConstraints(float minX, float minY, float maxX, float maxY) {
-        this.minOffsetX = minX;
-        this.minOffsetY = minY;
-        this.maxOffsetX = maxX;
-        this.maxOffsetY = maxY;
-        this.constrainDragging = true;
+        // No constraints for infinite world
+        this.constrainDragging = false;
     }
 
     /**
