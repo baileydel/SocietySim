@@ -20,34 +20,29 @@ public class UIManager {
     private final UIRenderer uiRenderer;
     private final Camera camera;
     private final GameWorld gameWorld;
-    
+
     // Window dimensions
     private int windowWidth;
     private int windowHeight;
-    
+
     // Selection state
     private Village selectedVillage = null;
     private Villager selectedVillager = null;
     private Building selectedBuilding = null;
-    
+
     // Current tooltip
     private Tooltip currentTooltip = null;
     private Tooltip dragTooltip = null;
-    
-    // Navigation help
-    private boolean showNavigationHelp = true;
-    private long navigationHelpTimer = 0;
-    private static final long NAVIGATION_HELP_DURATION = 5000; // 5 seconds
-    
+
     // Farm task modes
     public enum FarmTaskMode {
         AUTO,        // Automatically choose plant or harvest
         PLANT_ONLY,  // Only plant seeds
         HARVEST_ONLY // Only harvest produce
     }
-    
+
     private FarmTaskMode currentFarmTaskMode = FarmTaskMode.AUTO;
-    
+
     /**
      * Creates a new UI manager.
      *
@@ -61,14 +56,11 @@ public class UIManager {
         this.windowHeight = windowHeight;
         this.camera = camera;
         this.gameWorld = gameWorld;
-        
+
         // Create UI renderer
         this.uiRenderer = new UIRenderer(windowWidth, windowHeight);
-        
-        // Initialize navigation help timer
-        navigationHelpTimer = System.currentTimeMillis();
     }
-    
+
     /**
      * Updates the window dimensions when resized.
      *
@@ -82,27 +74,14 @@ public class UIManager {
             uiRenderer.updateWindowSize(width, height);
         }
     }
-    
-    /**
-     * Toggles the navigation help display.
-     */
-    public void toggleNavigationHelp() {
-        showNavigationHelp = !showNavigationHelp;
-        if (showNavigationHelp) {
-            navigationHelpTimer = System.currentTimeMillis();
-        }
-    }
-    
+
     /**
      * Updates the UI state, checking timers and other time-based UI elements.
      */
     public void update() {
-        // Check if we should hide navigation help after timeout
-        if (showNavigationHelp && System.currentTimeMillis() - navigationHelpTimer > NAVIGATION_HELP_DURATION) {
-            showNavigationHelp = false;
-        }
+        // This method is now empty after removing navigation help functionality
     }
-    
+
     /**
      * Renders all UI elements.
      *
@@ -113,51 +92,19 @@ public class UIManager {
     public void render(CalendarSystem calendar, double fps, double tps) {
         // Get the current tooltip
         Tooltip tooltip = dragTooltip != null ? dragTooltip : currentTooltip;
-        
-        // Override tooltip with navigation help if it's active
-        if (showNavigationHelp) {
-            tooltip = createNavigationHelpTooltip();
-        }
-        
+
         // Render UI elements
         uiRenderer.render(
-            calendar,
-            fps,
-            tps,
-            selectedVillager,
-            selectedBuilding,
-            selectedVillage,
-            tooltip
+                calendar,
+                fps,
+                tps,
+                selectedVillager,
+                selectedBuilding,
+                selectedVillage,
+                tooltip
         );
     }
-    
-    /**
-     * Creates the navigation help tooltip.
-     *
-     * @return a tooltip with navigation instructions
-     */
-    private Tooltip createNavigationHelpTooltip() {
-        Tooltip helpTooltip = new Tooltip(windowWidth / 2 - 150, 70);
-        helpTooltip.addLine("Navigation Controls:");
-        helpTooltip.addLine("• Middle Mouse Button: Drag to pan camera");
-        helpTooltip.addLine("• Shift + Left Mouse: Alternative pan camera");
-        helpTooltip.addLine("• Mouse Wheel: Zoom in/out");
-        helpTooltip.addLine("• Left Click: Select entities/buildings");
-        helpTooltip.addLine("• Right Click: Move selected villager");
-        helpTooltip.addLine("• Double-Click Villager: Drag villager");
-        helpTooltip.addLine("• WASD: Alternative pan camera");
-        helpTooltip.addLine("• H: Toggle this help display");
-        helpTooltip.addLine("• R: Reset camera view");
-        
-        // Use a different style for the navigation help
-        helpTooltip.setColors(
-            new Vector4f(0.0f, 0.1f, 0.2f, 0.8f), // Dark blue background
-            new Vector4f(0.9f, 0.9f, 1.0f, 1.0f)  // Light blue-white text
-        );
-        
-        return helpTooltip;
-    }
-    
+
     /**
      * Sets the current tooltip.
      *
@@ -166,7 +113,7 @@ public class UIManager {
     public void setCurrentTooltip(Tooltip tooltip) {
         this.currentTooltip = tooltip;
     }
-    
+
     /**
      * Sets the drag tooltip shown during drag operations.
      *
@@ -175,9 +122,9 @@ public class UIManager {
     public void setDragTooltip(Tooltip tooltip) {
         this.dragTooltip = tooltip;
     }
-    
+
     // Selection methods
-    
+
     /**
      * Resets all selection states.
      */
@@ -186,7 +133,7 @@ public class UIManager {
         selectedBuilding = null;
         selectedVillage = null;
     }
-    
+
     /**
      * Selects a villager.
      *
@@ -197,7 +144,7 @@ public class UIManager {
         selectedBuilding = null;
         selectedVillage = null;
     }
-    
+
     /**
      * Selects a building.
      *
@@ -208,7 +155,7 @@ public class UIManager {
         selectedVillager = null;
         selectedVillage = null;
     }
-    
+
     /**
      * Selects a village.
      *
@@ -219,7 +166,7 @@ public class UIManager {
         selectedVillager = null;
         selectedBuilding = null;
     }
-    
+
     /**
      * Cycles through farm task modes.
      */
@@ -236,7 +183,7 @@ public class UIManager {
                 break;
         }
     }
-    
+
     /**
      * Assigns farmers to work at a farm.
      *
@@ -250,9 +197,9 @@ public class UIManager {
                 float farmCenterY = farm.getY() + farm.getHeight() / 2;
                 float offsetX = (float)(Math.random() - 0.5) * farm.getWidth() * 0.6f;
                 float offsetY = (float)(Math.random() - 0.5) * farm.getHeight() * 0.6f;
-                
+
                 villager.moveTo(farmCenterX + offsetX, farmCenterY + offsetY);
-                
+
                 // Interrupt current task if not already at this farm
                 if (!villager.isAtBuilding(farm)) {
                     villager.interruptTask();
@@ -260,7 +207,7 @@ public class UIManager {
             }
         }
     }
-    
+
     /**
      * Sends workers to a building.
      *
@@ -271,40 +218,40 @@ public class UIManager {
             // Move worker to building
             float buildingCenterX = building.getX() + building.getWidth() / 2;
             float buildingCenterY = building.getY() + building.getHeight() / 2;
-            
+
             villager.moveTo(buildingCenterX, buildingCenterY);
-            
+
             // Interrupt current task
             villager.interruptTask();
         }
     }
-    
+
     // Getters
-    
+
     public Building getSelectedBuilding() {
         return selectedBuilding;
     }
-    
+
     public Villager getSelectedVillager() {
         return selectedVillager;
     }
-    
+
     public Village getSelectedVillage() {
         return selectedVillage;
     }
-    
+
     public boolean hasSelectedFarm() {
         return selectedBuilding instanceof Farm;
     }
-    
+
     public FarmTaskMode getCurrentFarmTaskMode() {
         return currentFarmTaskMode;
     }
-    
+
     public UIRenderer getUIRenderer() {
         return uiRenderer;
     }
-    
+
     public void cleanup() {
         if (uiRenderer != null) {
             uiRenderer.cleanup();

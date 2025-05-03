@@ -278,7 +278,18 @@ public class UIRenderer {
             // ... add more stats if desired
         }
 
-        // TODO: building/village/tooltip text in similar batched calls
+        // Render tooltip text if available
+        if (tt != null) {
+            for (int i = 0; i < tt.getLines().size(); i++) {
+                textRenderer.renderText(
+                        tt.getLines().get(i),
+                        tt.getX() + 5,
+                        tt.getY() + 5 + i * TEXT_LINE_HEIGHT,
+                        TEXT_SCALE,
+                        i == 0 ? new Vector4f(1.0f, 0.843f, 0.0f, 1.0f) : white
+                );
+            }
+        }
     }
 
     public void cleanup() {

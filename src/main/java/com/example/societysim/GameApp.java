@@ -92,11 +92,6 @@ public class GameApp implements GameEngine {
 
             // Handle other key inputs
             inputHandler.handleKeyInput(window, key, scancode, action, mods);
-
-            // Navigation help toggle
-            if (key == GLFW_KEY_H && action == GLFW_PRESS) {
-                uiManager.toggleNavigationHelp();
-            }
         });
 
         // Setup resize callback
@@ -184,8 +179,6 @@ public class GameApp implements GameEngine {
         mouseHandler = new MouseHandler(camera, this, gameWorld);
 
         // Initialize renderers
-
-
         try {
             entityRenderer = new EntityRenderer(camera);
         }
