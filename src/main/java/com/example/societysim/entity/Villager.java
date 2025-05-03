@@ -24,7 +24,12 @@ public class Villager extends Entity {
 
     // Physical properties
     private final float size;
-    private final float minX, minY, maxX, maxY; // Movement boundaries
+
+    // World boundaries - much larger than village boundaries
+    private static final float WORLD_MIN_X = -2000f;
+    private static final float WORLD_MIN_Y = -2000f;
+    private static final float WORLD_MAX_X = 2000f;
+    private static final float WORLD_MAX_Y = 2000f;
 
     // Home village & role
     private final Village home;
@@ -60,12 +65,6 @@ public class Villager extends Entity {
         this.role = "Villager"; // Default role
         this.currentTask = null;
 
-        // Set movement boundaries based on village
-        this.minX = home.getX();
-        this.minY = home.getY();
-        this.maxX = home.getX() + home.getSize() - this.size;
-        this.maxY = home.getY() + home.getSize() - this.size;
-
         // Start at a random position within the village
         randomizePosition();
 
@@ -77,11 +76,12 @@ public class Villager extends Entity {
     }
 
     /**
-     * Places the villager at a random position within their movement boundaries.
+     * Places the villager at a random position within their home village.
      */
     private void randomizePosition() {
-        float startX = minX + random.nextFloat() * (maxX - minX);
-        float startY = minY + random.nextFloat() * (maxY - minY);
+        // Start in the village for initial positioning
+        float startX = home.getX() + random.nextFloat() * home.getSize();
+        float startY = home.getY() + random.nextFloat() * home.getSize();
         setPosition(startX, startY);
         pickNewTarget();
     }
@@ -104,12 +104,37 @@ public class Villager extends Entity {
     }
 
     /**
-     * Selects a new random movement target within the village boundaries.
+     * Selects a new random movement target, potentially outside the village.
      */
     private void pickNewTarget() {
-        float tx = minX + random.nextFloat() * (maxX - minX);
-        float ty = minY + random.nextFloat() * (maxY - minY);
-        moveTo(tx, ty);
+        // Choose whether to stay near village or wander further
+        float explorationRadius;
+
+        if (random.nextFloat() < 0.7f) {
+            // 70% chance to stay relatively close to village
+            explorationRadius = home.getSize() * 2;
+
+            float centerX = home.getX() + home.getSize() / 2;
+            float centerY = home.getY() + home.getSize() / 2;
+
+            // Random angle and distance within radius
+            float angle = random.nextFloat() * (float)Math.PI * 2;
+            float distance = random.nextFloat() * explorationRadius;
+
+            float tx = centerX + (float)Math.cos(angle) * distance;
+            float ty = centerY + (float)Math.sin(angle) * distance;
+
+            // Ensure within world bounds
+            tx = Math.max(WORLD_MIN_X, Math.min(WORLD_MAX_X - size, tx));
+            ty = Math.max(WORLD_MIN_Y, Math.min(WORLD_MAX_Y - size, ty));
+
+            moveTo(tx, ty);
+        } else {
+            // 30% chance to explore further away
+            float tx = WORLD_MIN_X + random.nextFloat() * (WORLD_MAX_X - WORLD_MIN_X - size);
+            float ty = WORLD_MIN_Y + random.nextFloat() * (WORLD_MAX_Y - WORLD_MIN_Y - size);
+            moveTo(tx, ty);
+        }
     }
 
     /**

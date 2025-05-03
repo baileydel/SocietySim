@@ -145,7 +145,7 @@ public class GameApp implements GameEngine {
         // Make the OpenGL context current
         glfwMakeContextCurrent(window);
         // Enable v-sync
-        glfwSwapInterval(1);
+        glfwSwapInterval(0);
 
         // Make the window visible
         glfwShowWindow(window);
@@ -184,7 +184,15 @@ public class GameApp implements GameEngine {
         mouseHandler = new MouseHandler(camera, this, gameWorld);
 
         // Initialize renderers
-        entityRenderer = new EntityRenderer(camera);
+
+
+        try {
+            entityRenderer = new EntityRenderer(camera);
+        }
+        catch (Exception e) {
+            e.printStackTrace();
+        }
+
         buildingRenderer = new BuildingRenderer(camera);
 
         // Create initial world
