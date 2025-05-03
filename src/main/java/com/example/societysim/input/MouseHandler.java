@@ -43,10 +43,16 @@ public class MouseHandler {
     private Villager draggedVillager = null;
 
     // Mouse behavior preferences
-    private boolean usePrimaryButtonForDrag = false; // When true, left button drags camera
+    private boolean usePrimaryButtonForDrag = true; // Changed to true to enable drag by default
     private static final float ZOOM_SENSITIVITY = 0.5f;
     private static final float DOUBLE_CLICK_TIME = 0.3f; // seconds
     private long lastClickTime = 0;
+
+    // Click tracking for distinguishing between drag and click
+    private double clickStartX = 0;
+    private double clickStartY = 0;
+    private static final double DRAG_THRESHOLD = 5.0; // Pixels of movement to consider it a drag
+    private boolean potentialDrag = false; // Flag to track potential drag operations
 
     /**
      * Creates a new mouse handler.
@@ -77,9 +83,17 @@ public class MouseHandler {
         mouseX = xpos;
         mouseY = ypos;
 
-        // Calculate movement delta
-        double dx = mouseX - lastMouseX;
-        double dy = mouseY - lastMouseY;
+        // If mouse button is pressed and we might start dragging
+        if (leftMousePressed && potentialDrag && !cameraDragging && !isDraggingEntity) {
+            // Calculate total movement from click start
+            double totalMovement = Math.sqrt(Math.pow(mouseX - clickStartX, 2) + Math.pow(mouseY - clickStartY, 2));
+
+            // If we've moved enough to consider it a drag
+            if (totalMovement > DRAG_THRESHOLD) {
+                startCameraDrag();
+                potentialDrag = false; // No longer a potential drag - it's an actual drag
+            }
+        }
 
         // Handle camera dragging - use camera.drag() function
         if (cameraDragging) {
@@ -116,34 +130,43 @@ public class MouseHandler {
     public void handleMouseButton(int button, int action, int mods) {
         // Update button states
         if (button == GLFW_MOUSE_BUTTON_LEFT) {
-            leftMousePressed = (action == GLFW_PRESS);
+            if (action == GLFW_PRESS) {
+                leftMousePressed = true;
 
-            // Handle left click or drag
-            if (leftMousePressed) {
+                // Save the start position and mark as potential drag
+                clickStartX = mouseX;
+                clickStartY = mouseY;
+                potentialDrag = true;
+
                 // Check for double-click
                 long currentTime = System.currentTimeMillis();
                 boolean isDoubleClick = (currentTime - lastClickTime) / 1000.0f < DOUBLE_CLICK_TIME;
                 lastClickTime = currentTime;
 
-                // If configured for camera drag with left button or holding shift
-                if (usePrimaryButtonForDrag || (mods & GLFW_MOD_SHIFT) != 0) {
-                    startCameraDrag();
-                } else {
-                    // Check for entity to drag first
+                // Handle double-click for entity dragging
+                if (isDoubleClick) {
+                    // Check for entity to drag
                     Villager villager = checkVillagerSelection(
                             camera.screenToWorldX((float)mouseX),
                             camera.screenToWorldY((float)mouseY));
 
-                    if (villager != null && isDoubleClick) {
+                    if (villager != null) {
                         // Start entity dragging on double-click
                         startEntityDrag(villager);
-                    } else {
-                        // Otherwise normal selection
-                        handleLeftClick();
+                        potentialDrag = false; // Not a potential camera drag anymore
                     }
                 }
-            } else {
-                // Left button released
+            } else if (action == GLFW_RELEASE) {
+                leftMousePressed = false;
+
+                // If this was a potential drag that never started actual dragging,
+                // it's a click - handle selection
+                if (potentialDrag && !cameraDragging) {
+                    handleLeftClick();
+                }
+
+                // Reset drag state
+                potentialDrag = false;
                 stopDragging();
             }
         } else if (button == GLFW_MOUSE_BUTTON_RIGHT) {
