@@ -1,7 +1,7 @@
 package com.example.societysim.entity;
 
 
-import com.example.societysim.Tooltip;
+import com.example.societysim.ui.Tooltip;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.job.Job;

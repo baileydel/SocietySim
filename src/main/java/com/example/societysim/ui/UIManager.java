@@ -2,14 +2,12 @@ package com.example.societysim.ui;
 
 import com.example.societysim.CalendarSystem;
 import com.example.societysim.GameWorld;
-import com.example.societysim.Tooltip;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.engine.Camera;
 import com.example.societysim.entity.Villager;
 import com.example.societysim.rendering.UIRenderer;
-import org.joml.Vector4f;
 
 /**
  * Manages all UI-related functionality, including selection state,
@@ -79,7 +77,7 @@ public class UIManager {
      * Updates the UI state, checking timers and other time-based UI elements.
      */
     public void update() {
-        // This method is now empty after removing navigation help functionality
+        // This method is empty after removing UI functionality
     }
 
     /**
@@ -93,7 +91,7 @@ public class UIManager {
         // Get the current tooltip
         Tooltip tooltip = dragTooltip != null ? dragTooltip : currentTooltip;
 
-        // Render UI elements
+        // Render UI elements (only tooltips)
         uiRenderer.render(
                 calendar,
                 fps,

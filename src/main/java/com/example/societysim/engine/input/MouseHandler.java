@@ -1,13 +1,13 @@
 package com.example.societysim.engine.input;
 
 import com.example.societysim.GameWorld;
-import com.example.societysim.Tooltip;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.engine.Camera;
 import com.example.societysim.engine.GameEngine;
 import com.example.societysim.entity.Villager;
+import com.example.societysim.ui.Tooltip;
 import com.example.societysim.ui.UIManager;
 
 import java.util.List;
@@ -16,6 +16,7 @@ import static org.lwjgl.glfw.GLFW.*;
 
 /**
  * Handles mouse input for the game with improved navigation controls.
+ * Updated to support tooltip-only UI.
  */
 public class MouseHandler {
     private Camera camera;
@@ -57,9 +58,9 @@ public class MouseHandler {
     /**
      * Creates a new mouse handler.
      *
-     * @param camera the camera to control
+     * @param camera     the camera to control
      * @param gameEngine the game engine for callbacks
-     * @param gameWorld the game world for entity access
+     * @param gameWorld  the game world for entity access
      */
     public MouseHandler(Camera camera, GameEngine gameEngine, GameWorld gameWorld) {
         this.camera = camera;
@@ -97,18 +98,18 @@ public class MouseHandler {
 
         // Handle camera dragging - use camera.drag() function
         if (cameraDragging) {
-            camera.drag((float)mouseX, (float)mouseY);
+            camera.drag((float) mouseX, (float) mouseY);
 
-            // Optionally show a dragging tooltip
-            Tooltip dragTooltip = new Tooltip((float)mouseX + 15, (float)mouseY + 15);
+            // Optionally show a simple text tooltip when dragging
+            Tooltip dragTooltip = new Tooltip((float) mouseX + 15, (float) mouseY + 15);
             dragTooltip.addLine("Dragging Map");
             uiManager.setDragTooltip(dragTooltip);
         }
         // Handle entity dragging when implemented
         else if (isDraggingEntity && draggedVillager != null) {
             // Convert screen to world coordinates
-            float worldX = camera.screenToWorldX((float)mouseX);
-            float worldY = camera.screenToWorldY((float)mouseY);
+            float worldX = camera.screenToWorldX((float) mouseX);
+            float worldY = camera.screenToWorldY((float) mouseY);
 
             // Set the villager's target to follow the mouse
             draggedVillager.moveTo(worldX, worldY);
@@ -125,7 +126,7 @@ public class MouseHandler {
      *
      * @param button the mouse button
      * @param action the button action (press or release)
-     * @param mods the modifier keys
+     * @param mods   the modifier keys
      */
     public void handleMouseButton(int button, int action, int mods) {
         // Update button states
@@ -147,8 +148,8 @@ public class MouseHandler {
                 if (isDoubleClick) {
                     // Check for entity to drag
                     Villager villager = checkVillagerSelection(
-                            camera.screenToWorldX((float)mouseX),
-                            camera.screenToWorldY((float)mouseY));
+                            camera.screenToWorldX((float) mouseX),
+                            camera.screenToWorldY((float) mouseY));
 
                     if (villager != null) {
                         // Start entity dragging on double-click
@@ -201,10 +202,10 @@ public class MouseHandler {
      */
     public void handleScroll(double xoffset, double yoffset) {
         // Scale yoffset by sensitivity factor for smoother zooming
-        float zoomAmount = (float)yoffset * ZOOM_SENSITIVITY;
+        float zoomAmount = (float) yoffset * ZOOM_SENSITIVITY;
 
         // Control camera zoom with scroll wheel
-        camera.zoom((float)mouseX, (float)mouseY, zoomAmount);
+        camera.zoom((float) mouseX, (float) mouseY, zoomAmount);
 
         // Update tooltips after zooming
         updateTooltip();
@@ -217,7 +218,7 @@ public class MouseHandler {
         cameraDragging = true;
         selectionDragging = false;
         isDraggingEntity = false;
-        camera.startDrag((float)mouseX, (float)mouseY);
+        camera.startDrag((float) mouseX, (float) mouseY);
     }
 
     /**
@@ -259,8 +260,8 @@ public class MouseHandler {
         if (cameraDragging || isDraggingEntity) return;
 
         // Convert screen coordinates to world coordinates
-        float worldX = camera.screenToWorldX((float)mouseX);
-        float worldY = camera.screenToWorldY((float)mouseY);
+        float worldX = camera.screenToWorldX((float) mouseX);
+        float worldY = camera.screenToWorldY((float) mouseY);
 
         // Reset selection state
         uiManager.resetSelection();
@@ -279,7 +280,7 @@ public class MouseHandler {
 
             // If the building is a farm, assign farmers to work there
             if (selectedBuilding instanceof Farm) {
-                uiManager.assignFarmersToFarm((Farm)selectedBuilding);
+                uiManager.assignFarmersToFarm((Farm) selectedBuilding);
             } else {
                 // For other buildings, send workers there
                 uiManager.sendWorkersToBuilding(selectedBuilding);
@@ -302,8 +303,8 @@ public class MouseHandler {
         if (cameraDragging) return;
 
         // Convert to world coordinates
-        float worldX = camera.screenToWorldX((float)mouseX);
-        float worldY = camera.screenToWorldY((float)mouseY);
+        float worldX = camera.screenToWorldX((float) mouseX);
+        float worldY = camera.screenToWorldY((float) mouseY);
 
         // Get the current selection
         Villager selectedVillager = uiManager.getSelectedVillager();
@@ -389,8 +390,8 @@ public class MouseHandler {
         }
 
         // Convert screen coordinates to world coordinates
-        float worldX = camera.screenToWorldX((float)mouseX);
-        float worldY = camera.screenToWorldY((float)mouseY);
+        float worldX = camera.screenToWorldX((float) mouseX);
+        float worldY = camera.screenToWorldY((float) mouseY);
 
         // Reset tooltip
         Tooltip currentTooltip = null;
@@ -410,7 +411,7 @@ public class MouseHandler {
             for (Village village : villages) {
                 for (Building building : village.getBuildings()) {
                     if (building.isInside(worldX, worldY)) {
-                        currentTooltip = building.createTooltip((float)mouseX, (float)mouseY);
+                        currentTooltip = building.createTooltip((float) mouseX, (float) mouseY);
                         break;
                     }
                 }
@@ -424,7 +425,7 @@ public class MouseHandler {
             for (Village village : villages) {
                 if (worldX >= village.getX() && worldX <= village.getX() + village.getSize() &&
                         worldY >= village.getY() && worldY <= village.getY() + village.getSize()) {
-                    currentTooltip = village.createTooltip((float)mouseX, (float)mouseY);
+                    currentTooltip = village.createTooltip((float) mouseX, (float) mouseY);
                     break;
                 }
             }

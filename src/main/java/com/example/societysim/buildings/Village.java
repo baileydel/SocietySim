@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.example.societysim.Tickable;
-import com.example.societysim.Tooltip;
+import com.example.societysim.ui.Tooltip;
 import com.example.societysim.entity.Villager;
 import com.example.societysim.job.JobManager;
 import com.example.societysim.engine.Camera;

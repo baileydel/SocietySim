@@ -2,7 +2,7 @@ package com.example.societysim.buildings;
 
 import com.example.societysim.IPlantable;
 import com.example.societysim.ItemStack;
-import com.example.societysim.Tooltip;
+import com.example.societysim.ui.Tooltip;
 import org.joml.Vector4f;
 
 /**

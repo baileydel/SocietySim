@@ -1,6 +1,7 @@
 package com.example.societysim;
 
 import com.example.societysim.engine.Camera;
+import com.example.societysim.ui.Tooltip;
 
 /**
  * Interface for any game object that can display a tooltip.
@@ -26,7 +27,7 @@ public interface ITooltipProvider {
      * @param mouseY Screen Y position for tooltip
      * @return A tooltip instance with appropriate content
      */
-    com.example.societysim.Tooltip createTooltip(double mouseX, double mouseY);
+    Tooltip createTooltip(double mouseX, double mouseY);
 
     /**
      * Gets the type of this object for tooltip categorization.

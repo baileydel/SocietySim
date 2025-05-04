@@ -3,7 +3,7 @@ package com.example.societysim.entity;
 import com.example.societysim.Inventory;
 import com.example.societysim.ITooltipProvider;
 import com.example.societysim.Tickable;
-import com.example.societysim.Tooltip;
+import com.example.societysim.ui.Tooltip;
 import com.example.societysim.engine.Camera;
 import org.joml.Vector2f;
 import org.joml.Vector4f;
@@ -235,7 +235,7 @@ public abstract class Entity implements Tickable, ITooltipProvider {
     @Override
     public Tooltip createTooltip(double mouseX, double mouseY) {
         // Create a basic tooltip with entity ID
-        return new Tooltip((float) mouseX + 10, (float) mouseY)
+        return new Tooltip((float) mouseX - 10, (float) mouseY - 20)
                 .addLine("Entity #" + id);
     }
 

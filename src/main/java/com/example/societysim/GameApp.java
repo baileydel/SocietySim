@@ -20,7 +20,7 @@ import static org.lwjgl.system.MemoryUtil.*;
 
 /**
  * Main application class using LWJGL and OpenGL with enhanced mouse navigation.
- * Updated to support infinite world size.
+ * Updated to support infinite world size and simplified UI (tooltips only).
  */
 public class GameApp implements GameEngine {
 
@@ -279,7 +279,7 @@ public class GameApp implements GameEngine {
         // Reset camera for UI rendering
         camera.resetTransform();
 
-        // Render UI elements
+        // Render UI elements (only tooltips)
         uiManager.render(calendar, currentFps, currentTps);
     }
 
