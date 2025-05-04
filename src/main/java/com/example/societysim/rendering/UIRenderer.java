@@ -26,6 +26,11 @@ public class UIRenderer {
     // Projection matrix
     private Matrix4f projectionMatrix;
 
+    // UI element colors
+    private static final Vector4f WHITE = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
+    private static final Vector4f GOLD = new Vector4f(1.0f, 0.843f, 0.0f, 1.0f);
+    private static final Vector4f LIGHT_GRAY = new Vector4f(0.75f, 0.75f, 0.75f, 1.0f);
+
     public UIRenderer(int windowWidth, int windowHeight) {
         this.windowWidth = windowWidth;
         this.windowHeight = windowHeight;
@@ -80,10 +85,63 @@ public class UIRenderer {
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
+        // Render FPS and TPS counters
+        renderPerformanceMetrics(fps, tps);
+
+        // Render date and time
+        renderCalendar(calendar);
+
         // Draw tooltip if present
         if (tooltip != null) {
             renderTooltip(tooltip);
         }
+    }
+
+    private void renderPerformanceMetrics(double fps, double tps) {
+        float textScale = 0.5f;
+        float rightMargin = 10.0f;
+
+        // Format the strings
+        String fpsText = String.format("FPS: %.1f", fps);
+        String tpsText = String.format("TPS: %.1f", tps);
+
+        // Position the text in the top-right corner
+        float fpsX = windowWidth - rightMargin - 100.0f;
+        float tpsX = windowWidth - rightMargin - 100.0f;
+        float fpsY = 20.0f;
+        float tpsY = 40.0f;
+
+        // Render the text
+        textRenderer.renderText(fpsText, fpsX, fpsY, textScale, LIGHT_GRAY);
+        textRenderer.renderText(tpsText, tpsX, tpsY, textScale, LIGHT_GRAY);
+    }
+
+    private void renderCalendar(CalendarSystem calendar) {
+        if (calendar == null) return;
+
+        float textScale = 0.5f;
+        float leftMargin = 10.0f;
+
+        // Get calendar information
+        String dateStr = calendar.getDateString();
+        String timeStr = calendar.getTimeString();
+        String seasonStr = calendar.getSeason();
+
+        // Format the strings
+        String dateText = "Date: " + dateStr;
+        String timeText = "Time: " + timeStr;
+        String seasonText = "Season: " + seasonStr;
+
+        // Position the text in the top-left corner
+        float x = leftMargin;
+        float dateY = 20.0f;
+        float timeY = 40.0f;
+        float seasonY = 60.0f;
+
+        // Render the text
+        textRenderer.renderText(dateText, x, dateY, textScale, LIGHT_GRAY);
+        textRenderer.renderText(timeText, x, timeY, textScale, LIGHT_GRAY);
+        textRenderer.renderText(seasonText, x, seasonY, textScale, LIGHT_GRAY);
     }
 
     private void renderTooltip(Tooltip tt) {
@@ -93,19 +151,39 @@ public class UIRenderer {
         if (tx + 300 > windowWidth) tx = windowWidth - 300;
         if (ty + (tt.getLines().size() * 20) > windowHeight) ty = windowHeight - (tt.getLines().size() * 20);
 
-        // Render tooltip text only (no background panel)
-        Vector4f white = new Vector4f(1,1,1,1);
-        Vector4f gold = new Vector4f(1.0f, 0.843f, 0.0f, 1.0f);
-        float textScale = 0.5f;
+        // Render tooltip background
+        float padding = 5.0f;
+        float tooltipWidth = 0;
         float lineHeight = 20.0f;
 
+        // Calculate the tooltip width based on the longest line
+        for (String line : tt.getLines()) {
+            float lineWidth = line.length() * 8.0f; // Approximation
+            tooltipWidth = Math.max(tooltipWidth, lineWidth);
+        }
+
+        // Add padding to tooltip width
+        tooltipWidth += padding * 2;
+
+        // Calculate the tooltip height
+        float tooltipHeight = tt.getLines().size() * lineHeight + padding * 2;
+
+        // Render the background
+        Vector4f bgColor = new Vector4f(0.0f, 0.0f, 0.0f, 0.8f);
+        RenderUtils.renderRectangle(tx - padding, ty - padding,
+                tooltipWidth, tooltipHeight,
+                bgColor, projectionMatrix);
+
+        // Render tooltip text
+        float textScale = 0.5f;
         for (int i = 0; i < tt.getLines().size(); i++) {
+            Vector4f textColor = (i == 0) ? GOLD : WHITE;
             textRenderer.renderText(
                     tt.getLines().get(i),
                     tx,
                     ty + i * lineHeight,
                     textScale,
-                    i == 0 ? gold : white
+                    textColor
             );
         }
     }

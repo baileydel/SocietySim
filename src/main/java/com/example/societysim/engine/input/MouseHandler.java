@@ -99,11 +99,6 @@ public class MouseHandler {
         // Handle camera dragging - use camera.drag() function
         if (cameraDragging) {
             camera.drag((float) mouseX, (float) mouseY);
-
-            // Optionally show a simple text tooltip when dragging
-            Tooltip dragTooltip = new Tooltip((float) mouseX + 15, (float) mouseY + 15);
-            dragTooltip.addLine("Dragging Map");
-            uiManager.setDragTooltip(dragTooltip);
         }
         // Handle entity dragging when implemented
         else if (isDraggingEntity && draggedVillager != null) {
