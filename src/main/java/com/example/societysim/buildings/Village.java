@@ -5,10 +5,10 @@ import java.util.List;
 import java.util.Map;
 
 import com.example.societysim.Tickable;
-import com.example.societysim.ui.Tooltip;
 import com.example.societysim.entity.Villager;
 import com.example.societysim.job.JobManager;
 import com.example.societysim.engine.Camera;
+import com.example.societysim.ui.Tooltip;
 import org.joml.Vector2f;
 import org.joml.Vector4f;
 
@@ -157,7 +157,6 @@ public class Village implements Tickable {
 
         // Add village information
         tooltip.addLine(name);
-        tooltip.addLine("Population: " + population);
         tooltip.addLine("Buildings: " + buildings.size());
 
         // Add job statistics if available

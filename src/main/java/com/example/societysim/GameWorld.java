@@ -38,7 +38,7 @@ public class GameWorld {
     }
 
     /**
-     * Creates the initial game world with a single village, buildings, and villagers.
+     * Creates the initial game world with a single village, one building, one farm, and one villager.
      */
     public void createInitialWorld() {
         if (engine == null) {
@@ -50,45 +50,38 @@ public class GameWorld {
     }
 
     /**
-     * Creates the main village with more buildings and villagers.
+     * Creates the main village with one building, one farm, and one villager.
      */
     private void createMainVillage(float x, float y) {
         // Create a village
-        Village village = new Village("Village A", x, y, 200, 100);
+        Village village = new Village("Village A", x, y, 200, 10);
         addVillage(village);
         engine.registerSystem(village);
 
-        // Add buildings - houses
-        for (int i = 0; i < 5; i++) {
-            float offsetX = 20 + random.nextFloat() * 160;
-            float offsetY = 20 + random.nextFloat() * 160;
-            Building house = new Building("House", village.getX() + offsetX, village.getY() + offsetY, 30, 30);
-            village.addBuilding(house);
-            engine.registerSystem(house);
-        }
+        // Add a single house building
+        float houseOffsetX = 20 + random.nextFloat() * 160;
+        float houseOffsetY = 20 + random.nextFloat() * 160;
+        Building house = new Building("House", village.getX() + houseOffsetX, village.getY() + houseOffsetY, 30, 30);
+        village.addBuilding(house);
+        engine.registerSystem(house);
 
-        // Add farms
-        for (int i = 0; i < 3; i++) {
-            float offsetX = 20 + random.nextFloat() * 160;
-            float offsetY = 20 + random.nextFloat() * 160;
-            Farm farm = new Farm(village.getX() + offsetX, village.getY() + offsetY, 40, 40, new WheatPlantable());
-            village.addBuilding(farm);
-            engine.registerSystem(farm);
-        }
+        // Add a single farm
+        float farmOffsetX = 20 + random.nextFloat() * 160;
+        float farmOffsetY = 20 + random.nextFloat() * 160;
+        Farm farm = new Farm(village.getX() + farmOffsetX, village.getY() + farmOffsetY, 40, 40, new WheatPlantable());
+        village.addBuilding(farm);
+        engine.registerSystem(farm);
 
-        // Add villagers - with different roles
-        for (int i = 0; i < 100; i++) {
-            Villager villager = new Villager(village, 8);
-            // Assign different roles - 70% farmers, 30% bakers
-            if (random.nextFloat() < 0.7f) {
-                villager.setRole("Farmer");
-            } else {
-                villager.setRole("Baker");
-            }
-            villager.getInventory().add(new ItemStack(new WheatPlantable().getSeedItem(), 5));
-            addVillager(villager);
-            engine.registerSystem(villager);
-        }
+        // Add a single villager with the Farmer role
+        Villager villager = new Villager(village, 8);
+        villager.setRole("Farmer");
+
+        // Give the villager some wheat seeds to start with
+        villager.getInventory().add(new ItemStack(new WheatPlantable().getSeedItem(), 5));
+
+        // Add the villager to the world and register with the engine
+        addVillager(villager);
+        engine.registerSystem(villager);
     }
 
     /**
@@ -207,30 +200,29 @@ public class GameWorld {
     public Village generateVillageAt(float x, float y) {
         String name = "New Village " + villages.size();
         float size = 100 + random.nextFloat() * 100;
-        int population = 20 + random.nextInt(30);
 
-        Village village = new Village(name, x, y, size, population);
+        // Create village with small population
+        Village village = new Village(name, x, y, size, 1);
         addVillage(village);
         engine.registerSystem(village);
 
-        // Add some basic buildings
+        // Add a single building
         float buildingSize = 20 + random.nextFloat() * 20;
         Building house = new Building("House", x + size/4, y + size/4, buildingSize, buildingSize);
         village.addBuilding(house);
         engine.registerSystem(house);
 
+        // Add a single farm
         Farm farm = new Farm(x + size/2, y + size/2, buildingSize * 1.5f, buildingSize * 1.5f, new WheatPlantable());
         village.addBuilding(farm);
         engine.registerSystem(farm);
 
-        // Add villagers
-        for (int i = 0; i < population/2; i++) {
-            Villager villager = new Villager(village, 8);
-            villager.setRole(random.nextFloat() < 0.7 ? "Farmer" : "Baker");
-            villager.getInventory().add(new ItemStack(new WheatPlantable().getSeedItem(), 3));
-            addVillager(villager);
-            engine.registerSystem(villager);
-        }
+        // Add a single villager
+        Villager villager = new Villager(village, 8);
+        villager.setRole("Farmer");
+        villager.getInventory().add(new ItemStack(new WheatPlantable().getSeedItem(), 3));
+        addVillager(villager);
+        engine.registerSystem(villager);
 
         return village;
     }
