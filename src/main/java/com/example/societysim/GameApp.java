@@ -1,8 +1,8 @@
 package com.example.societysim;
 
 import com.example.societysim.engine.*;
-import com.example.societysim.input.InputHandler;
-import com.example.societysim.input.MouseHandler;
+import com.example.societysim.engine.input.InputHandler;
+import com.example.societysim.engine.input.MouseHandler;
 import com.example.societysim.rendering.*;
 import com.example.societysim.ui.UIManager;
 import org.lwjgl.glfw.*;

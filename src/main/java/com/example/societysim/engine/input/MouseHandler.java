@@ -1,4 +1,4 @@
-package com.example.societysim.input;
+package com.example.societysim.engine.input;
 
 import com.example.societysim.GameWorld;
 import com.example.societysim.Tooltip;
