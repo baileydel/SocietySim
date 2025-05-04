@@ -20,7 +20,7 @@ import static org.lwjgl.system.MemoryUtil.*;
 
 /**
  * Main application class using LWJGL and OpenGL with enhanced mouse navigation.
- * Updated to support infinite world size and simplified UI (tooltips only).
+ * Updated to support infinite world size.
  */
 public class GameApp implements GameEngine {
 
@@ -272,6 +272,9 @@ public class GameApp implements GameEngine {
 
         // Render buildings
         buildingRenderer.render(gameWorld.getAllBuildings(), uiManager.getSelectedBuilding());
+
+        // Render village borders
+        buildingRenderer.renderVillageBorders(gameWorld.getVillages(), uiManager.getSelectedVillage());
 
         // Render entities
         entityRenderer.render(gameWorld.getVillagers(), uiManager.getSelectedVillager());
