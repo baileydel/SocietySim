@@ -105,13 +105,11 @@ public class UIManager {
 
         // If a villager is selected, render its info panel
         if (selectedVillager != null) {
-            // Position the panel in the left side of the screen
-            float panelX = 10; // Left margin
-            float panelY = 80; // Below the date/time display
+            float x = camera.screenToWorldX(selectedVillager.getX());
+            float y = camera.screenToWorldY(selectedVillager.getY());
 
             // Render the villager's info panel
-            selectedVillager.renderInfoPanel(panelX, panelY, uiRenderer.getTextRenderer(),
-                    uiRenderer.getProjectionMatrix());
+            selectedVillager.renderInfoPanel(x, y, uiRenderer.getTextRenderer());
         }
     }
 

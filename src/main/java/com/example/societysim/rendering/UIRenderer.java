@@ -151,8 +151,6 @@ public class UIRenderer {
         if (tx + 300 > windowWidth) tx = windowWidth - 300;
         if (ty + (tt.getLines().size() * 20) > windowHeight) ty = windowHeight - (tt.getLines().size() * 20);
 
-        // Render tooltip background
-        float padding = 5.0f;
         float tooltipWidth = 0;
         float lineHeight = 20.0f;
 
@@ -162,22 +160,11 @@ public class UIRenderer {
             tooltipWidth = Math.max(tooltipWidth, lineWidth);
         }
 
-        // Add padding to tooltip width
-        tooltipWidth += padding * 2;
-
-        // Calculate the tooltip height
-        float tooltipHeight = tt.getLines().size() * lineHeight + padding * 2;
-
-        // Render the background
-        Vector4f bgColor = new Vector4f(0.0f, 0.0f, 0.0f, 0.8f);
-        RenderUtils.renderRectangle(tx - padding, ty - padding,
-                tooltipWidth, tooltipHeight,
-                bgColor, projectionMatrix);
-
         // Render tooltip text
         float textScale = 0.5f;
         for (int i = 0; i < tt.getLines().size(); i++) {
             Vector4f textColor = (i == 0) ? GOLD : WHITE;
+
             textRenderer.renderText(
                     tt.getLines().get(i),
                     tx,
@@ -187,8 +174,6 @@ public class UIRenderer {
             );
         }
     }
-
-    // This is not the complete UIRenderer.java file - just the new methods to add
 
     /**
      * Gets the text renderer instance.

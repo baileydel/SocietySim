@@ -38,10 +38,9 @@ public class SleepingBehavior implements Behavior {
         int hour = calendar.getHour();
         boolean isNightTime = (hour >= 22 || hour < 6);
         
-        // Check if villager needs sleep (low stamina or it's deep night)
-        boolean needsSleep = villager.getStamina() < 50 || (isNightTime && hour != 5);
+
         
-        return isNightTime && needsSleep;
+        return isNightTime;
     }
     
     @Override
@@ -60,7 +59,7 @@ public class SleepingBehavior implements Behavior {
         if (sleepingPlace != null) {
             // Calculate sleep duration based on time and stamina
             int hour = calendar.getHour();
-            int sleepDuration = calculateSleepDuration(hour, villager.getStamina());
+            int sleepDuration = calculateSleepDuration(hour, 0);
             
             // Create sleeping task
             Task sleepTask = new SleepingTask(villager, sleepingPlace, sleepDuration);

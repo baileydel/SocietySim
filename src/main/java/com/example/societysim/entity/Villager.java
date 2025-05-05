@@ -9,6 +9,7 @@ import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.job.Job;
+import com.example.societysim.rendering.TextRenderer;
 import com.example.societysim.tasks.*;
 import com.example.societysim.ui.Tooltip;
 import org.joml.Matrix4f;
@@ -18,6 +19,8 @@ import org.joml.Vector4f;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+
+import static com.example.societysim.rendering.RenderUtils.renderRectangle;
 
 /**
  * Villager entity: represents a person in the simulation.
@@ -44,7 +47,6 @@ public class Villager extends Entity {
     private int age = 0;
     private double health = 100;
     private double hunger = 0;
-    private double stamina = 100;
     private double happiness = 100;
 
     // AI brain
@@ -160,12 +162,8 @@ public class Villager extends Entity {
         if (brainTask != null) {
             // Brain has a task, no need to use legacy system
             currentTask = null;
-
-            // If we're not in a sleeping task, decay stamina based on activity
-            if (!(brainTask instanceof SleepingTask)) {
-                decreaseStamina(0.01); // Slight stamina decrease for active villagers
-            }
-        } else {
+        }
+        else {
             // No brain task, fall back to legacy task processing
             if (currentTask != null) {
                 processTask();
@@ -287,7 +285,7 @@ public class Villager extends Entity {
         }
 
         // Add key stats
-        status.append("\nStats: Stamina=").append(Math.round(stamina))
+        status.append("\nHealth=").append(Math.round(health))
                 .append(", Hunger=").append(Math.round(hunger))
                 .append(", Happiness=").append(Math.round(happiness));
 
@@ -347,13 +345,11 @@ public class Villager extends Entity {
             staminaDecayRate = 0.03; // Normal decay during the day
         }
 
-        // Apply stamina change with protection against going out of range
-        stamina = Math.max(0, Math.min(100, stamina - staminaDecayRate));
+
 
         // Decrease happiness over time, increased when needs are not met
         double happinessDecayRate = 0.005;
         if (hunger > 70) happinessDecayRate *= 1.5; // Hungrier = less happy
-        if (stamina < 30) happinessDecayRate *= 1.5; // More tired = less happy
 
         happiness = Math.max(0, happiness - happinessDecayRate);
 
@@ -362,22 +358,10 @@ public class Villager extends Entity {
         health = Math.max(30, health);
     }
 
-    /**
-     * Increases the villager's stamina by the specified amount.
-     * Ensures stamina stays within the valid range (0-100).
-     *
-     * @param amount the amount to increase stamina by
-     */
-    public void increaseStamina(double amount) {
-        stamina = Math.min(100, stamina + amount);
-    }
 
     private void updateBasicStats() {
         // Increase hunger over time
         hunger = Math.min(100, hunger + 0.01);
-
-        // Decrease stamina over time
-        stamina = Math.max(0, stamina - 0.02);
 
         // Decrease happiness over time
         happiness = Math.max(0, happiness - 0.005);
@@ -385,16 +369,6 @@ public class Villager extends Entity {
         // Check for death conditions (not implemented)
         // For now, just set a minimum health value
         health = Math.max(30, health);
-    }
-
-    /**
-     * Decreases the villager's stamina by the specified amount.
-     * Ensures stamina stays within the valid range (0-100).
-     *
-     * @param amount the amount to decrease stamina by
-     */
-    public void decreaseStamina(double amount) {
-        stamina = Math.max(0, stamina - amount);
     }
 
     /**
@@ -650,9 +624,11 @@ public class Villager extends Entity {
                     tooltip.addLine("Moving to required location");
                 }
             }
-        } else if (isSleeping()) {
+        }
+        else if (isSleeping()) {
             tooltip.addLine("Sleeping");
-        } else {
+        }
+        else {
             tooltip.addLine("Idle - Seeking task");
         }
 
@@ -660,7 +636,6 @@ public class Villager extends Entity {
         tooltip.addLine(String.format("Age: %.1f years", getAgeYears()));
         tooltip.addLine(String.format("Health: %.0f%%", health));
         tooltip.addLine(String.format("Hunger: %.0f%%", hunger));
-        tooltip.addLine(String.format("Stamina: %.0f%%", stamina));
         tooltip.addLine(String.format("Happiness: %.0f%%", happiness));
 
         // Add inventory info if not empty
@@ -717,95 +692,44 @@ public class Villager extends Entity {
      * @param x the x-coordinate to render the panel
      * @param y the y-coordinate to render the panel
      * @param textRenderer the text renderer to use
-     * @param projectionMatrix the projection matrix for rendering
      */
-    public void renderInfoPanel(float x, float y, com.example.societysim.rendering.TextRenderer textRenderer, Matrix4f projectionMatrix) {
-        // Calculate panel dimensions
-        float contentHeight = calculatePanelHeight();
-        float panelHeight = contentHeight + PANEL_PADDING * 2;
+    public void renderInfoPanel(float x, float y, TextRenderer textRenderer) {
+        final Vector4f WHITE = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
+        final Vector4f GOLD = new Vector4f(1.0f, 0.843f, 0.0f, 1.0f);
+        final Vector4f LIGHT_GRAY = new Vector4f(0.75f, 0.75f, 0.75f, 1.0f);
 
-        // Render panel background
-        com.example.societysim.rendering.RenderUtils.renderRectangle(
-                x, y, PANEL_WIDTH, panelHeight, PANEL_BG_COLOR, projectionMatrix);
+        Tooltip tt = createTooltip(x, y);
 
-        // Set text position to the left edge of the panel plus padding
-        float textX = x + PANEL_PADDING;
-        float textY = y + PANEL_PADDING;
+        float tx = tt.getX(), ty = tt.getY();
 
-        // Render title
-        textRenderer.renderText("Villager: " + role, textX, textY, 0.6f, TITLE_COLOR);
-        textY += LINE_HEIGHT * 1.2f;
+        // Ensure tooltip stays within window bounds
 
-        // Render basic info section
-        textRenderer.renderText("Basic Information", textX, textY, 0.5f, TITLE_COLOR);
-        textY += LINE_HEIGHT;
-        textRenderer.renderText("Age: " + String.format("%.1f years", getAgeYears()), textX, textY, 0.5f, TEXT_COLOR);
-        textY += LINE_HEIGHT;
 
-        // Render stats section
-        textRenderer.renderText("Stats", textX, textY, 0.5f, TITLE_COLOR);
-        textY += LINE_HEIGHT;
+        float tooltipWidth = 0;
+        float lineHeight = 20.0f;
 
-        // Health stat with color based on value
-        Vector4f healthColor = getStatColor(health);
-        textRenderer.renderText("Health: " + String.format("%.0f%%", health), textX, textY, 0.5f, healthColor);
-        textY += LINE_HEIGHT;
-
-        // Hunger stat with color
-        Vector4f hungerColor = getStatColor(100 - hunger); // Invert hunger for color (lower hunger is better)
-        textRenderer.renderText("Hunger: " + String.format("%.0f%%", hunger), textX, textY, 0.5f, hungerColor);
-        textY += LINE_HEIGHT;
-
-        // Stamina stat with color
-        Vector4f staminaColor = getStatColor(stamina);
-        textRenderer.renderText("Stamina: " + String.format("%.0f%%", stamina), textX, textY, 0.5f, staminaColor);
-        textY += LINE_HEIGHT;
-
-        // Happiness stat with color
-        Vector4f happinessColor = getStatColor(happiness);
-        textRenderer.renderText("Happiness: " + String.format("%.0f%%", happiness), textX, textY, 0.5f, happinessColor);
-        textY += LINE_HEIGHT;
-
-        // Render current task section
-        textY += LINE_HEIGHT * 0.5f;
-        textRenderer.renderText("Current Activity", textX, textY, 0.5f, TITLE_COLOR);
-        textY += LINE_HEIGHT;
-
-        Task task = brain.getCurrentTask();
-        if (task != null) {
-            textRenderer.renderText("Task: " + task.getName(), textX, textY, 0.5f, TEXT_COLOR);
-            textY += LINE_HEIGHT;
-
-            // Task progress information
-            float progress = (float)task.getProgressFraction();
-            textRenderer.renderText("Progress: " + String.format("%.1f%%", progress * 100), textX, textY, 0.5f, TEXT_COLOR);
-            textY += LINE_HEIGHT;
-
-            // Additional task info if available
-            if (task.hasRequiredLocation()) {
-                if (task.isAtRequiredLocation(this)) {
-                    textRenderer.renderText("At required location", textX, textY, 0.5f, STAT_GOOD_COLOR);
-                } else {
-                    textRenderer.renderText("Moving to required location", textX, textY, 0.5f, STAT_WARNING_COLOR);
-                }
-                textY += LINE_HEIGHT;
-            }
-        } else {
-            textRenderer.renderText("Idle", textX, textY, 0.5f, TEXT_COLOR);
-            textY += LINE_HEIGHT;
+        // Calculate the tooltip width based on the longest line
+        for (String line : tt.getLines()) {
+            float lineWidth = line.length() * 8.0f; // Approximation
+            tooltipWidth = Math.max(tooltipWidth, lineWidth);
         }
 
-        // Render inventory section if needed
-        if (!inventory.getStacks().isEmpty()) {
-            textY += LINE_HEIGHT * 0.5f;
-            textRenderer.renderText("Inventory", textX, textY, 0.5f, TITLE_COLOR);
-            textY += LINE_HEIGHT;
+        // Render tooltip text
+        float textScale = 0.5f;
+        for (int i = 0; i < tt.getLines().size(); i++) {
+            Vector4f textColor = (i == 0) ? GOLD : WHITE;
 
-            for (ItemStack stack : inventory.getStacks()) {
-                textRenderer.renderText(stack.toString(), textX, textY, 0.5f, TEXT_COLOR);
-                textY += LINE_HEIGHT;
-            }
+            textRenderer.renderText(
+                    tt.getLines().get(i),
+                    tx,
+                    ty + i * lineHeight,
+                    textScale,
+                    textColor
+            );
         }
+
+
+
     }
 
     /**
@@ -927,10 +851,6 @@ public class Villager extends Entity {
 
     public double getHunger() {
         return hunger;
-    }
-
-    public double getStamina() {
-        return stamina;
     }
 
     public double getHappiness() {

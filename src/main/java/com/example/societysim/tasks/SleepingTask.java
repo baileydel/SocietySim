@@ -55,20 +55,13 @@ public class SleepingTask extends LocationalTask {
         
         // Normal task progression
         super.perform(entity);
-        
-        // Restore stamina and happiness during sleep
+
         if (entity instanceof Villager) {
             Villager villager = (Villager) entity;
             // Formula to restore stamina based on progress
-            double staminaToRestore = STAMINA_RESTORE_RATE * (1.0 + getProgressFraction());
             double happinessToRestore = HAPPINESS_RESTORE_RATE;
-            
-            // Apply restoration with diminishing returns as stamina approaches max
-            double currentStamina = villager.getStamina();
-            double staminaFactor = 1.0 - (currentStamina / 100.0) * 0.5; // Diminishing returns
-            
-            // Restore stamina and happiness
-            villager.increaseStamina(staminaToRestore * staminaFactor);
+
+
             villager.increaseHappiness(happinessToRestore);
         }
     }
