@@ -4,23 +4,22 @@ package com.example.societysim.entity;
 import com.example.societysim.CalendarSystem;
 import com.example.societysim.IPlantable;
 import com.example.societysim.Item;
-import com.example.societysim.ItemStack;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.job.Job;
 import com.example.societysim.rendering.TextRenderer;
-import com.example.societysim.tasks.*;
+import com.example.societysim.tasks.Brain;
+import com.example.societysim.tasks.HarvestTask;
+import com.example.societysim.tasks.PlantTask;
+import com.example.societysim.tasks.Task;
 import com.example.societysim.ui.Tooltip;
-import org.joml.Matrix4f;
 import org.joml.Vector2f;
 import org.joml.Vector4f;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
-
-import static com.example.societysim.rendering.RenderUtils.renderRectangle;
 
 /**
  * Villager entity: represents a person in the simulation.
@@ -98,7 +97,6 @@ public class Villager extends Entity {
      * Places the villager at a random position within their home village.
      */
     private void randomizePosition() {
-        // Start in the village for initial positioning
         float startX = home.getX() + random.nextFloat() * home.getSize();
         float startY = home.getY() + random.nextFloat() * home.getSize();
         setPosition(startX, startY);
@@ -138,10 +136,6 @@ public class Villager extends Entity {
         }
     }
 
-    /**
-     * Enhanced tick method for the Villager class with brain as priority.
-     * This should replace the existing tick method in Villager.
-     */
     @Override
     public void tick() {
         if (!alive) return;
@@ -162,6 +156,12 @@ public class Villager extends Entity {
         if (brainTask != null) {
             // Brain has a task, no need to use legacy system
             currentTask = null;
+
+            // CRITICAL FIX: If we have a brain task that has a required location,
+            // and we're not at the location, ensure we apply movement
+            if (brainTask.hasRequiredLocation() && !brainTask.isAtRequiredLocation(this)) {
+                applyMovement();
+            }
         }
         else {
             // No brain task, fall back to legacy task processing
@@ -179,6 +179,7 @@ public class Villager extends Entity {
             }
         }
 
+        // Rest of the tick method remains the same
         // Process current job (legacy support)
         if (currentJob != null) {
             currentJob.tick();
@@ -200,10 +201,12 @@ public class Villager extends Entity {
 
         // Print task debug info every 100 ticks
         if (age % 100 == 0) {
-            Task currentTask = brain.getCurrentTask();
-            if (currentTask != null) {
-                System.out.println(this + " Task: " + currentTask.getName() +
-                        " - Progress: " + Math.round(currentTask.getProgressFraction() * 100) + "%");
+            Task currentTaskToLog = brain.getCurrentTask();
+            if (currentTaskToLog != null) {
+                System.out.println(this + " Task: " + currentTaskToLog.getName() +
+                        " - Progress: " + Math.round(currentTaskToLog.getProgressFraction() * 100) + "%" +
+                        (currentTaskToLog.hasRequiredLocation() ?
+                                " - At location: " + currentTaskToLog.isAtRequiredLocation(this) : ""));
             } else {
                 System.out.println(this + " is idle, looking for tasks...");
             }
@@ -459,11 +462,7 @@ public class Villager extends Entity {
         this.currentTask = task;
     }
 
-    /**
-     * Forces the villager to perform a farming task for debugging purposes.
-     * This can be called from the UI or from a key press to ensure tasks work.
-     * Add this method to the Villager class.
-     */
+
     public void forceFarmTask() {
         // First, clear any current tasks
         brain.clearTasks();
@@ -472,11 +471,20 @@ public class Villager extends Entity {
             currentTask = null;
         }
 
+        System.out.println("=== FORCE FARM TASK DEBUGGING ===");
+        System.out.println("Villager position: x=" + x + ", y=" + y);
+        System.out.println("Villager role: " + role);
+        System.out.println("Villager speed: " + speed);
+
         // Find a farm to work on
         Farm targetFarm = null;
         for (Building building : home.getBuildings()) {
             if (building instanceof Farm) {
                 targetFarm = (Farm) building;
+                System.out.println("Found farm at: x=" + targetFarm.getX() +
+                        ", y=" + targetFarm.getY() +
+                        ", width=" + targetFarm.getWidth() +
+                        ", height=" + targetFarm.getHeight());
                 break;
             }
         }
@@ -486,39 +494,68 @@ public class Villager extends Entity {
             return;
         }
 
+        // Calculate distance to farm
+        float farmCenterX = targetFarm.getX() + targetFarm.getWidth() / 2;
+        float farmCenterY = targetFarm.getY() + targetFarm.getHeight() / 2;
+        float distance = (float) Math.hypot(farmCenterX - x, farmCenterY - y);
+        System.out.println("Distance to farm center: " + distance);
+
+        // Check if already at the farm
+        boolean atFarm = isAtBuilding(targetFarm);
+        System.out.println("Already at farm: " + atFarm);
+
         // Try to create a task based on farm state
         Task farmTask = null;
         try {
             if (targetFarm.hasProduceReady()) {
                 farmTask = new HarvestTask(this, targetFarm);
-                System.out.println("Forcing HARVEST task for " + this);
+                System.out.println("Creating HARVEST task for " + this);
+                System.out.println("Farm has produce ready: " + targetFarm.getProduceStock());
             } else if (targetFarm.canPlant()) {
                 // Ensure we have seeds
                 IPlantable cropType = targetFarm.getCropType();
                 Item seedItem = cropType.getSeedItem();
                 int seedCount = getInventory().getCount(seedItem);
+                System.out.println("Current seed count: " + seedCount);
+                System.out.println("Required seeds per batch: " + cropType.getSeedsPerBatch());
 
                 if (seedCount < cropType.getSeedsPerBatch()) {
                     // Add seeds if needed
                     getInventory().add(seedItem, 5);
-                    System.out.println("Added seeds to " + this);
+                    System.out.println("Added seeds to " + this + ", new count: " + getInventory().getCount(seedItem));
                 }
 
                 farmTask = new PlantTask(this, targetFarm);
-                System.out.println("Forcing PLANT task for " + this);
+                System.out.println("Creating PLANT task for " + this);
             } else {
                 System.out.println("Farm not ready for planting or harvesting");
+                System.out.println("Farm state: plantedBatches=" + targetFarm.getPlantedBatches() +
+                        ", growProgress=" + targetFarm.getGrowProgress() +
+                        ", produceStock=" + targetFarm.getProduceStock());
             }
         } catch (Exception e) {
             System.out.println("Error creating farm task: " + e.getMessage());
+            e.printStackTrace();
         }
 
         // Assign the task with high priority
         if (farmTask != null) {
+            System.out.println("Assigning task: " + farmTask.getName() + " with priority 100");
             brain.addTask(farmTask, 100);
+
+            // Move toward the farm center immediately
+            System.out.println("Moving to farm center at: x=" + farmCenterX + ", y=" + farmCenterY);
+            moveTo(farmCenterX, farmCenterY);
+
+            // Apply movement immediately
+            applyMovement();
+
+            // Log new position
+            System.out.println("New position after initial movement: x=" + x + ", y=" + y);
         } else {
             System.out.println("Could not create farm task for " + this);
         }
+        System.out.println("=== END FORCE FARM TASK DEBUGGING ===");
     }
 
     /**
@@ -696,13 +733,10 @@ public class Villager extends Entity {
     public void renderInfoPanel(float x, float y, TextRenderer textRenderer) {
         final Vector4f WHITE = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
         final Vector4f GOLD = new Vector4f(1.0f, 0.843f, 0.0f, 1.0f);
-        final Vector4f LIGHT_GRAY = new Vector4f(0.75f, 0.75f, 0.75f, 1.0f);
 
         Tooltip tt = createTooltip(x, y);
 
         float tx = tt.getX(), ty = tt.getY();
-
-        // Ensure tooltip stays within window bounds
 
 
         float tooltipWidth = 0;
@@ -727,55 +761,8 @@ public class Villager extends Entity {
                     textColor
             );
         }
-
-
-
     }
 
-    /**
-     * Calculates the height of the panel content.
-     *
-     * @return the height of the panel content
-     */
-    private float calculatePanelHeight() {
-        float height = 0;
-
-        // Title
-        height += LINE_HEIGHT * 1.2f;
-
-        // Basic info section
-        height += LINE_HEIGHT; // Section header
-        height += LINE_HEIGHT; // Age
-
-        // Stats section
-        height += LINE_HEIGHT; // Section header
-        height += LINE_HEIGHT * 4; // Health, hunger, stamina, happiness
-
-        // Current task section
-        height += LINE_HEIGHT * 1.5f; // Section header with spacing
-
-        Task task = brain.getCurrentTask();
-        if (task != null) {
-            height += LINE_HEIGHT; // Task name
-            height += LINE_HEIGHT; // Progress
-
-            if (task.hasRequiredLocation()) {
-                height += LINE_HEIGHT; // Location status
-            }
-        } else {
-            height += LINE_HEIGHT; // "Idle" text
-        }
-
-        // Inventory section if needed
-        if (!inventory.getStacks().isEmpty()) {
-            height += LINE_HEIGHT * 1.5f; // Section header with spacing
-            height += LINE_HEIGHT * inventory.getStacks().size(); // Items
-        }
-
-        return height;
-    }
-
-    // Removed renderStatBar method as it's no longer needed
 
     /**
      * Gets an appropriate color for a stat based on its value.

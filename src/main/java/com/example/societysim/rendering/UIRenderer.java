@@ -144,7 +144,7 @@ public class UIRenderer {
         textRenderer.renderText(seasonText, x, seasonY, textScale, LIGHT_GRAY);
     }
 
-    private void renderTooltip(Tooltip tt) {
+    public void renderTooltip(Tooltip tt) {
         float tx = tt.getX(), ty = tt.getY();
 
         // Ensure tooltip stays within window bounds

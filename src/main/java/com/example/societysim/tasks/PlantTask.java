@@ -10,7 +10,7 @@ import com.example.societysim.entity.Villager;
  * A task for planting seeds in a farm.
  * The entity must have the required seeds in their inventory
  * and must be physically present at the farm location.
- * Updated to work with any Entity type.
+ * Updated to work with any Entity type and to handle movement better.
  */
 public class PlantTask extends LocationalTask {
     private static final int PLANT_DURATION = 100; // ticks to complete planting
@@ -19,6 +19,7 @@ public class PlantTask extends LocationalTask {
     private final int batchesToPlant;
     private boolean seedsRemoved = false;
     private boolean plantingComplete = false;
+    private int movementAttempts = 0;
 
     /**
      * Creates a task for planting seeds in a farm.
@@ -75,10 +76,27 @@ public class PlantTask extends LocationalTask {
                 Villager villager = (Villager) entity;
                 float farmCenterX = farm.getX() + farm.getWidth() / 2;
                 float farmCenterY = farm.getY() + farm.getHeight() / 2;
+
+                // Set the movement target
                 villager.moveTo(farmCenterX, farmCenterY);
+
+                // Apply movement immediately to avoid getting stuck
+                villager.applyMovement();
+
+                // Log movement attempts occasionally for debugging
+                movementAttempts++;
+                if (movementAttempts % 20 == 0) {
+                    System.out.println("PlantTask: Made " + movementAttempts +
+                            " movement attempts. Villager at " + villager.getX() +
+                            "," + villager.getY() + ", Farm at " +
+                            farm.getX() + "," + farm.getY());
+                }
             }
             return; // Don't progress the task if not at the farm
         }
+
+        // Reset movement attempts counter once we're at the location
+        movementAttempts = 0;
 
         // When we first start working (and are at the location), remove seeds
         if (!seedsRemoved && progress == 0 && entity.getInventory() != null) {
@@ -96,6 +114,8 @@ public class PlantTask extends LocationalTask {
             }
 
             seedsRemoved = true;
+            System.out.println("PlantTask: Removed " + seedsNeeded + " " +
+                    seedItem.getDisplayName() + " from inventory");
         }
 
         // Progress the task (only if we're at the location and have removed seeds)
@@ -107,6 +127,8 @@ public class PlantTask extends LocationalTask {
         if (isComplete() && !plantingComplete) {
             farm.plant(batchesToPlant);
             plantingComplete = true;
+            System.out.println("PlantTask: Successfully planted " + batchesToPlant +
+                    " batches in farm at " + farm.getX() + "," + farm.getY());
         }
     }
 
@@ -123,6 +145,8 @@ public class PlantTask extends LocationalTask {
 
                 // Return seeds to inventory
                 entity.getInventory().add(seedItem, seedsNeeded);
+                System.out.println("PlantTask interrupted: Returned " + seedsNeeded +
+                        " " + seedItem.getDisplayName() + " to inventory");
             }
         }
 
@@ -135,17 +159,17 @@ public class PlantTask extends LocationalTask {
         if (entity.getInventory() == null) {
             return false;
         }
-        
+
         // Farm must be ready for planting
         if (!farm.canPlant()) {
             return false;
         }
-        
+
         // Check if entity has enough seeds
         IPlantable cropType = farm.getCropType();
         Item seedItem = cropType.getSeedItem();
         int seedsNeeded = cropType.getSeedsPerBatch() * batchesToPlant;
-        
+
         return entity.getInventory().getCount(seedItem) >= seedsNeeded;
     }
 }

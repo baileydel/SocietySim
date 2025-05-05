@@ -1,7 +1,7 @@
 package com.example.societysim.tasks;
 
 import com.example.societysim.entity.Entity;
-import com.example.societysim.tasks.Task;
+import com.example.societysim.entity.Villager;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -16,21 +16,25 @@ import java.util.Comparator;
 public class Brain {
     // The entity this brain controls
     private final Entity entity;
-    
+
     // Task queue ordered by priority
     private final PriorityQueue<TaskEntry> taskQueue;
-    
+
     // Available behaviors that can generate tasks
     private final List<Behavior> behaviors = new ArrayList<>();
-    
+
     // Currently executing task
     private Task currentTask = null;
-    
+
     // Cooldown counter for task generation
     private int taskGenerationCooldown = 0;
-    // To:
+    // Task generation interval
     private static final int TASK_GENERATION_INTERVAL = 5; // Generate tasks more frequently
-    
+
+    // Counter to track how long an entity has been stuck going to a location
+    private int stuckAtLocationCounter = 0;
+    private static final int MAX_STUCK_TIME = 100; // If stuck for this many ticks, try a different task
+
     /**
      * Creates a new brain for the specified entity.
      *
@@ -40,7 +44,7 @@ public class Brain {
         this.entity = entity;
         this.taskQueue = new PriorityQueue<>(Comparator.comparingInt(TaskEntry::getPriority).reversed());
     }
-    
+
     /**
      * Adds a behavior to this brain.
      *
@@ -49,7 +53,7 @@ public class Brain {
     public void addBehavior(Behavior behavior) {
         behaviors.add(behavior);
     }
-    
+
     /**
      * Removes a behavior from this brain.
      *
@@ -59,7 +63,7 @@ public class Brain {
     public boolean removeBehavior(Behavior behavior) {
         return behaviors.remove(behavior);
     }
-    
+
     /**
      * Adds a task to the queue with the specified priority.
      * Higher priority tasks will be executed first.
@@ -70,7 +74,7 @@ public class Brain {
     public void addTask(Task task, int priority) {
         taskQueue.add(new TaskEntry(task, priority));
     }
-    
+
     /**
      * Updates the brain, managing task execution and generation.
      * Should be called each tick.
@@ -81,24 +85,59 @@ public class Brain {
             // Check if task is complete or invalid
             if (currentTask.isComplete()) {
                 currentTask = null;
+                stuckAtLocationCounter = 0;
             } else {
-                // Perform the task
-                currentTask.perform(entity);
-                
-                // If still not complete, continue with this task
-                if (!currentTask.isComplete()) {
-                    return;
+                // Handle location-based tasks and potential stuck detection
+                if (currentTask.hasRequiredLocation() && !currentTask.isAtRequiredLocation(entity)) {
+                    stuckAtLocationCounter++;
+
+                    // If we've been trying to reach the location for too long, consider ourselves stuck
+                    if (stuckAtLocationCounter > MAX_STUCK_TIME) {
+                        System.out.println("Entity appears to be stuck going to location. Trying a different task.");
+                        currentTask = null;
+                        stuckAtLocationCounter = 0;
+                    }
                 } else {
-                    currentTask = null;
+                    // We're either at the location or the task doesn't require a location
+                    stuckAtLocationCounter = 0;
                 }
+
+
+                if (currentTask != null) {
+
+                    if (currentTask.hasRequiredLocation() && !currentTask.isAtRequiredLocation(entity)) {
+                        // If the task requires a location and we're not there, skip this tick
+                        return;
+                    }
+
+                    // Perform the task
+                    currentTask.perform(entity);
+
+                    // Perform the task
+                    currentTask.perform(entity);
+
+                    // If still not complete, continue with this task
+                    if (!currentTask.isComplete()) {
+                        return;
+                    } else {
+                        currentTask = null;
+                        stuckAtLocationCounter = 0;
+                    }
+                }
+
+
+
             }
         }
-        
+
         // Find a new task if needed
         if (currentTask == null) {
             currentTask = getNextTask();
+            if (currentTask != null) {
+                stuckAtLocationCounter = 0;
+            }
         }
-        
+
         // Generate new tasks if it's time
         taskGenerationCooldown--;
         if (taskGenerationCooldown <= 0) {
@@ -106,7 +145,7 @@ public class Brain {
             taskGenerationCooldown = TASK_GENERATION_INTERVAL;
         }
     }
-    
+
     /**
      * Interrupts the current task and clears the task queue.
      */
@@ -116,8 +155,9 @@ public class Brain {
             currentTask = null;
         }
         taskQueue.clear();
+        stuckAtLocationCounter = 0;
     }
-    
+
     /**
      * Gets the next task from the queue.
      *
@@ -127,17 +167,17 @@ public class Brain {
         while (!taskQueue.isEmpty()) {
             TaskEntry entry = taskQueue.poll();
             Task task = entry.getTask();
-            
+
             // Check if task is still valid
             if (task.canPerform(entity)) {
                 task.setAssignedEntity(entity);
                 return task;
             }
         }
-        
+
         return null;
     }
-    
+
     /**
      * Generates new tasks from behaviors.
      * Each behavior can suggest tasks to add to the queue.
@@ -152,7 +192,7 @@ public class Brain {
             }
         }
     }
-    
+
     /**
      * Gets the entity controlled by this brain.
      *
@@ -161,7 +201,7 @@ public class Brain {
     public Entity getEntity() {
         return entity;
     }
-    
+
     /**
      * Gets the currently executing task.
      *
@@ -170,23 +210,23 @@ public class Brain {
     public Task getCurrentTask() {
         return currentTask;
     }
-    
+
     /**
      * Helper class to store task entries with priorities.
      */
     private static class TaskEntry {
         private final Task task;
         private final int priority;
-        
+
         public TaskEntry(Task task, int priority) {
             this.task = task;
             this.priority = priority;
         }
-        
+
         public Task getTask() {
             return task;
         }
-        
+
         public int getPriority() {
             return priority;
         }
