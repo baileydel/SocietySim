@@ -1,11 +1,14 @@
 package com.example.societysim.job;
 
-import com.example.societysim.Item;
+import com.example.societysim.ai.Behavior;
+import com.example.societysim.ai.behaviors.CookingBehavior;
+import com.example.societysim.items.Item;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Village;
-import com.example.societysim.entity.Villager;
+import com.example.societysim.items.WheatPlantable;
 import com.example.societysim.tasks.CookingTask;
 import com.example.societysim.tasks.Task;
+import org.joml.Vector4f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -67,7 +70,7 @@ public class BakerJob extends Job {
         for (Building building : village.getBuildings()) {
             if (!(building instanceof com.example.societysim.buildings.Farm)) {
                 // Check if villager has enough wheat for baking
-                Item wheat = new com.example.societysim.WheatPlantable().getProduceItem();
+                Item wheat = new WheatPlantable().getProduceItem();
                 if (assignedVillager.getInventory().getCount(wheat) >= 3) {
                     // Try to create a cooking task
                     try {
@@ -146,7 +149,12 @@ public class BakerJob extends Job {
             }
         }
     }
-    
+
+    @Override
+    public Vector4f getColor() {
+        return new Vector4f(0.133f, 0.545f, 0.133f, 1.0f);
+    }
+
     // Additional getters for baker-specific bonuses
     
     public double getBakingSpeedBonus() {
@@ -159,5 +167,10 @@ public class BakerJob extends Job {
     
     public double getBreadQualityBonus() {
         return breadQualityBonus;
+    }
+
+    @Override
+    public List<Behavior> getAllBehaviors() {
+        return List.of(new CookingBehavior());
     }
 }

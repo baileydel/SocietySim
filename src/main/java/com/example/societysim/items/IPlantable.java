@@ -1,4 +1,4 @@
-package com.example.societysim;
+package com.example.societysim.items;
 
 public interface IPlantable {
     /** How many ticks it takes this crop to mature. */

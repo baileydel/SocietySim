@@ -1,11 +1,15 @@
-package com.example.societysim.tasks;
+package com.example.societysim.ai.behaviors;
 
-import com.example.societysim.IPlantable;
-import com.example.societysim.Item;
+import com.example.societysim.items.Item;
+import com.example.societysim.ai.Behavior;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
+import com.example.societysim.tasks.HarvestTask;
+import com.example.societysim.tasks.PlantTask;
+import com.example.societysim.tasks.Task;
+import com.example.societysim.tasks.TaskWithPriority;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -17,8 +21,8 @@ import java.util.List;
  */
 public class AggressiveFarmingBehavior implements Behavior {
     // Very high priorities to ensure these tasks are always chosen
-    private static final int HARVEST_PRIORITY = 95;
-    private static final int PLANT_PRIORITY = 90;
+    private static final int HARVEST_PRIORITY = 85;
+    private static final int PLANT_PRIORITY = 80;
 
     @Override
     public boolean shouldExecute(Entity entity) {

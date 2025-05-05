@@ -1,6 +1,6 @@
 package com.example.societysim.tasks;
 
-import com.example.societysim.ItemStack;
+import com.example.societysim.items.ItemStack;
 import com.example.societysim.buildings.Farm;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;

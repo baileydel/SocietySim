@@ -1,7 +1,8 @@
-package com.example.societysim.tasks;
+package com.example.societysim.ai;
 
 import com.example.societysim.entity.Entity;
-import com.example.societysim.entity.Villager;
+import com.example.societysim.tasks.Task;
+import com.example.societysim.tasks.TaskWithPriority;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -55,16 +56,6 @@ public class Brain {
     }
 
     /**
-     * Removes a behavior from this brain.
-     *
-     * @param behavior the behavior to remove
-     * @return true if the behavior was removed
-     */
-    public boolean removeBehavior(Behavior behavior) {
-        return behaviors.remove(behavior);
-    }
-
-    /**
      * Adds a task to the queue with the specified priority.
      * Higher priority tasks will be executed first.
      *
@@ -86,7 +77,8 @@ public class Brain {
             if (currentTask.isComplete()) {
                 currentTask = null;
                 stuckAtLocationCounter = 0;
-            } else {
+            }
+            else {
                 // Handle location-based tasks and potential stuck detection
                 if (currentTask.hasRequiredLocation() && !currentTask.isAtRequiredLocation(entity)) {
                     stuckAtLocationCounter++;
@@ -97,7 +89,8 @@ public class Brain {
                         currentTask = null;
                         stuckAtLocationCounter = 0;
                     }
-                } else {
+                }
+                else {
                     // We're either at the location or the task doesn't require a location
                     stuckAtLocationCounter = 0;
                 }
@@ -113,9 +106,6 @@ public class Brain {
                     // Perform the task
                     currentTask.perform(entity);
 
-                    // Perform the task
-                    currentTask.perform(entity);
-
                     // If still not complete, continue with this task
                     if (!currentTask.isComplete()) {
                         return;
@@ -124,9 +114,6 @@ public class Brain {
                         stuckAtLocationCounter = 0;
                     }
                 }
-
-
-
             }
         }
 
@@ -186,6 +173,7 @@ public class Brain {
         for (Behavior behavior : behaviors) {
             if (behavior.shouldExecute(entity)) {
                 List<TaskWithPriority> tasks = behavior.getTasks(entity);
+
                 for (TaskWithPriority twp : tasks) {
                     addTask(twp.task, twp.priority);
                 }

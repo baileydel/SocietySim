@@ -1,20 +1,24 @@
-package com.example.societysim.tasks;
+package com.example.societysim.ai.behaviors;
 
 
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
+import com.example.societysim.ai.Behavior;
+import com.example.societysim.tasks.PlantTask;
+import com.example.societysim.tasks.Task;
+import com.example.societysim.tasks.TaskWithPriority;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A behavior that makes villagers harvest ready crops from farms.
- * This is a high-priority behavior for farmers to ensure crops are harvested when ready.
+ * A behavior that makes villagers plant seeds in empty farms.
+ * This has a high priority for farmers but not as high as harvesting.
  */
-public class FarmHarvestBehavior implements Behavior {
-    private static final int HARVEST_PRIORITY = 80; // High priority
+public class FarmPlantBehavior implements Behavior {
+    private static final int PLANT_PRIORITY = 70; // High priority, but below harvesting
     
     @Override
     public boolean shouldExecute(Entity entity) {
@@ -42,14 +46,14 @@ public class FarmHarvestBehavior implements Behavior {
             if (building instanceof Farm) {
                 Farm farm = (Farm) building;
                 
-                // Check if farm has ready produce
-                if (farm.hasProduceReady()) {
+                // Check if farm can be planted
+                if (farm.canPlant()) {
                     try {
-                        // Create harvest task
-                        Task harvestTask = new HarvestTask(villager, farm);
-                        tasks.add(new TaskWithPriority(harvestTask, HARVEST_PRIORITY));
+                        // Create plant task if villager has seeds
+                        Task plantTask = new PlantTask(villager, farm);
+                        tasks.add(new TaskWithPriority(plantTask, PLANT_PRIORITY));
                     } catch (Exception e) {
-                        // Skip this farm if there's an issue creating the task
+                        // Skip this farm if there's an issue creating the task (likely no seeds)
                     }
                 }
             }
@@ -60,6 +64,6 @@ public class FarmHarvestBehavior implements Behavior {
     
     @Override
     public String getName() {
-        return "Farm Harvesting";
+        return "Farm Planting";
     }
 }

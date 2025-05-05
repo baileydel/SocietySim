@@ -1,4 +1,4 @@
-package com.example.societysim;
+package com.example.societysim.items;
 
 /**
  * Represents a stack of a single Item, up to a maximum stack size.

@@ -1,4 +1,7 @@
-package com.example.societysim;
+package com.example.societysim.entity;
+
+import com.example.societysim.items.Item;
+import com.example.societysim.items.ItemStack;
 
 import java.util.ArrayList;
 import java.util.Iterator;

@@ -1,4 +1,6 @@
-package com.example.societysim;
+package com.example.societysim.world;
+
+import com.example.societysim.Tickable;
 
 /**
  * A calendar system that tracks in-game time with minute precision,

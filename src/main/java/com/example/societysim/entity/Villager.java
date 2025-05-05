@@ -1,15 +1,15 @@
 package com.example.societysim.entity;
 
 
-import com.example.societysim.CalendarSystem;
-import com.example.societysim.IPlantable;
-import com.example.societysim.Item;
+import com.example.societysim.world.CalendarSystem;
+import com.example.societysim.items.IPlantable;
+import com.example.societysim.items.Item;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.job.Job;
 import com.example.societysim.rendering.TextRenderer;
-import com.example.societysim.tasks.Brain;
+import com.example.societysim.ai.Brain;
 import com.example.societysim.tasks.HarvestTask;
 import com.example.societysim.tasks.PlantTask;
 import com.example.societysim.tasks.Task;
@@ -35,7 +35,7 @@ public class Villager extends Entity {
 
     // Home village & role
     private final Village home;
-    private String role;
+
 
     // Job and task management (legacy support)
     private Job currentJob;
@@ -48,20 +48,10 @@ public class Villager extends Entity {
     private double hunger = 0;
     private double happiness = 100;
 
-    // AI brain
-    private final Brain brain;
-
     // Rendering properties
     private Vector4f progressBarBgColor = new Vector4f(0.5f, 0.5f, 0.5f, 0.8f); // Gray
     private Vector4f progressBarFillColor = new Vector4f(0.0f, 0.8f, 0.0f, 0.8f); // Green
 
-    // Panel rendering constants
-    private static final float PANEL_PADDING = 10.0f;
-    private static final float LINE_HEIGHT = 20.0f;
-    private static final float PANEL_WIDTH = 280.0f;
-    private static final Vector4f PANEL_BG_COLOR = new Vector4f(0.133f, 0.133f, 0.133f, 0.8f);
-    private static final Vector4f TEXT_COLOR = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
-    private static final Vector4f TITLE_COLOR = new Vector4f(1.0f, 0.843f, 0.0f, 1.0f);
     private static final Vector4f STAT_GOOD_COLOR = new Vector4f(0.0f, 0.8f, 0.0f, 1.0f);
     private static final Vector4f STAT_WARNING_COLOR = new Vector4f(0.8f, 0.8f, 0.0f, 1.0f);
     private static final Vector4f STAT_DANGER_COLOR = new Vector4f(0.8f, 0.0f, 0.0f, 1.0f);
@@ -73,15 +63,11 @@ public class Villager extends Entity {
      * @param size the visual size of the villager
      */
     public Villager(Village home, double size) {
-        super(0, 0); // Initial position will be set below
+        super(0, 0);
 
         this.home = home;
         this.size = (float) size;
-        this.role = "Villager"; // Default role
         this.currentTask = null;
-
-        // Initialize the brain
-        this.brain = new Brain(this);
 
         // Start at a random position within the village
         randomizePosition();
@@ -102,7 +88,6 @@ public class Villager extends Entity {
         setPosition(startX, startY);
         pickNewTarget();
     }
-
 
     /**
      * Selects a new random movement target, potentially outside the village.
@@ -167,7 +152,8 @@ public class Villager extends Entity {
             // No brain task, fall back to legacy task processing
             if (currentTask != null) {
                 processTask();
-            } else {
+            }
+            else {
                 // No task assigned, pick a new destination if not moving
                 float distance = (float) Math.hypot(targetX - x, targetY - y);
                 if (distance < 0.1f) {
@@ -335,20 +321,6 @@ public class Villager extends Entity {
         // Increase hunger over time
         hunger = Math.min(100, hunger + 0.01);
 
-        // Decrease stamina over time, more during day, less at night
-        int hour = calendar.getHour();
-        boolean isNightTime = (hour >= 22 || hour < 6);
-
-        double staminaDecayRate;
-        if (isNightTime && isSleeping()) {
-            staminaDecayRate = -0.15; // Restore stamina while sleeping at night
-        } else if (isNightTime) {
-            staminaDecayRate = 0.01; // Slower decay at night
-        } else {
-            staminaDecayRate = 0.03; // Normal decay during the day
-        }
-
-
 
         // Decrease happiness over time, increased when needs are not met
         double happinessDecayRate = 0.005;
@@ -419,21 +391,15 @@ public class Villager extends Entity {
     public void updateAppearance() {
         // If sleeping, use a different color
         if (isSleeping()) {
-            setColor(new org.joml.Vector4f(0.5f, 0.5f, 0.7f, 1.0f)); // Blue-ish for sleeping
+            setColor(new Vector4f(0.5f, 0.5f, 0.7f, 1.0f)); // Blue-ish for sleeping
             return;
         }
 
-        // Otherwise use normal role-based colors
-        switch (role) {
-            case "Farmer":
-                setColor(new org.joml.Vector4f(0.133f, 0.545f, 0.133f, 1.0f)); // Forest green
-                break;
-            case "Baker":
-                setColor(new org.joml.Vector4f(0.823f, 0.411f, 0.117f, 1.0f)); // Chocolate brown
-                break;
-            default:
-                setColor(new org.joml.Vector4f(0.956f, 0.643f, 0.376f, 1.0f)); // Sandy brown
-                break;
+        if (currentJob != null) {
+            setColor(currentJob.getColor());
+        }
+        else {
+            setColor(new Vector4f(0.956f, 0.643f, 0.376f, 1.0f)); // Sandy brown
         }
     }
 
@@ -473,7 +439,7 @@ public class Villager extends Entity {
 
         System.out.println("=== FORCE FARM TASK DEBUGGING ===");
         System.out.println("Villager position: x=" + x + ", y=" + y);
-        System.out.println("Villager role: " + role);
+        System.out.println("Villager role: " + getRole());
         System.out.println("Villager speed: " + speed);
 
         // Find a farm to work on
@@ -590,21 +556,10 @@ public class Villager extends Entity {
             job.assignTo(this);
 
             // Update role to match job title
-            this.role = job.getTitle();
 
             // Update appearance based on new role
             updateAppearance();
         }
-    }
-
-    /**
-     * Sets the role of this villager.
-     *
-     * @param role the new role
-     */
-    public void setRole(String role) {
-        this.role = role;
-        updateAppearance();
     }
 
     /**
@@ -641,7 +596,7 @@ public class Villager extends Entity {
 
         // Basic info
         tooltip.addLine("Villager");
-        tooltip.addLine("Role: " + role);
+        tooltip.addLine("Role: " + getRole());
 
         // Get current task (prioritizing brain task over legacy task)
         Task currentTask = brain.getCurrentTask();
@@ -723,48 +678,6 @@ public class Villager extends Entity {
     }
 
     /**
-     * Renders an information panel for this villager.
-     * This method should be called when the villager is selected.
-     *
-     * @param x the x-coordinate to render the panel
-     * @param y the y-coordinate to render the panel
-     * @param textRenderer the text renderer to use
-     */
-    public void renderInfoPanel(float x, float y, TextRenderer textRenderer) {
-        final Vector4f WHITE = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
-        final Vector4f GOLD = new Vector4f(1.0f, 0.843f, 0.0f, 1.0f);
-
-        Tooltip tt = createTooltip(x, y);
-
-        float tx = tt.getX(), ty = tt.getY();
-
-
-        float tooltipWidth = 0;
-        float lineHeight = 20.0f;
-
-        // Calculate the tooltip width based on the longest line
-        for (String line : tt.getLines()) {
-            float lineWidth = line.length() * 8.0f; // Approximation
-            tooltipWidth = Math.max(tooltipWidth, lineWidth);
-        }
-
-        // Render tooltip text
-        float textScale = 0.5f;
-        for (int i = 0; i < tt.getLines().size(); i++) {
-            Vector4f textColor = (i == 0) ? GOLD : WHITE;
-
-            textRenderer.renderText(
-                    tt.getLines().get(i),
-                    tx,
-                    ty + i * lineHeight,
-                    textScale,
-                    textColor
-            );
-        }
-    }
-
-
-    /**
      * Gets an appropriate color for a stat based on its value.
      *
      * @param value the stat value (0-100)
@@ -809,7 +722,7 @@ public class Villager extends Entity {
     }
 
     public String getRole() {
-        return role;
+        return currentJob.getTitle();
     }
 
     public Village getHome() {

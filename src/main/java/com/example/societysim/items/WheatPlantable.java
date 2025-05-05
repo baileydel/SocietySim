@@ -1,4 +1,4 @@
-package com.example.societysim;
+package com.example.societysim.items;
 
 /**
  * 1 seed → 2 wheat + 2 seeds after growing.

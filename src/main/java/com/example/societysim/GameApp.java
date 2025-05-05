@@ -1,11 +1,14 @@
 package com.example.societysim;
 
+import com.example.societysim.ai.BehaviorRegistry;
 import com.example.societysim.engine.*;
 import com.example.societysim.engine.input.InputHandler;
 import com.example.societysim.engine.input.MouseHandler;
 import com.example.societysim.entity.Villager;
 import com.example.societysim.rendering.*;
 import com.example.societysim.ui.UIManager;
+import com.example.societysim.world.CalendarSystem;
+import com.example.societysim.world.GameWorld;
 import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.*;
 import org.lwjgl.system.*;

@@ -1,8 +1,11 @@
 package com.example.societysim.job;
 
+import com.example.societysim.BehaviorProvider;
 import com.example.societysim.Tickable;
+import com.example.societysim.ai.Behavior;
 import com.example.societysim.entity.Villager;
 import com.example.societysim.tasks.Task;
+import org.joml.Vector4f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -12,7 +15,7 @@ import java.util.function.Predicate;
  * Represents a profession or occupation that a villager can have.
  * Each job defines what tasks the villager can perform and what buildings they interact with.
  */
-public abstract class Job implements Tickable {
+public abstract class Job implements Tickable, BehaviorProvider {
     private final String title;
     private final String description;
     protected Villager assignedVillager;
@@ -165,4 +168,6 @@ public abstract class Job implements Tickable {
     public Villager getAssignedVillager() {
         return assignedVillager;
     }
+
+    public abstract Vector4f getColor();
 }

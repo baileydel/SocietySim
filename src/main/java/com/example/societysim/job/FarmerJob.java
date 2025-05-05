@@ -1,13 +1,17 @@
 package com.example.societysim.job;
 
-import com.example.societysim.IPlantable;
-import com.example.societysim.Item;
+import com.example.societysim.ai.Behavior;
+import com.example.societysim.ai.behaviors.AggressiveFarmingBehavior;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
 import com.example.societysim.buildings.Village;
+import com.example.societysim.items.IPlantable;
+import com.example.societysim.items.Item;
+import com.example.societysim.items.WheatPlantable;
 import com.example.societysim.tasks.HarvestTask;
 import com.example.societysim.tasks.PlantTask;
 import com.example.societysim.tasks.Task;
+import org.joml.Vector4f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -55,7 +59,7 @@ public class FarmerJob extends Job {
             // If no seeds, provide starter seeds
             if (!hasSeeds) {
                 assignedVillager.getInventory().add(
-                    new com.example.societysim.WheatPlantable().getSeedItem(), 3);
+                    new WheatPlantable().getSeedItem(), 3);
             }
         }
     }
@@ -151,7 +155,8 @@ public class FarmerJob extends Job {
         // Different tasks give different amounts of experience
         if (task instanceof PlantTask) {
             return 5; // Planting gives less experience
-        } else if (task instanceof HarvestTask) {
+        }
+        else if (task instanceof HarvestTask) {
             return 15; // Harvesting gives more experience
         }
         return super.calculateExperienceForTask(task);
@@ -185,7 +190,17 @@ public class FarmerJob extends Job {
             }
         }
     }
-    
+
+    @Override
+    public List<Behavior> getAllBehaviors() {
+        return List.of(new AggressiveFarmingBehavior());
+    }
+
+    @Override
+    public Vector4f getColor() {
+        return new Vector4f(0.133f, 0.545f, 0.133f, 1.0f);
+    }
+
     // Additional getters for farmer-specific bonuses
     
     public double getPlantingSpeedBonus() {

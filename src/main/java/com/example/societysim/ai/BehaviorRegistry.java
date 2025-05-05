@@ -1,12 +1,10 @@
-package com.example.societysim;
+package com.example.societysim.ai;
 
+import com.example.societysim.ai.behaviors.SleepingBehavior;
+import com.example.societysim.ai.behaviors.WanderBehavior;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
-import com.example.societysim.tasks.Brain;
-import com.example.societysim.tasks.WanderBehavior;
-import com.example.societysim.tasks.SleepingBehavior;
-import com.example.societysim.tasks.AggressiveFarmingBehavior;
-import com.example.societysim.tasks.CookingBehavior;
+import com.example.societysim.world.CalendarSystem;
 
 /**
  * Factory class that registers standard behaviors to different entity types.
@@ -54,6 +52,8 @@ public class BehaviorRegistry {
             Villager villager = (Villager) entity;
             registerVillagerBehaviors(villager, brain);
         }
+
+        System.out.println("eej");
     }
 
     /**
@@ -72,14 +72,10 @@ public class BehaviorRegistry {
         // Common behaviors for all villagers
         brain.addBehavior(new SleepingBehavior(calendar));
 
-        // Role-specific behaviors
-        String role = villager.getRole();
-
-        if ("Farmer".equals(role)) {
-            // Add aggressive farming behavior that ensures farmers always have tasks
-            brain.addBehavior(new AggressiveFarmingBehavior());
-        } else if ("Baker".equals(role)) {
-            brain.addBehavior(new CookingBehavior());
+        if (villager.getCurrentJob() != null) {
+            for (Behavior b: villager.getCurrentJob().getAllBehaviors()) {
+                brain.addBehavior(b);
+            }
         }
     }
 }

@@ -1,4 +1,4 @@
-package com.example.societysim;
+package com.example.societysim.items;
 
 /**
  * Represents any in-game item (seeds, produce, etc.).

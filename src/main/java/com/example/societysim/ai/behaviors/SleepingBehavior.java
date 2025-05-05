@@ -1,9 +1,13 @@
-package com.example.societysim.tasks;
+package com.example.societysim.ai.behaviors;
 
-import com.example.societysim.CalendarSystem;
+import com.example.societysim.world.CalendarSystem;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
+import com.example.societysim.ai.Behavior;
+import com.example.societysim.tasks.SleepingTask;
+import com.example.societysim.tasks.Task;
+import com.example.societysim.tasks.TaskWithPriority;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -31,16 +35,10 @@ public class SleepingBehavior implements Behavior {
         if (!(entity instanceof Villager)) {
             return false;
         }
-        
-        Villager villager = (Villager) entity;
-        
-        // Check if it's night time (between 22:00 and 6:00)
-        int hour = calendar.getHour();
-        boolean isNightTime = (hour >= 22 || hour < 6);
-        
 
+        int hour = calendar.getHour();
         
-        return isNightTime;
+        return (hour >= 22 || hour < 6);
     }
     
     @Override

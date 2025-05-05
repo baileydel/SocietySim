@@ -1,8 +1,12 @@
-package com.example.societysim.tasks;
+package com.example.societysim.ai.behaviors;
 
 
 import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
+import com.example.societysim.ai.Behavior;
+import com.example.societysim.tasks.Task;
+import com.example.societysim.tasks.TaskWithPriority;
+import com.example.societysim.tasks.WanderTask;
 
 import java.util.ArrayList;
 import java.util.List;

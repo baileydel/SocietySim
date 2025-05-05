@@ -1,13 +1,16 @@
-package com.example.societysim.tasks;
+package com.example.societysim.ai.behaviors;
 
-import com.example.societysim.Item;
+import com.example.societysim.items.Item;
 
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
+import com.example.societysim.ai.Behavior;
+import com.example.societysim.items.WheatPlantable;
 import com.example.societysim.tasks.CookingTask;
 import com.example.societysim.tasks.Task;
+import com.example.societysim.tasks.TaskWithPriority;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,7 +44,7 @@ public class CookingBehavior implements Behavior {
         Villager villager = (Villager) entity;
         
         // Check if villager has enough wheat for baking
-        Item wheat = new com.example.societysim.WheatPlantable().getProduceItem();
+        Item wheat = new WheatPlantable().getProduceItem();
         if (villager.getInventory().getCount(wheat) < 3) {
             return tasks; // Not enough wheat
         }

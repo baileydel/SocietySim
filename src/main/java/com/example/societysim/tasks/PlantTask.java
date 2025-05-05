@@ -1,7 +1,7 @@
 package com.example.societysim.tasks;
 
-import com.example.societysim.IPlantable;
-import com.example.societysim.Item;
+import com.example.societysim.items.IPlantable;
+import com.example.societysim.items.Item;
 import com.example.societysim.buildings.Farm;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;

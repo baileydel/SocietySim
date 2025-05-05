@@ -1,6 +1,6 @@
 package com.example.societysim.engine.input;
 
-import com.example.societysim.GameWorld;
+import com.example.societysim.world.GameWorld;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
 import com.example.societysim.buildings.Village;

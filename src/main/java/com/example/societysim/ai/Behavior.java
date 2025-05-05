@@ -1,7 +1,7 @@
-package com.example.societysim.tasks;
+package com.example.societysim.ai;
 
 import com.example.societysim.entity.Entity;
-import com.example.societysim.tasks.Task;
+import com.example.societysim.tasks.TaskWithPriority;
 
 import java.util.List;
 

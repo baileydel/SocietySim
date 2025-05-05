@@ -1,11 +1,10 @@
 package com.example.societysim.entity;
 
-import com.example.societysim.BehaviorRegistry;
-import com.example.societysim.Inventory;
+import com.example.societysim.ai.BehaviorRegistry;
 import com.example.societysim.ITooltipProvider;
 import com.example.societysim.Tickable;
 
-import com.example.societysim.tasks.Brain;
+import com.example.societysim.ai.Brain;
 import com.example.societysim.ui.Tooltip;
 import com.example.societysim.engine.Camera;
 import org.joml.Vector2f;
@@ -64,6 +63,8 @@ public abstract class Entity implements Tickable, ITooltipProvider {
 
         // Register default behaviors
         BehaviorRegistry.registerBehaviors(this, brain);
+
+        System.out.println("iw43");
     }
 
     /** Unique identifier. */

@@ -1,8 +1,7 @@
 package com.example.societysim.rendering;
 
-import com.example.societysim.CalendarSystem;
+import com.example.societysim.world.CalendarSystem;
 import com.example.societysim.buildings.Building;
-import com.example.societysim.buildings.Farm;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.entity.Villager;
 import com.example.societysim.ui.Tooltip;
