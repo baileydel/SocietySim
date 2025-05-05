@@ -5,8 +5,6 @@ import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
-import com.example.societysim.tasks.PlantTask;
-import com.example.societysim.tasks.Task;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -21,6 +21,8 @@ public class GameWorld {
     private SimulationEngine engine;
     private final Random random = new Random();
 
+    private CalendarSystem calendar;
+
     /**
      * Creates a new, empty game world.
      */
@@ -136,6 +138,24 @@ public class GameWorld {
         return villages.stream()
                 .flatMap(v -> v.getBuildings().stream())
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Sets the calendar system for time tracking.
+     *
+     * @param calendar the calendar system
+     */
+    public void setCalendar(CalendarSystem calendar) {
+        this.calendar = calendar;
+    }
+
+    /**
+     * Gets the calendar system.
+     *
+     * @return the calendar system
+     */
+    public CalendarSystem getCalendar() {
+        return calendar;
     }
 
     /**

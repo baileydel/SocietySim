@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import com.example.societysim.CalendarSystem;
+import com.example.societysim.GameWorld;
 import com.example.societysim.Tickable;
 import com.example.societysim.entity.Villager;
 import com.example.societysim.job.JobManager;
@@ -11,6 +13,7 @@ import com.example.societysim.engine.Camera;
 import com.example.societysim.ui.Tooltip;
 import org.joml.Vector2f;
 import org.joml.Vector4f;
+
 
 /**
  * Represents a village that contains buildings and villagers.
@@ -23,6 +26,9 @@ public class Village implements Tickable {
     private final List<Building> buildings = new ArrayList<>();
     private final List<Villager> villagers = new ArrayList<>();
     private final JobManager jobManager;
+
+    private GameWorld gameWorld;
+    private CalendarSystem calendar;
 
     // Cached values for rendering
     private Vector4f color = new Vector4f(0.2f, 0.2f, 0.2f, 1.0f); // Dark gray
@@ -172,6 +178,36 @@ public class Village implements Tickable {
 
         return tooltip;
     }
+
+    /**
+     * Sets the game world reference.
+     *
+     * @param gameWorld the game world
+     */
+    public void setGameWorld(GameWorld gameWorld) {
+        this.gameWorld = gameWorld;
+    }
+
+    /**
+     * Gets the game world reference.
+     *
+     * @return the game world
+     */
+    public GameWorld getGameWorld() {
+        return gameWorld;
+    }
+
+// Add this method to the GameWorld class
+
+    /**
+     * Gets the calendar system.
+     *
+     * @return the calendar system
+     */
+    public CalendarSystem getCalendar() {
+        return calendar;
+    }
+
 
     /**
      * Gets the vertices for rendering this village.

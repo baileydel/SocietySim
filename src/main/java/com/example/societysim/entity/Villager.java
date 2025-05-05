@@ -1,12 +1,15 @@
 package com.example.societysim.entity;
 
 
+import com.example.societysim.CalendarSystem;
+import com.example.societysim.IPlantable;
+import com.example.societysim.Item;
 import com.example.societysim.ItemStack;
 import com.example.societysim.buildings.Building;
+import com.example.societysim.buildings.Farm;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.job.Job;
-import com.example.societysim.tasks.Brain;
-import com.example.societysim.tasks.Task;
+import com.example.societysim.tasks.*;
 import com.example.societysim.ui.Tooltip;
 import org.joml.Matrix4f;
 import org.joml.Vector2f;
@@ -100,22 +103,6 @@ public class Villager extends Entity {
         pickNewTarget();
     }
 
-    /**
-     * Updates the villager's appearance (color) based on their role.
-     */
-    private void updateAppearance() {
-        switch (role) {
-            case "Farmer":
-                setColor(new Vector4f(0.133f, 0.545f, 0.133f, 1.0f)); // Forest green
-                break;
-            case "Baker":
-                setColor(new Vector4f(0.823f, 0.411f, 0.117f, 1.0f)); // Chocolate brown
-                break;
-            default:
-                setColor(new Vector4f(0.956f, 0.643f, 0.376f, 1.0f)); // Sandy brown
-                break;
-        }
-    }
 
     /**
      * Selects a new random movement target, potentially outside the village.
@@ -150,40 +137,79 @@ public class Villager extends Entity {
     }
 
     /**
-     * Processes one simulation tick for this villager.
-     * Handles movement, tasks, and stat updates.
+     * Enhanced tick method for the Villager class with brain as priority.
+     * This should replace the existing tick method in Villager.
      */
     @Override
     public void tick() {
         if (!alive) return;
 
-        // Call the parent tick method to update the brain
-        super.tick();
-
         // Age the villager
         age++;
 
+        // Update appearance based on state
+        updateAppearance();
+
+        // Important: Update the brain FIRST - this is our primary task source
+        if (brain != null) {
+            brain.update();
+        }
+
         // For backward compatibility, update currentTask from brain
-        currentTask = brain.getCurrentTask();
+        Task brainTask = brain.getCurrentTask();
+        if (brainTask != null) {
+            // Brain has a task, no need to use legacy system
+            currentTask = null;
+
+            // If we're not in a sleeping task, decay stamina based on activity
+            if (!(brainTask instanceof SleepingTask)) {
+                decreaseStamina(0.01); // Slight stamina decrease for active villagers
+            }
+        } else {
+            // No brain task, fall back to legacy task processing
+            if (currentTask != null) {
+                processTask();
+            } else {
+                // No task assigned, pick a new destination if not moving
+                float distance = (float) Math.hypot(targetX - x, targetY - y);
+                if (distance < 0.1f) {
+                    pickNewTarget();
+                }
+
+                // Continue movement
+                processMovement();
+            }
+        }
 
         // Process current job (legacy support)
         if (currentJob != null) {
             currentJob.tick();
         }
 
-        // If no task from brain, use legacy task processing
-        if (brain.getCurrentTask() == null) {
-            // Legacy task processing
-            if (currentTask != null) {
-                processTask();
-            } else {
-                // No current task, continue movement
-                processMovement();
-            }
+        // Get the calendar from the village
+        CalendarSystem calendar = null;
+        if (home != null && home.getGameWorld() != null) {
+            calendar = home.getGameWorld().getCalendar();
         }
 
-        // Update stats
-        updateStats();
+        // Update stats with time awareness if calendar is available
+        if (calendar != null) {
+            updateStats(calendar);
+        } else {
+            // Fall back to simpler stats update if no calendar
+            updateBasicStats();
+        }
+
+        // Print task debug info every 100 ticks
+        if (age % 100 == 0) {
+            Task currentTask = brain.getCurrentTask();
+            if (currentTask != null) {
+                System.out.println(this + " Task: " + currentTask.getName() +
+                        " - Progress: " + Math.round(currentTask.getProgressFraction() * 100) + "%");
+            } else {
+                System.out.println(this + " is idle, looking for tasks...");
+            }
+        }
     }
 
     /**
@@ -219,6 +245,56 @@ public class Villager extends Entity {
     }
 
     /**
+     * Gets a detailed status of the villager's current activity.
+     * This is useful for debugging when the villager appears to be idle.
+     *
+     * @return a string describing the villager's current activity status
+     */
+    public String getDetailedActivityStatus() {
+        StringBuilder status = new StringBuilder();
+
+        // Check brain's current task
+        Task brainTask = brain.getCurrentTask();
+        if (brainTask != null) {
+            status.append("Brain task: ").append(brainTask.getName())
+                    .append(" (").append(Math.round(brainTask.getProgressFraction() * 100)).append("%)");
+        } else {
+            status.append("Brain task: None");
+        }
+
+        // Check legacy current task
+        if (currentTask != null) {
+            status.append("\nLegacy task: ").append(currentTask.getName())
+                    .append(" (").append(Math.round(currentTask.getProgressFraction() * 100)).append("%)");
+        } else {
+            status.append("\nLegacy task: None");
+        }
+
+        // Check current job
+        if (currentJob != null) {
+            status.append("\nJob: ").append(currentJob.getTitle())
+                    .append(" (Level ").append(currentJob.getLevel()).append(")");
+        } else {
+            status.append("\nJob: None");
+        }
+
+        // Check movement status
+        float dist = (float) Math.hypot(targetX - x, targetY - y);
+        if (dist > 0.1f) {
+            status.append("\nMoving: ").append(Math.round(dist)).append(" units to target");
+        } else {
+            status.append("\nMovement: Stationary");
+        }
+
+        // Add key stats
+        status.append("\nStats: Stamina=").append(Math.round(stamina))
+                .append(", Hunger=").append(Math.round(hunger))
+                .append(", Happiness=").append(Math.round(happiness));
+
+        return status.toString();
+    }
+
+    /**
      * Processes movement and destination arrival.
      */
     private void processMovement() {
@@ -249,9 +325,54 @@ public class Villager extends Entity {
     }
 
     /**
-     * Updates the villager's stats (hunger, stamina, happiness).
+     * Modifies the updateStats method to consider time of day and sleeping status.
+     * This should replace or be integrated with the existing updateStats method.
+     *
+     * @param calendar the calendar system for time tracking
      */
-    private void updateStats() {
+    private void updateStats(CalendarSystem calendar) {
+        // Increase hunger over time
+        hunger = Math.min(100, hunger + 0.01);
+
+        // Decrease stamina over time, more during day, less at night
+        int hour = calendar.getHour();
+        boolean isNightTime = (hour >= 22 || hour < 6);
+
+        double staminaDecayRate;
+        if (isNightTime && isSleeping()) {
+            staminaDecayRate = -0.15; // Restore stamina while sleeping at night
+        } else if (isNightTime) {
+            staminaDecayRate = 0.01; // Slower decay at night
+        } else {
+            staminaDecayRate = 0.03; // Normal decay during the day
+        }
+
+        // Apply stamina change with protection against going out of range
+        stamina = Math.max(0, Math.min(100, stamina - staminaDecayRate));
+
+        // Decrease happiness over time, increased when needs are not met
+        double happinessDecayRate = 0.005;
+        if (hunger > 70) happinessDecayRate *= 1.5; // Hungrier = less happy
+        if (stamina < 30) happinessDecayRate *= 1.5; // More tired = less happy
+
+        happiness = Math.max(0, happiness - happinessDecayRate);
+
+        // Check for death conditions (not implemented)
+        // For now, just set a minimum health value
+        health = Math.max(30, health);
+    }
+
+    /**
+     * Increases the villager's stamina by the specified amount.
+     * Ensures stamina stays within the valid range (0-100).
+     *
+     * @param amount the amount to increase stamina by
+     */
+    public void increaseStamina(double amount) {
+        stamina = Math.min(100, stamina + amount);
+    }
+
+    private void updateBasicStats() {
         // Increase hunger over time
         hunger = Math.min(100, hunger + 0.01);
 
@@ -262,6 +383,81 @@ public class Villager extends Entity {
         happiness = Math.max(0, happiness - 0.005);
 
         // Check for death conditions (not implemented)
+        // For now, just set a minimum health value
+        health = Math.max(30, health);
+    }
+
+    /**
+     * Decreases the villager's stamina by the specified amount.
+     * Ensures stamina stays within the valid range (0-100).
+     *
+     * @param amount the amount to decrease stamina by
+     */
+    public void decreaseStamina(double amount) {
+        stamina = Math.max(0, stamina - amount);
+    }
+
+    /**
+     * Increases the villager's happiness by the specified amount.
+     * Ensures happiness stays within the valid range (0-100).
+     *
+     * @param amount the amount to increase happiness by
+     */
+    public void increaseHappiness(double amount) {
+        happiness = Math.min(100, happiness + amount);
+    }
+
+    /**
+     * Decreases the villager's happiness by the specified amount.
+     * Ensures happiness stays within the valid range (0-100).
+     *
+     * @param amount the amount to decrease happiness by
+     */
+    public void decreaseHappiness(double amount) {
+        happiness = Math.max(0, happiness - amount);
+    }
+
+    /**
+     * Checks if the villager is currently sleeping.
+     *
+     * @return true if the villager is performing a sleeping task
+     */
+    public boolean isSleeping() {
+        if (currentTask != null && currentTask instanceof com.example.societysim.tasks.SleepingTask) {
+            return true;
+        }
+
+        // Also check brain's current task
+        if (brain != null && brain.getCurrentTask() instanceof com.example.societysim.tasks.SleepingTask) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Updates the villager's appearance based on current state (sleeping, role, etc.)
+     * This should replace or be integrated with the existing updateAppearance method.
+     */
+    public void updateAppearance() {
+        // If sleeping, use a different color
+        if (isSleeping()) {
+            setColor(new org.joml.Vector4f(0.5f, 0.5f, 0.7f, 1.0f)); // Blue-ish for sleeping
+            return;
+        }
+
+        // Otherwise use normal role-based colors
+        switch (role) {
+            case "Farmer":
+                setColor(new org.joml.Vector4f(0.133f, 0.545f, 0.133f, 1.0f)); // Forest green
+                break;
+            case "Baker":
+                setColor(new org.joml.Vector4f(0.823f, 0.411f, 0.117f, 1.0f)); // Chocolate brown
+                break;
+            default:
+                setColor(new org.joml.Vector4f(0.956f, 0.643f, 0.376f, 1.0f)); // Sandy brown
+                break;
+        }
     }
 
     /**
@@ -287,6 +483,68 @@ public class Villager extends Entity {
 
         // Set as current task
         this.currentTask = task;
+    }
+
+    /**
+     * Forces the villager to perform a farming task for debugging purposes.
+     * This can be called from the UI or from a key press to ensure tasks work.
+     * Add this method to the Villager class.
+     */
+    public void forceFarmTask() {
+        // First, clear any current tasks
+        brain.clearTasks();
+        if (currentTask != null) {
+            currentTask.interrupt();
+            currentTask = null;
+        }
+
+        // Find a farm to work on
+        Farm targetFarm = null;
+        for (Building building : home.getBuildings()) {
+            if (building instanceof Farm) {
+                targetFarm = (Farm) building;
+                break;
+            }
+        }
+
+        if (targetFarm == null) {
+            System.out.println("No farm found for " + this);
+            return;
+        }
+
+        // Try to create a task based on farm state
+        Task farmTask = null;
+        try {
+            if (targetFarm.hasProduceReady()) {
+                farmTask = new HarvestTask(this, targetFarm);
+                System.out.println("Forcing HARVEST task for " + this);
+            } else if (targetFarm.canPlant()) {
+                // Ensure we have seeds
+                IPlantable cropType = targetFarm.getCropType();
+                Item seedItem = cropType.getSeedItem();
+                int seedCount = getInventory().getCount(seedItem);
+
+                if (seedCount < cropType.getSeedsPerBatch()) {
+                    // Add seeds if needed
+                    getInventory().add(seedItem, 5);
+                    System.out.println("Added seeds to " + this);
+                }
+
+                farmTask = new PlantTask(this, targetFarm);
+                System.out.println("Forcing PLANT task for " + this);
+            } else {
+                System.out.println("Farm not ready for planting or harvesting");
+            }
+        } catch (Exception e) {
+            System.out.println("Error creating farm task: " + e.getMessage());
+        }
+
+        // Assign the task with high priority
+        if (farmTask != null) {
+            brain.addTask(farmTask, 100);
+        } else {
+            System.out.println("Could not create farm task for " + this);
+        }
     }
 
     /**
@@ -358,6 +616,14 @@ public class Villager extends Entity {
      * @param mouseY the mouse y-coordinate
      * @return a tooltip with villager information
      */
+    /**
+     * Creates a tooltip for this villager with enhanced status information.
+     * Use this to replace the existing createTooltip method.
+     *
+     * @param mouseX the mouse x-coordinate
+     * @param mouseY the mouse y-coordinate
+     * @return a tooltip with villager information
+     */
     @Override
     public Tooltip createTooltip(double mouseX, double mouseY) {
         Tooltip tooltip = new Tooltip((float) mouseX + 10, (float) mouseY);
@@ -366,8 +632,12 @@ public class Villager extends Entity {
         tooltip.addLine("Villager");
         tooltip.addLine("Role: " + role);
 
-        // Task info from brain or legacy system
+        // Get current task (prioritizing brain task over legacy task)
         Task currentTask = brain.getCurrentTask();
+        if (currentTask == null) {
+            currentTask = this.currentTask;
+        }
+
         if (currentTask != null) {
             tooltip.addLine("Task: " + currentTask.getName());
             tooltip.addLine(String.format("Progress: %.1f%%", currentTask.getProgressFraction() * 100));
@@ -380,8 +650,10 @@ public class Villager extends Entity {
                     tooltip.addLine("Moving to required location");
                 }
             }
+        } else if (isSleeping()) {
+            tooltip.addLine("Sleeping");
         } else {
-            tooltip.addLine("Idle");
+            tooltip.addLine("Idle - Seeking task");
         }
 
         // Stats
@@ -389,6 +661,15 @@ public class Villager extends Entity {
         tooltip.addLine(String.format("Health: %.0f%%", health));
         tooltip.addLine(String.format("Hunger: %.0f%%", hunger));
         tooltip.addLine(String.format("Stamina: %.0f%%", stamina));
+        tooltip.addLine(String.format("Happiness: %.0f%%", happiness));
+
+        // Add inventory info if not empty
+        if (!inventory.getStacks().isEmpty()) {
+            tooltip.addLine("Inventory:");
+            inventory.getStacks().forEach(stack ->
+                    tooltip.addLine("  " + stack.toString())
+            );
+        }
 
         return tooltip;
     }

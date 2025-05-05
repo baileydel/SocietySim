@@ -3,6 +3,7 @@ package com.example.societysim;
 import com.example.societysim.engine.*;
 import com.example.societysim.engine.input.InputHandler;
 import com.example.societysim.engine.input.MouseHandler;
+import com.example.societysim.entity.Villager;
 import com.example.societysim.rendering.*;
 import com.example.societysim.ui.UIManager;
 import org.lwjgl.glfw.*;
@@ -88,8 +89,19 @@ public class GameApp implements GameEngine {
 
         // Setup key callback
         glfwSetKeyCallback(window, (window, key, scancode, action, mods) -> {
-            if (key == GLFW_KEY_ESCAPE && action == GLFW_RELEASE)
-                glfwSetWindowShouldClose(window, true);
+
+
+
+                // Force task assignment for debugging
+                if (key == GLFW_KEY_ESCAPE && action == GLFW_RELEASE)
+                    System.out.println("Forcing farm tasks for all farmers...");
+                    for (Villager villager : gameWorld.getVillagers()) {
+                        if ("Farmer".equals(villager.getRole())) {
+                            villager.forceFarmTask();
+                        }
+                    }
+
+
 
             // Handle other key inputs
             inputHandler.handleKeyInput(window, key, scancode, action, mods);
@@ -157,13 +169,17 @@ public class GameApp implements GameEngine {
         // Initialize simulation engine
         engine = new SimulationEngine(Duration.ofSeconds(1));
 
-        // Initialize calendar
         calendar = new CalendarSystem(1000, 1, 1, 6, 0);
         engine.registerSystem(calendar);
 
-        // Create game world
+// Set the calendar in BehaviorRegistry for time-dependent behaviors
+        BehaviorRegistry.setCalendarSystem(calendar);
+
+    // Then continue with existing code...
+    // Create game world
         gameWorld = new GameWorld();
         gameWorld.setSimulationEngine(engine);
+        gameWorld.setCalendar(calendar);
 
         // Create camera and input handlers with enhanced navigation capabilities
         camera = new Camera(width, height);

@@ -28,7 +28,8 @@ public class Brain {
     
     // Cooldown counter for task generation
     private int taskGenerationCooldown = 0;
-    private static final int TASK_GENERATION_INTERVAL = 20; // Generate tasks every 20 ticks
+    // To:
+    private static final int TASK_GENERATION_INTERVAL = 5; // Generate tasks more frequently
     
     /**
      * Creates a new brain for the specified entity.

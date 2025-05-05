@@ -67,6 +67,8 @@ public class InputHandler {
                     }
                     break;
 
+
+
                 case GLFW_KEY_S:
                     // Move camera down
                     if (!smoothMovement) {
