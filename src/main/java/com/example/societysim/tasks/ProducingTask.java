@@ -2,57 +2,71 @@ package com.example.societysim.tasks;
 
 import com.example.societysim.buildings.Building;
 import com.example.societysim.ItemStack;
-import com.example.societysim.entity.Villager;
+import com.example.societysim.entity.Entity;
+import com.example.societysim.Inventory;
+
 import java.util.List;
 
 /**
  * A Task which, once started, immediately consumes its input items,
- * then after its duration yields one output ItemStack into the actor’s inventory.
+ * then after its duration yields one output ItemStack into the actor's inventory.
+ * Updated to work with any Entity type that has an inventory.
  */
 public abstract class ProducingTask extends LocationalTask {
-    protected final Villager actor;
     private boolean produced = false;
+    private final List<ItemStack> inputs;
 
     /**
-     * @param name        human-readable name (e.g. “Cooking Bread”)
+     * @param name        human-readable name (e.g. "Cooking Bread")
      * @param duration    ticks required to complete
-     * @param actor       the villager who will receive the output
      * @param requiredAt  building where the task must be performed (non-null)
      * @param inputs      list of items & counts to consume at the start
-     * @throws IllegalStateException if the actor lacks any of the required inputs
      */
     public ProducingTask(
             String name,
             int duration,
-            Villager actor,
             Building requiredAt,
             List<ItemStack> inputs
     ) {
         super(name, duration, requiredAt);
-        this.actor = actor;
-
-        // consume each input immediately
-        for (ItemStack cost : inputs) {
-            int removed = actor.getInventory().remove(
-                    cost.getItem(), cost.getCount()
-            );
-            if (removed < cost.getCount()) {
-                throw new IllegalStateException(
-                        "Not enough “" + cost.getItem().getDisplayName() +
-                                "” to start “" + name +
-                                "” (need " + cost.getCount() +
-                                ", had " + removed + ")"
-                );
-            }
-        }
+        this.inputs = inputs;
     }
 
     @Override
-    public void tick() {
-        super.tick();
-        // once duration reached, add the output exactly once
-        if (isComplete() && !produced) {
-            actor.getInventory().add(getOutput());
+    public boolean canPerform(Entity entity) {
+        // Check if entity has all required inputs
+        Inventory inventory = entity.getInventory();
+        if (inventory == null) return false;
+
+        for (ItemStack cost : inputs) {
+            int available = inventory.getCount(cost.getItem());
+            if (available < cost.getCount()) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    @Override
+    public void perform(Entity entity) {
+        // On first perform, consume inputs
+        if (progress == 0) {
+            Inventory inventory = entity.getInventory();
+            if (inventory != null) {
+                // Consume each input
+                for (ItemStack cost : inputs) {
+                    inventory.remove(cost.getItem(), cost.getCount());
+                }
+            }
+        }
+
+        // Normal task progression
+        super.perform(entity);
+
+        // Once duration reached, add the output exactly once
+        if (isComplete() && !produced && entity.getInventory() != null) {
+            entity.getInventory().add(getOutput());
             produced = true;
         }
     }

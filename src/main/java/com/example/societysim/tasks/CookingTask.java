@@ -3,27 +3,61 @@ package com.example.societysim.tasks;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.Item;
 import com.example.societysim.ItemStack;
+import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
 import java.util.List;
 
+/**
+ * A task for cooking bread from wheat.
+ * Updated to work with any Entity type that has an inventory.
+ */
 public class CookingTask extends ProducingTask {
-    private static final int    DURATION       = 200;
-    private static final int    WHEAT_REQUIRED = 3;
+    private static final int DURATION = 200;
+    private static final int WHEAT_REQUIRED = 3;
 
-    public CookingTask(Villager actor, Building site) {
+    /**
+     * Creates a new cooking task.
+     *
+     * @param entity the entity performing the cooking
+     * @param site the building where cooking will occur
+     */
+    public CookingTask(Entity entity, Building site) {
         super(
                 "Cooking Bread",
                 DURATION,
-                actor,
                 site,
                 List.of(
                         new ItemStack(new Item("wheat", "Wheat"), WHEAT_REQUIRED)
                 )
         );
+
+        // Set the entity that will perform this task
+        setAssignedEntity(entity);
+    }
+
+    /**
+     * Legacy constructor for backward compatibility with Villager-specific code.
+     *
+     * @param villager the villager performing the cooking
+     * @param site the building where cooking will occur
+     */
+    public CookingTask(Villager villager, Building site) {
+        this((Entity)villager, site);
     }
 
     @Override
     protected ItemStack getOutput() {
         return new ItemStack(new Item("bread", "Bread"), 1);
+    }
+
+    @Override
+    public boolean canPerform(Entity entity) {
+        // Entity must have an inventory with enough wheat
+        if (entity.getInventory() == null) {
+            return false;
+        }
+
+        Item wheat = new Item("wheat", "Wheat");
+        return entity.getInventory().getCount(wheat) >= WHEAT_REQUIRED;
     }
 }

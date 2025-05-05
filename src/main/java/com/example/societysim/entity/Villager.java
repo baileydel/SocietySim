@@ -1,11 +1,14 @@
 package com.example.societysim.entity;
 
 
-import com.example.societysim.ui.Tooltip;
+import com.example.societysim.ItemStack;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.job.Job;
+import com.example.societysim.tasks.Brain;
 import com.example.societysim.tasks.Task;
+import com.example.societysim.ui.Tooltip;
+import org.joml.Matrix4f;
 import org.joml.Vector2f;
 import org.joml.Vector4f;
 
@@ -16,7 +19,7 @@ import java.util.Random;
 /**
  * Villager entity: represents a person in the simulation.
  * Handles movement, tasks, jobs, and stats tracking.
- * Updated for OpenGL rendering compatibility.
+ * Updated to use Brain for AI decision making and to render its own info panel.
  */
 public class Villager extends Entity {
     // Random number generator for movement
@@ -29,7 +32,7 @@ public class Villager extends Entity {
     private final Village home;
     private String role;
 
-    // Job and task management
+    // Job and task management (legacy support)
     private Job currentJob;
     private Task currentTask;
 
@@ -41,9 +44,23 @@ public class Villager extends Entity {
     private double stamina = 100;
     private double happiness = 100;
 
+    // AI brain
+    private final Brain brain;
+
     // Rendering properties
     private Vector4f progressBarBgColor = new Vector4f(0.5f, 0.5f, 0.5f, 0.8f); // Gray
     private Vector4f progressBarFillColor = new Vector4f(0.0f, 0.8f, 0.0f, 0.8f); // Green
+
+    // Panel rendering constants
+    private static final float PANEL_PADDING = 10.0f;
+    private static final float LINE_HEIGHT = 20.0f;
+    private static final float PANEL_WIDTH = 280.0f;
+    private static final Vector4f PANEL_BG_COLOR = new Vector4f(0.133f, 0.133f, 0.133f, 0.8f);
+    private static final Vector4f TEXT_COLOR = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
+    private static final Vector4f TITLE_COLOR = new Vector4f(1.0f, 0.843f, 0.0f, 1.0f);
+    private static final Vector4f STAT_GOOD_COLOR = new Vector4f(0.0f, 0.8f, 0.0f, 1.0f);
+    private static final Vector4f STAT_WARNING_COLOR = new Vector4f(0.8f, 0.8f, 0.0f, 1.0f);
+    private static final Vector4f STAT_DANGER_COLOR = new Vector4f(0.8f, 0.0f, 0.0f, 1.0f);
 
     /**
      * Creates a new villager in the specified village.
@@ -58,6 +75,9 @@ public class Villager extends Entity {
         this.size = (float) size;
         this.role = "Villager"; // Default role
         this.currentTask = null;
+
+        // Initialize the brain
+        this.brain = new Brain(this);
 
         // Start at a random position within the village
         randomizePosition();
@@ -137,20 +157,29 @@ public class Villager extends Entity {
     public void tick() {
         if (!alive) return;
 
+        // Call the parent tick method to update the brain
+        super.tick();
+
         // Age the villager
         age++;
 
-        // Process current job
+        // For backward compatibility, update currentTask from brain
+        currentTask = brain.getCurrentTask();
+
+        // Process current job (legacy support)
         if (currentJob != null) {
             currentJob.tick();
         }
 
-        // Process current task
-        if (currentTask != null) {
-            processTask();
-        } else {
-            // No current task, check for new task or continue movement
-            processMovement();
+        // If no task from brain, use legacy task processing
+        if (brain.getCurrentTask() == null) {
+            // Legacy task processing
+            if (currentTask != null) {
+                processTask();
+            } else {
+                // No current task, continue movement
+                processMovement();
+            }
         }
 
         // Update stats
@@ -159,6 +188,7 @@ public class Villager extends Entity {
 
     /**
      * Processes the current task, handling completion and requirements.
+     * This is legacy code, maintained for backward compatibility.
      */
     private void processTask() {
         // Handle location-based tasks
@@ -236,15 +266,19 @@ public class Villager extends Entity {
 
     /**
      * Assigns a new task to this villager, interrupting any current task.
+     * This method is maintained for backward compatibility.
      *
      * @param task the task to assign
      */
     public void assignTask(Task task) {
+        // Clear any brain tasks
+        brain.clearTasks();
+
         // Interrupt current task if any
         interruptTask();
 
         // Set villager reference in the task
-        task.setAssignedVillager(this);
+        task.setAssignedEntity(this);
 
         // Allow job to modify task if applicable
         if (currentJob != null) {
@@ -263,6 +297,9 @@ public class Villager extends Entity {
             currentTask.interrupt();
             currentTask = null;
         }
+
+        // Also clear brain tasks
+        brain.clearTasks();
     }
 
     /**
@@ -329,7 +366,8 @@ public class Villager extends Entity {
         tooltip.addLine("Villager");
         tooltip.addLine("Role: " + role);
 
-        // Task info
+        // Task info from brain or legacy system
+        Task currentTask = brain.getCurrentTask();
         if (currentTask != null) {
             tooltip.addLine("Task: " + currentTask.getName());
             tooltip.addLine(String.format("Progress: %.1f%%", currentTask.getProgressFraction() * 100));
@@ -391,10 +429,187 @@ public class Villager extends Entity {
         return vertices;
     }
 
+    /**
+     * Renders an information panel for this villager.
+     * This method should be called when the villager is selected.
+     *
+     * @param x the x-coordinate to render the panel
+     * @param y the y-coordinate to render the panel
+     * @param textRenderer the text renderer to use
+     * @param projectionMatrix the projection matrix for rendering
+     */
+    public void renderInfoPanel(float x, float y, com.example.societysim.rendering.TextRenderer textRenderer, Matrix4f projectionMatrix) {
+        // Calculate panel dimensions
+        float contentHeight = calculatePanelHeight();
+        float panelHeight = contentHeight + PANEL_PADDING * 2;
+
+        // Render panel background
+        com.example.societysim.rendering.RenderUtils.renderRectangle(
+                x, y, PANEL_WIDTH, panelHeight, PANEL_BG_COLOR, projectionMatrix);
+
+        // Set text position to the left edge of the panel plus padding
+        float textX = x + PANEL_PADDING;
+        float textY = y + PANEL_PADDING;
+
+        // Render title
+        textRenderer.renderText("Villager: " + role, textX, textY, 0.6f, TITLE_COLOR);
+        textY += LINE_HEIGHT * 1.2f;
+
+        // Render basic info section
+        textRenderer.renderText("Basic Information", textX, textY, 0.5f, TITLE_COLOR);
+        textY += LINE_HEIGHT;
+        textRenderer.renderText("Age: " + String.format("%.1f years", getAgeYears()), textX, textY, 0.5f, TEXT_COLOR);
+        textY += LINE_HEIGHT;
+
+        // Render stats section
+        textRenderer.renderText("Stats", textX, textY, 0.5f, TITLE_COLOR);
+        textY += LINE_HEIGHT;
+
+        // Health stat with color based on value
+        Vector4f healthColor = getStatColor(health);
+        textRenderer.renderText("Health: " + String.format("%.0f%%", health), textX, textY, 0.5f, healthColor);
+        textY += LINE_HEIGHT;
+
+        // Hunger stat with color
+        Vector4f hungerColor = getStatColor(100 - hunger); // Invert hunger for color (lower hunger is better)
+        textRenderer.renderText("Hunger: " + String.format("%.0f%%", hunger), textX, textY, 0.5f, hungerColor);
+        textY += LINE_HEIGHT;
+
+        // Stamina stat with color
+        Vector4f staminaColor = getStatColor(stamina);
+        textRenderer.renderText("Stamina: " + String.format("%.0f%%", stamina), textX, textY, 0.5f, staminaColor);
+        textY += LINE_HEIGHT;
+
+        // Happiness stat with color
+        Vector4f happinessColor = getStatColor(happiness);
+        textRenderer.renderText("Happiness: " + String.format("%.0f%%", happiness), textX, textY, 0.5f, happinessColor);
+        textY += LINE_HEIGHT;
+
+        // Render current task section
+        textY += LINE_HEIGHT * 0.5f;
+        textRenderer.renderText("Current Activity", textX, textY, 0.5f, TITLE_COLOR);
+        textY += LINE_HEIGHT;
+
+        Task task = brain.getCurrentTask();
+        if (task != null) {
+            textRenderer.renderText("Task: " + task.getName(), textX, textY, 0.5f, TEXT_COLOR);
+            textY += LINE_HEIGHT;
+
+            // Task progress information
+            float progress = (float)task.getProgressFraction();
+            textRenderer.renderText("Progress: " + String.format("%.1f%%", progress * 100), textX, textY, 0.5f, TEXT_COLOR);
+            textY += LINE_HEIGHT;
+
+            // Additional task info if available
+            if (task.hasRequiredLocation()) {
+                if (task.isAtRequiredLocation(this)) {
+                    textRenderer.renderText("At required location", textX, textY, 0.5f, STAT_GOOD_COLOR);
+                } else {
+                    textRenderer.renderText("Moving to required location", textX, textY, 0.5f, STAT_WARNING_COLOR);
+                }
+                textY += LINE_HEIGHT;
+            }
+        } else {
+            textRenderer.renderText("Idle", textX, textY, 0.5f, TEXT_COLOR);
+            textY += LINE_HEIGHT;
+        }
+
+        // Render inventory section if needed
+        if (!inventory.getStacks().isEmpty()) {
+            textY += LINE_HEIGHT * 0.5f;
+            textRenderer.renderText("Inventory", textX, textY, 0.5f, TITLE_COLOR);
+            textY += LINE_HEIGHT;
+
+            for (ItemStack stack : inventory.getStacks()) {
+                textRenderer.renderText(stack.toString(), textX, textY, 0.5f, TEXT_COLOR);
+                textY += LINE_HEIGHT;
+            }
+        }
+    }
+
+    /**
+     * Calculates the height of the panel content.
+     *
+     * @return the height of the panel content
+     */
+    private float calculatePanelHeight() {
+        float height = 0;
+
+        // Title
+        height += LINE_HEIGHT * 1.2f;
+
+        // Basic info section
+        height += LINE_HEIGHT; // Section header
+        height += LINE_HEIGHT; // Age
+
+        // Stats section
+        height += LINE_HEIGHT; // Section header
+        height += LINE_HEIGHT * 4; // Health, hunger, stamina, happiness
+
+        // Current task section
+        height += LINE_HEIGHT * 1.5f; // Section header with spacing
+
+        Task task = brain.getCurrentTask();
+        if (task != null) {
+            height += LINE_HEIGHT; // Task name
+            height += LINE_HEIGHT; // Progress
+
+            if (task.hasRequiredLocation()) {
+                height += LINE_HEIGHT; // Location status
+            }
+        } else {
+            height += LINE_HEIGHT; // "Idle" text
+        }
+
+        // Inventory section if needed
+        if (!inventory.getStacks().isEmpty()) {
+            height += LINE_HEIGHT * 1.5f; // Section header with spacing
+            height += LINE_HEIGHT * inventory.getStacks().size(); // Items
+        }
+
+        return height;
+    }
+
+    // Removed renderStatBar method as it's no longer needed
+
+    /**
+     * Gets an appropriate color for a stat based on its value.
+     *
+     * @param value the stat value (0-100)
+     * @return the color for the stat
+     */
+    private Vector4f getStatColor(double value) {
+        if (value >= 70) {
+            return STAT_GOOD_COLOR;
+        } else if (value >= 30) {
+            return STAT_WARNING_COLOR;
+        } else {
+            return STAT_DANGER_COLOR;
+        }
+    }
+
+    /**
+     * Reduces the villager's hunger by the specified amount.
+     *
+     * @param amount the amount to reduce hunger by
+     */
+    public void reduceHunger(double amount) {
+        hunger = Math.max(0, hunger - amount);
+    }
+
+    /**
+     * Gets the brain that controls this villager.
+     *
+     * @return the brain
+     */
+    public Brain getBrain() {
+        return brain;
+    }
+
     // ===== Getters and Setters =====
 
     public Task getTask() {
-        return currentTask;
+        return currentTask != null ? currentTask : brain.getCurrentTask();
     }
 
     public Job getCurrentJob() {

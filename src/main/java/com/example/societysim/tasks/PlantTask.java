@@ -1,20 +1,20 @@
 package com.example.societysim.tasks;
 
-
 import com.example.societysim.IPlantable;
 import com.example.societysim.Item;
 import com.example.societysim.buildings.Farm;
+import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
 
 /**
  * A task for planting seeds in a farm.
- * The villager must have the required seeds in their inventory
+ * The entity must have the required seeds in their inventory
  * and must be physically present at the farm location.
+ * Updated to work with any Entity type.
  */
 public class PlantTask extends LocationalTask {
     private static final int PLANT_DURATION = 100; // ticks to complete planting
 
-    private final Villager actor;
     private final Farm farm;
     private final int batchesToPlant;
     private boolean seedsRemoved = false;
@@ -23,23 +23,23 @@ public class PlantTask extends LocationalTask {
     /**
      * Creates a task for planting seeds in a farm.
      * Seeds are only removed from inventory when the task starts progressing,
-     * which requires the villager to be at the farm location.
+     * which requires the entity to be at the farm location.
      *
-     * @param actor the villager performing the planting
+     * @param villager the villager performing the planting (kept for backward compatibility)
      * @param farm the farm to plant in
      * @param batches number of batches to plant
      * @throws IllegalStateException if the actor lacks required seeds or farm can't be planted
      */
-    public PlantTask(Villager actor, Farm farm, int batches) {
+    public PlantTask(Villager villager, Farm farm, int batches) {
         super("Planting Seeds", PLANT_DURATION, farm);
 
         if (batches <= 0) {
             throw new IllegalArgumentException("Must plant at least one batch");
         }
 
-        this.actor = actor;
         this.farm = farm;
         this.batchesToPlant = batches;
+        setAssignedEntity(villager);
 
         // Validate farm can be planted
         if (!farm.canPlant()) {
@@ -51,7 +51,7 @@ public class PlantTask extends LocationalTask {
         Item seedItem = cropType.getSeedItem();
         int seedsNeeded = cropType.getSeedsPerBatch() * batches;
 
-        if (actor.getInventory().getCount(seedItem) < seedsNeeded) {
+        if (villager.getInventory().getCount(seedItem) < seedsNeeded) {
             throw new IllegalStateException(
                     "Not enough " + seedItem.getDisplayName() +
                             " to plant (need " + seedsNeeded + ")"
@@ -62,28 +62,35 @@ public class PlantTask extends LocationalTask {
     /**
      * Creates a task for planting a single batch of seeds.
      */
-    public PlantTask(Villager actor, Farm farm) {
-        this(actor, farm, 1);
+    public PlantTask(Villager villager, Farm farm) {
+        this(villager, farm, 1);
     }
 
     @Override
-    public void tick() {
+    public void perform(Entity entity) {
         // First ensure we're at the required location
-        if (!isAtRequiredLocation(actor)) {
+        if (!isAtRequiredLocation(entity)) {
+            // If entity has movement capability, move to farm
+            if (entity instanceof Villager) {
+                Villager villager = (Villager) entity;
+                float farmCenterX = farm.getX() + farm.getWidth() / 2;
+                float farmCenterY = farm.getY() + farm.getHeight() / 2;
+                villager.moveTo(farmCenterX, farmCenterY);
+            }
             return; // Don't progress the task if not at the farm
         }
 
         // When we first start working (and are at the location), remove seeds
-        if (!seedsRemoved && progress == 0) {
+        if (!seedsRemoved && progress == 0 && entity.getInventory() != null) {
             IPlantable cropType = farm.getCropType();
             Item seedItem = cropType.getSeedItem();
             int seedsNeeded = cropType.getSeedsPerBatch() * batchesToPlant;
 
-            int removed = actor.getInventory().remove(seedItem, seedsNeeded);
+            int removed = entity.getInventory().remove(seedItem, seedsNeeded);
             if (removed < seedsNeeded) {
                 // This shouldn't happen if we validated properly in constructor,
                 // but return seeds and interrupt task if it does
-                actor.getInventory().add(seedItem, removed);
+                entity.getInventory().add(seedItem, removed);
                 interrupt();
                 return;
             }
@@ -93,7 +100,7 @@ public class PlantTask extends LocationalTask {
 
         // Progress the task (only if we're at the location and have removed seeds)
         if (seedsRemoved) {
-            super.tick();
+            super.perform(entity);
         }
 
         // When task completes, plant the seeds
@@ -108,14 +115,37 @@ public class PlantTask extends LocationalTask {
         // If seeds were removed but planting wasn't completed,
         // return the seeds to the inventory
         if (seedsRemoved && !plantingComplete) {
-            IPlantable cropType = farm.getCropType();
-            Item seedItem = cropType.getSeedItem();
-            int seedsNeeded = cropType.getSeedsPerBatch() * batchesToPlant;
+            Entity entity = getAssignedEntity();
+            if (entity != null && entity.getInventory() != null) {
+                IPlantable cropType = farm.getCropType();
+                Item seedItem = cropType.getSeedItem();
+                int seedsNeeded = cropType.getSeedsPerBatch() * batchesToPlant;
 
-            // Return seeds to inventory
-            actor.getInventory().add(seedItem, seedsNeeded);
+                // Return seeds to inventory
+                entity.getInventory().add(seedItem, seedsNeeded);
+            }
         }
 
         super.interrupt();
+    }
+
+    @Override
+    public boolean canPerform(Entity entity) {
+        // Entity must have an inventory
+        if (entity.getInventory() == null) {
+            return false;
+        }
+        
+        // Farm must be ready for planting
+        if (!farm.canPlant()) {
+            return false;
+        }
+        
+        // Check if entity has enough seeds
+        IPlantable cropType = farm.getCropType();
+        Item seedItem = cropType.getSeedItem();
+        int seedsNeeded = cropType.getSeedsPerBatch() * batchesToPlant;
+        
+        return entity.getInventory().getCount(seedItem) >= seedsNeeded;
     }
 }

@@ -5,7 +5,6 @@ import com.example.societysim.Item;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
 import com.example.societysim.buildings.Village;
-import com.example.societysim.entity.Villager;
 import com.example.societysim.tasks.HarvestTask;
 import com.example.societysim.tasks.PlantTask;
 import com.example.societysim.tasks.Task;

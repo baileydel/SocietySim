@@ -1,8 +1,11 @@
 package com.example.societysim.entity;
 
+import com.example.societysim.BehaviorRegistry;
 import com.example.societysim.Inventory;
 import com.example.societysim.ITooltipProvider;
 import com.example.societysim.Tickable;
+
+import com.example.societysim.tasks.Brain;
 import com.example.societysim.ui.Tooltip;
 import com.example.societysim.engine.Camera;
 import org.joml.Vector2f;
@@ -15,7 +18,7 @@ import java.util.List;
  * Base game entity. Tracks unique ID, position, inventory, basic movement,
  * path history, and per-tick lifecycle, including predicted future path.
  * Implements ITooltipProvider for consistent tooltip behavior.
- * Updated for OpenGL rendering compatibility.
+ * Updated to include AI brain system.
  */
 public abstract class Entity implements Tickable, ITooltipProvider {
     private static long nextId = 0;
@@ -28,6 +31,9 @@ public abstract class Entity implements Tickable, ITooltipProvider {
 
     // Shared inventory for all entities
     protected final Inventory inventory = new Inventory();
+
+    // AI brain
+    protected Brain brain;
 
     // History of past positions for rendering
     private final List<Vector2f> path = new ArrayList<>();
@@ -52,6 +58,12 @@ public abstract class Entity implements Tickable, ITooltipProvider {
         this.x = (float) x;
         this.y = (float) y;
         path.add(new Vector2f(this.x, this.y));
+
+        // Initialize brain
+        this.brain = new Brain(this);
+
+        // Register default behaviors
+        BehaviorRegistry.registerBehaviors(this, brain);
     }
 
     /** Unique identifier. */
@@ -106,7 +118,7 @@ public abstract class Entity implements Tickable, ITooltipProvider {
      * Apply one tick of default movement toward target and record new position.
      * Subclasses should call this within tick() to enable basic movement.
      */
-    protected void applyMovement() {
+    public void applyMovement() {
         float dx = targetX - x;
         float dy = targetY - y;
         float dist = (float) Math.hypot(dx, dy);
@@ -210,11 +222,27 @@ public abstract class Entity implements Tickable, ITooltipProvider {
     }
 
     /**
-     * Per-tick update logic. Subclasses must implement behavior and may call
-     * applyMovement() for default movement.
+     * Gets the brain that controls this entity's AI.
+     *
+     * @return the brain
+     */
+    public Brain getBrain() {
+        return brain;
+    }
+
+    /**
+     * Per-tick update logic. Updates the brain and then lets subclasses
+     * implement specific behavior.
      */
     @Override
-    public abstract void tick();
+    public void tick() {
+        // Update the brain first
+        if (brain != null) {
+            brain.update();
+        }
+
+        // Subclasses should override this to add additional behavior
+    }
 
     /**
      * ITooltipProvider implementation:

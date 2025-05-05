@@ -188,6 +188,26 @@ public class UIRenderer {
         }
     }
 
+    // This is not the complete UIRenderer.java file - just the new methods to add
+
+    /**
+     * Gets the text renderer instance.
+     *
+     * @return the text renderer
+     */
+    public TextRenderer getTextRenderer() {
+        return textRenderer;
+    }
+
+    /**
+     * Gets the projection matrix for UI rendering.
+     *
+     * @return the projection matrix
+     */
+    public Matrix4f getProjectionMatrix() {
+        return projectionMatrix;
+    }
+
     public void cleanup() {
         if (textRenderer != null) {
             textRenderer.cleanup();

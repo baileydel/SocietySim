@@ -1,0 +1,193 @@
+package com.example.societysim.tasks;
+
+import com.example.societysim.entity.Entity;
+import com.example.societysim.tasks.Task;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.PriorityQueue;
+import java.util.Comparator;
+
+/**
+ * Represents the AI "brain" of an entity, managing its tasks and behaviors.
+ * The brain schedules tasks based on priority and provides the main decision-making
+ * process for the entity.
+ */
+public class Brain {
+    // The entity this brain controls
+    private final Entity entity;
+    
+    // Task queue ordered by priority
+    private final PriorityQueue<TaskEntry> taskQueue;
+    
+    // Available behaviors that can generate tasks
+    private final List<Behavior> behaviors = new ArrayList<>();
+    
+    // Currently executing task
+    private Task currentTask = null;
+    
+    // Cooldown counter for task generation
+    private int taskGenerationCooldown = 0;
+    private static final int TASK_GENERATION_INTERVAL = 20; // Generate tasks every 20 ticks
+    
+    /**
+     * Creates a new brain for the specified entity.
+     *
+     * @param entity the entity this brain controls
+     */
+    public Brain(Entity entity) {
+        this.entity = entity;
+        this.taskQueue = new PriorityQueue<>(Comparator.comparingInt(TaskEntry::getPriority).reversed());
+    }
+    
+    /**
+     * Adds a behavior to this brain.
+     *
+     * @param behavior the behavior to add
+     */
+    public void addBehavior(Behavior behavior) {
+        behaviors.add(behavior);
+    }
+    
+    /**
+     * Removes a behavior from this brain.
+     *
+     * @param behavior the behavior to remove
+     * @return true if the behavior was removed
+     */
+    public boolean removeBehavior(Behavior behavior) {
+        return behaviors.remove(behavior);
+    }
+    
+    /**
+     * Adds a task to the queue with the specified priority.
+     * Higher priority tasks will be executed first.
+     *
+     * @param task the task to add
+     * @param priority the task priority (higher values = higher priority)
+     */
+    public void addTask(Task task, int priority) {
+        taskQueue.add(new TaskEntry(task, priority));
+    }
+    
+    /**
+     * Updates the brain, managing task execution and generation.
+     * Should be called each tick.
+     */
+    public void update() {
+        // Process current task
+        if (currentTask != null) {
+            // Check if task is complete or invalid
+            if (currentTask.isComplete()) {
+                currentTask = null;
+            } else {
+                // Perform the task
+                currentTask.perform(entity);
+                
+                // If still not complete, continue with this task
+                if (!currentTask.isComplete()) {
+                    return;
+                } else {
+                    currentTask = null;
+                }
+            }
+        }
+        
+        // Find a new task if needed
+        if (currentTask == null) {
+            currentTask = getNextTask();
+        }
+        
+        // Generate new tasks if it's time
+        taskGenerationCooldown--;
+        if (taskGenerationCooldown <= 0) {
+            generateTasks();
+            taskGenerationCooldown = TASK_GENERATION_INTERVAL;
+        }
+    }
+    
+    /**
+     * Interrupts the current task and clears the task queue.
+     */
+    public void clearTasks() {
+        if (currentTask != null) {
+            currentTask.interrupt();
+            currentTask = null;
+        }
+        taskQueue.clear();
+    }
+    
+    /**
+     * Gets the next task from the queue.
+     *
+     * @return the next task, or null if none are available
+     */
+    private Task getNextTask() {
+        while (!taskQueue.isEmpty()) {
+            TaskEntry entry = taskQueue.poll();
+            Task task = entry.getTask();
+            
+            // Check if task is still valid
+            if (task.canPerform(entity)) {
+                task.setAssignedEntity(entity);
+                return task;
+            }
+        }
+        
+        return null;
+    }
+    
+    /**
+     * Generates new tasks from behaviors.
+     * Each behavior can suggest tasks to add to the queue.
+     */
+    private void generateTasks() {
+        for (Behavior behavior : behaviors) {
+            if (behavior.shouldExecute(entity)) {
+                List<TaskWithPriority> tasks = behavior.getTasks(entity);
+                for (TaskWithPriority twp : tasks) {
+                    addTask(twp.task, twp.priority);
+                }
+            }
+        }
+    }
+    
+    /**
+     * Gets the entity controlled by this brain.
+     *
+     * @return the entity
+     */
+    public Entity getEntity() {
+        return entity;
+    }
+    
+    /**
+     * Gets the currently executing task.
+     *
+     * @return the current task, or null if none
+     */
+    public Task getCurrentTask() {
+        return currentTask;
+    }
+    
+    /**
+     * Helper class to store task entries with priorities.
+     */
+    private static class TaskEntry {
+        private final Task task;
+        private final int priority;
+        
+        public TaskEntry(Task task, int priority) {
+            this.task = task;
+            this.priority = priority;
+        }
+        
+        public Task getTask() {
+            return task;
+        }
+        
+        public int getPriority() {
+            return priority;
+        }
+    }
+}

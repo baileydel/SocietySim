@@ -80,6 +80,7 @@ public class UIManager {
         // This method is empty after removing UI functionality
     }
 
+
     /**
      * Renders all UI elements.
      *
@@ -91,7 +92,7 @@ public class UIManager {
         // Get the current tooltip
         Tooltip tooltip = dragTooltip != null ? dragTooltip : currentTooltip;
 
-        // Render UI elements (only tooltips)
+        // Render UI elements (tooltips and info panels)
         uiRenderer.render(
                 calendar,
                 fps,
@@ -101,6 +102,17 @@ public class UIManager {
                 selectedVillage,
                 tooltip
         );
+
+        // If a villager is selected, render its info panel
+        if (selectedVillager != null) {
+            // Position the panel in the left side of the screen
+            float panelX = 10; // Left margin
+            float panelY = 80; // Below the date/time display
+
+            // Render the villager's info panel
+            selectedVillager.renderInfoPanel(panelX, panelY, uiRenderer.getTextRenderer(),
+                    uiRenderer.getProjectionMatrix());
+        }
     }
 
     /**
