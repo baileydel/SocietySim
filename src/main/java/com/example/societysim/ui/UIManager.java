@@ -105,11 +105,13 @@ public class UIManager {
 
         // If a villager is selected, render its info panel
         if (selectedVillager != null) {
-            float x = camera.screenToWorldX(selectedVillager.getX());
-            float y = camera.screenToWorldY(selectedVillager.getY());
+            // Convert villager's world coordinates to screen coordinates
+            float screenX = camera.worldToScreenX(selectedVillager.getX());
+            float screenY = camera.worldToScreenY(selectedVillager.getY());
 
-            // Render the villager's info panel
-            selectedVillager.renderInfoPanel(x, y, uiRenderer.getTextRenderer());
+            uiRenderer.renderTooltip(
+                    selectedVillager.createTooltip(screenX, screenY)
+            );
         }
     }
 
