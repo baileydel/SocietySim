@@ -4,6 +4,7 @@ import com.example.societysim.world.CalendarSystem;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.entity.Villager;
+import com.example.societysim.tasks.Task;
 import com.example.societysim.ui.Tooltip;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -29,6 +30,13 @@ public class UIRenderer {
     private static final Vector4f WHITE = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
     private static final Vector4f GOLD = new Vector4f(1.0f, 0.843f, 0.0f, 1.0f);
     private static final Vector4f LIGHT_GRAY = new Vector4f(0.75f, 0.75f, 0.75f, 1.0f);
+
+    // Task info display settings
+    private static final Vector4f TASK_INFO_BG_COLOR = new Vector4f(0.0f, 0.0f, 0.0f, 0.6f);
+    private static final Vector4f TASK_PROGRESS_BG_COLOR = new Vector4f(0.5f, 0.5f, 0.5f, 0.8f);
+    private static final Vector4f TASK_PROGRESS_FILL_COLOR = new Vector4f(0.0f, 0.8f, 0.0f, 0.8f);
+    private static final float TASK_PROGRESS_BAR_HEIGHT = 10.0f;
+    private static final float TASK_INFO_PADDING = 5.0f;
 
     public UIRenderer(int windowWidth, int windowHeight) {
         this.windowWidth = windowWidth;
@@ -94,6 +102,11 @@ public class UIRenderer {
         if (tooltip != null) {
             renderTooltip(tooltip);
         }
+
+        // Render task info for selected villager
+        if (selectedVillager != null) {
+            renderVillagerTaskInfo(selectedVillager);
+        }
     }
 
     private void renderPerformanceMetrics(double fps, double tps) {
@@ -144,6 +157,8 @@ public class UIRenderer {
     }
 
     public void renderTooltip(Tooltip tt) {
+        if (tt == null) return;
+
         float tx = tt.getX(), ty = tt.getY();
 
         // Ensure tooltip stays within window bounds
@@ -174,27 +189,92 @@ public class UIRenderer {
         }
     }
 
-    /**
-     * Gets the text renderer instance.
-     *
-     * @return the text renderer
-     */
-    public TextRenderer getTextRenderer() {
-        return textRenderer;
-    }
+
 
     /**
-     * Gets the projection matrix for UI rendering.
+     * Renders task information for the selected villager.
+     * This includes a progress bar and details about the current task.
      *
-     * @return the projection matrix
+     * @param villager the selected villager
      */
-    public Matrix4f getProjectionMatrix() {
-        return projectionMatrix;
+    private void renderVillagerTaskInfo(Villager villager) {
+        // Get the villager's current task (prioritizing brain task over legacy task)
+        Task currentTask = villager.getBrain().getCurrentTask();
+        if (currentTask == null) {
+            currentTask = villager.getTask();
+        }
+
+        // Only render if there's an active task
+        if (currentTask != null && !currentTask.isComplete()) {
+            float progress = (float) currentTask.getProgressFraction();
+            String taskName = currentTask.getName();
+
+            // Position at the bottom center of the screen
+            float infoWidth = 300.0f;
+            float infoHeight = 60.0f;
+            float x = (windowWidth - infoWidth) / 2;
+            float y = windowHeight - infoHeight - 10.0f;
+
+            // Render background panel
+            RenderUtils.renderRectangle(
+                    x, y, infoWidth, infoHeight,
+                    TASK_INFO_BG_COLOR, projectionMatrix
+            );
+
+            // Render task title
+            float textScale = 0.6f;
+            textRenderer.renderText(
+                    "Current Task: " + taskName,
+                    x + TASK_INFO_PADDING,
+                    y + TASK_INFO_PADDING,
+                    textScale,
+                    GOLD
+            );
+
+            // Render progress text
+            String progressText = String.format("Progress: %.1f%%", progress * 100);
+            textRenderer.renderText(
+                    progressText,
+                    x + TASK_INFO_PADDING,
+                    y + TASK_INFO_PADDING + 25.0f,
+                    textScale,
+                    WHITE
+            );
+
+            // Add location status for location-based tasks
+            if (currentTask.hasRequiredLocation()) {
+                String locationStatus = currentTask.isAtRequiredLocation(villager)
+                        ? "At required location"
+                        : "Moving to required location";
+
+                textRenderer.renderText(
+                        locationStatus,
+                        x + infoWidth - 150.0f,
+                        y + TASK_INFO_PADDING + 25.0f,
+                        textScale * 0.8f,
+                        currentTask.isAtRequiredLocation(villager) ? GOLD : LIGHT_GRAY
+                );
+            }
+
+            // Render progress bar
+            float progressBarWidth = infoWidth - (TASK_INFO_PADDING * 2);
+            RenderUtils.renderProgressBar(
+                    x + TASK_INFO_PADDING,
+                    y + infoHeight - TASK_PROGRESS_BAR_HEIGHT - TASK_INFO_PADDING,
+                    progressBarWidth,
+                    TASK_PROGRESS_BAR_HEIGHT,
+                    progress,
+                    TASK_PROGRESS_BG_COLOR,
+                    TASK_PROGRESS_FILL_COLOR,
+                    projectionMatrix
+            );
+        }
     }
 
     public void cleanup() {
         if (textRenderer != null) {
             textRenderer.cleanup();
         }
+
     }
 }

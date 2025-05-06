@@ -59,6 +59,10 @@ public class GameApp implements GameEngine {
     // UI manager
     private UIManager uiManager;
 
+    // Debug flags
+    private boolean showProgressBars = true;
+    private boolean showPaths = true;
+
     public void run() {
         init();
         loop();
@@ -92,17 +96,27 @@ public class GameApp implements GameEngine {
 
         // Setup key callback
         glfwSetKeyCallback(window, (window, key, scancode, action, mods) -> {
+            // Toggle progress bars with 'P' key
+            if (key == GLFW_KEY_P && action == GLFW_PRESS) {
+                showProgressBars = !showProgressBars;
+                System.out.println("Progress bars " + (showProgressBars ? "enabled" : "disabled"));
 
+                // Update renderer settings
+                if (entityRenderer != null) {
+                    entityRenderer.setShowProgressBars(showProgressBars);
+                }
+            }
 
+            // Toggle path rendering with 'T' key (T for Track/Trail)
+            if (key == GLFW_KEY_T && action == GLFW_PRESS) {
+                showPaths = !showPaths;
+                System.out.println("Path rendering " + (showPaths ? "enabled" : "disabled"));
 
-                // Force task assignment for debugging
-                if (key == GLFW_KEY_ESCAPE && action == GLFW_RELEASE)
-                    System.out.println("Forcing farm tasks for all farmers...");
-                    for (Villager villager : gameWorld.getVillagers()) {
-                        if ("Farmer".equals(villager.getRole())) {
-                            villager.forceFarmTask();
-                        }
-                    }
+                // Update renderer settings
+                if (entityRenderer != null) {
+                    entityRenderer.setShowPaths(showPaths);
+                }
+            }
 
 
 
@@ -175,11 +189,10 @@ public class GameApp implements GameEngine {
         calendar = new CalendarSystem(1000, 1, 1, 6, 0);
         engine.registerSystem(calendar);
 
-// Set the calendar in BehaviorRegistry for time-dependent behaviors
+        // Set the calendar in BehaviorRegistry for time-dependent behaviors
         BehaviorRegistry.setCalendarSystem(calendar);
 
-    // Then continue with existing code...
-    // Create game world
+        // Create game world
         gameWorld = new GameWorld();
         gameWorld.setSimulationEngine(engine);
         gameWorld.setCalendar(calendar);
@@ -200,12 +213,23 @@ public class GameApp implements GameEngine {
         // Initialize renderers
         try {
             entityRenderer = new EntityRenderer(camera);
+            entityRenderer.setShowPaths(showPaths);
+            entityRenderer.setShowProgressBars(showProgressBars);
         }
         catch (Exception e) {
             e.printStackTrace();
         }
 
         buildingRenderer = new BuildingRenderer(camera);
+
+        // Initialize utility renderers
+        try {
+            RenderUtils.initRectangleRendering();
+            RenderUtils.initLineRendering();
+        } catch (Exception e) {
+            System.err.println("Failed to initialize utility renderers: " + e.getMessage());
+            e.printStackTrace();
+        }
 
         // Create initial world
         gameWorld.createInitialWorld();
@@ -214,6 +238,12 @@ public class GameApp implements GameEngine {
         engine.registerSystem(new PopulationSystem());
         engine.registerSystem(new ProductionSystem());
         engine.registerSystem(new TradeSystem());
+
+        // Print debug information
+        System.out.println("Game initialized with debugging visualizations");
+        System.out.println("Press 'P' to toggle progress bars");
+        System.out.println("Press 'T' to toggle path rendering");
+        System.out.println("Press 'F' to force farm tasks for all farmers");
     }
 
     private void loop() {
@@ -309,6 +339,24 @@ public class GameApp implements GameEngine {
     @Override
     public UIManager getUIManager() {
         return uiManager;
+    }
+
+    /**
+     * Gets whether progress bars should be displayed.
+     *
+     * @return true if progress bars should be shown
+     */
+    public boolean shouldShowProgressBars() {
+        return showProgressBars;
+    }
+
+    /**
+     * Gets whether path rendering should be displayed.
+     *
+     * @return true if paths should be shown
+     */
+    public boolean shouldShowPaths() {
+        return showPaths;
     }
 
     // Main program entry point

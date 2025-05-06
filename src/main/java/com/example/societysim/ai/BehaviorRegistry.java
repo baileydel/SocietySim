@@ -32,7 +32,8 @@ public class BehaviorRegistry {
      * @param brain the brain to register behaviors to
      */
     public static void registerDefaultBehaviors(Brain brain) {
-        // Every entity should be able to wander
+        // Every entity should be able to wander - add this last so it has lowest priority
+        // and is easily interruptible
         brain.addBehavior(new WanderBehavior());
     }
 
@@ -44,16 +45,14 @@ public class BehaviorRegistry {
      * @param brain the brain to register behaviors to
      */
     public static void registerBehaviors(Entity entity, Brain brain) {
-        // Register default behaviors first
-        registerDefaultBehaviors(brain);
-
-        // Register role-specific behaviors for villagers
+        // Register role-specific behaviors for villagers first
         if (entity instanceof Villager) {
             Villager villager = (Villager) entity;
             registerVillagerBehaviors(villager, brain);
         }
 
-        System.out.println("eej");
+        // Register default behaviors last (so they have lowest priority)
+        registerDefaultBehaviors(brain);
     }
 
     /**
@@ -72,6 +71,7 @@ public class BehaviorRegistry {
         // Common behaviors for all villagers
         brain.addBehavior(new SleepingBehavior(calendar));
 
+        // Add job-specific behaviors if the villager has a job
         if (villager.getCurrentJob() != null) {
             for (Behavior b: villager.getCurrentJob().getAllBehaviors()) {
                 brain.addBehavior(b);

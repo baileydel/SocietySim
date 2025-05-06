@@ -3,6 +3,7 @@ package com.example.societysim.ai;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.tasks.Task;
 import com.example.societysim.tasks.TaskWithPriority;
+import com.example.societysim.tasks.WanderTask;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +27,9 @@ public class Brain {
 
     // Currently executing task
     private Task currentTask = null;
+
+    // Track the priority of the current task
+    private int currentTaskPriority = 0;
 
     // Cooldown counter for task generation
     private int taskGenerationCooldown = 0;
@@ -64,6 +68,11 @@ public class Brain {
      */
     public void addTask(Task task, int priority) {
         taskQueue.add(new TaskEntry(task, priority));
+
+        // If the new task has higher priority than the current task, interrupt the current task
+        if (currentTask != null && priority > currentTaskPriority) {
+            interruptCurrentTask();
+        }
     }
 
     /**
@@ -76,6 +85,7 @@ public class Brain {
             // Check if task is complete or invalid
             if (currentTask.isComplete()) {
                 currentTask = null;
+                currentTaskPriority = 0;
                 stuckAtLocationCounter = 0;
             }
             else {
@@ -86,8 +96,7 @@ public class Brain {
                     // If we've been trying to reach the location for too long, consider ourselves stuck
                     if (stuckAtLocationCounter > MAX_STUCK_TIME) {
                         System.out.println("Entity appears to be stuck going to location. Trying a different task.");
-                        currentTask = null;
-                        stuckAtLocationCounter = 0;
+                        interruptCurrentTask();
                     }
                 }
                 else {
@@ -95,9 +104,7 @@ public class Brain {
                     stuckAtLocationCounter = 0;
                 }
 
-
                 if (currentTask != null) {
-
                     if (currentTask.hasRequiredLocation() && !currentTask.isAtRequiredLocation(entity)) {
                         // If the task requires a location and we're not there, skip this tick
                         return;
@@ -111,14 +118,36 @@ public class Brain {
                         return;
                     } else {
                         currentTask = null;
+                        currentTaskPriority = 0;
                         stuckAtLocationCounter = 0;
                     }
                 }
             }
         }
 
-        // Find a new task if needed
-        if (currentTask == null) {
+        // Check for higher priority tasks in the queue
+        TaskEntry nextTaskEntry = peekNextTask();
+        if (nextTaskEntry != null &&
+                (currentTask == null || nextTaskEntry.getPriority() > currentTaskPriority)) {
+
+            // If we have a current task, interrupt it for the higher priority task
+            if (currentTask != null) {
+                interruptCurrentTask();
+            }
+
+            // Get the next task
+            TaskEntry entry = taskQueue.poll();
+            Task nextTask = entry.getTask();
+
+            // Assign the new task
+            if (nextTask.canPerform(entity)) {
+                currentTask = nextTask;
+                currentTaskPriority = entry.getPriority();
+                currentTask.setAssignedEntity(entity);
+                stuckAtLocationCounter = 0;
+            }
+        } else if (currentTask == null) {
+            // Find a new task if needed
             currentTask = getNextTask();
             if (currentTask != null) {
                 stuckAtLocationCounter = 0;
@@ -134,15 +163,32 @@ public class Brain {
     }
 
     /**
-     * Interrupts the current task and clears the task queue.
+     * Interrupts the current task.
      */
-    public void clearTasks() {
+    private void interruptCurrentTask() {
         if (currentTask != null) {
             currentTask.interrupt();
             currentTask = null;
+            currentTaskPriority = 0;
+            stuckAtLocationCounter = 0;
         }
+    }
+
+    /**
+     * Interrupts the current task and clears the task queue.
+     */
+    public void clearTasks() {
+        interruptCurrentTask();
         taskQueue.clear();
-        stuckAtLocationCounter = 0;
+    }
+
+    /**
+     * Peeks at the next task in the queue without removing it.
+     *
+     * @return the next task entry, or null if none are available
+     */
+    private TaskEntry peekNextTask() {
+        return taskQueue.peek();
     }
 
     /**
@@ -158,6 +204,7 @@ public class Brain {
             // Check if task is still valid
             if (task.canPerform(entity)) {
                 task.setAssignedEntity(entity);
+                currentTaskPriority = entry.getPriority();
                 return task;
             }
         }
@@ -197,6 +244,24 @@ public class Brain {
      */
     public Task getCurrentTask() {
         return currentTask;
+    }
+
+    /**
+     * Gets the priority of the current task.
+     *
+     * @return the current task priority, or 0 if no task
+     */
+    public int getCurrentTaskPriority() {
+        return currentTaskPriority;
+    }
+
+    /**
+     * Checks if the current task is a wandering task.
+     *
+     * @return true if the current task is a wandering task
+     */
+    public boolean isCurrentTaskWandering() {
+        return currentTask instanceof WanderTask;
     }
 
     /**

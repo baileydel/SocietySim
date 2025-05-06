@@ -319,6 +319,34 @@ public class RenderUtils {
     }
 
     /**
+     * Renders a progress bar with background and fill color.
+     *
+     * @param x the x-coordinate of the top-left corner
+     * @param y the y-coordinate of the top-left corner
+     * @param width the total width of the progress bar
+     * @param height the height of the progress bar
+     * @param progress the progress value between 0.0 and 1.0
+     * @param bgColor the background color (RGBA)
+     * @param fillColor the fill color (RGBA)
+     * @param transformMatrix projection-view matrix
+     */
+    public static void renderProgressBar(float x, float y, float width, float height,
+                                         float progress, Vector4f bgColor, Vector4f fillColor,
+                                         Matrix4f transformMatrix) {
+        // Clamp progress to valid range
+        progress = Math.max(0.0f, Math.min(1.0f, progress));
+
+        // Render background rectangle
+        renderRectangle(x, y, width, height, bgColor, transformMatrix);
+
+        // Render fill rectangle based on progress
+        if (progress > 0.0f) {
+            float fillWidth = width * progress;
+            renderRectangle(x, y, fillWidth, height, fillColor, transformMatrix);
+        }
+    }
+
+    /**
      * Renders an outline around a rectangular area.
      *
      * @param x left x-coordinate
@@ -344,6 +372,255 @@ public class RenderUtils {
         renderLine(x, y + height, x, y, color, transformMatrix, lineWidth);
     }
 
+    /**
+     * Renders a path between two points with a dashed line.
+     *
+     * @param startX start x-coordinate
+     * @param startY start y-coordinate
+     * @param endX end x-coordinate
+     * @param endY end y-coordinate
+     * @param color path color (RGBA)
+     * @param transformMatrix projection-view matrix
+     * @param lineWidth line width in pixels
+     * @param dashLength length of each dash
+     * @param gapLength length of gap between dashes
+     */
+    public static void renderPath(float startX, float startY, float endX, float endY, Vector4f color,
+                                  Matrix4f transformMatrix, float lineWidth, float dashLength, float gapLength) {
+        if (lineShader == null) {
+            System.err.println("Line shader not initialized. Call initLineRendering() first.");
+            return;
+        }
+
+        // Calculate total distance
+        float dx = endX - startX;
+        float dy = endY - startY;
+        float distance = (float) Math.sqrt(dx * dx + dy * dy);
+
+        // Calculate normalized direction vector
+        float dirX = dx / distance;
+        float dirY = dy / distance;
+
+        // Draw dashed line segments
+        float dashPeriod = dashLength + gapLength;
+        int numSegments = (int) (distance / dashPeriod) + 1;
+
+        for (int i = 0; i < numSegments; i++) {
+            // Calculate start and end of this dash
+            float dashStartDistance = i * dashPeriod;
+            float dashEndDistance = dashStartDistance + dashLength;
+
+            // Clamp to total path distance
+            if (dashStartDistance >= distance) break;
+            if (dashEndDistance > distance) dashEndDistance = distance;
+
+            // Convert distances to coordinates
+            float dashStartX = startX + dirX * dashStartDistance;
+            float dashStartY = startY + dirY * dashStartDistance;
+            float dashEndX = startX + dirX * dashEndDistance;
+            float dashEndY = startY + dirY * dashEndDistance;
+
+            // Draw this dash
+            renderLine(dashStartX, dashStartY, dashEndX, dashEndY, color, transformMatrix, lineWidth);
+        }
+    }
+
+    /**
+     * Renders a circle at the specified position.
+     *
+     * @param centerX center x-coordinate
+     * @param centerY center y-coordinate
+     * @param radius radius of the circle
+     * @param segments number of line segments to use
+     * @param color circle color (RGBA)
+     * @param transformMatrix projection-view matrix
+     * @param lineWidth line width in pixels
+     */
+    public static void renderCircle(float centerX, float centerY, float radius, int segments,
+                                    Vector4f color, Matrix4f transformMatrix, float lineWidth) {
+        if (lineShader == null) {
+            System.err.println("Line shader not initialized. Call initLineRendering() first.");
+            return;
+        }
+
+        // We need at least 3 segments
+        segments = Math.max(3, segments);
+
+        // Calculate vertices for a circle
+        float[] vertices = new float[segments * 2 * 7]; // x,y,z,r,g,b,a per vertex, 2 vertices per segment
+
+        float angleStep = (float) (2.0f * Math.PI / segments);
+
+        for (int i = 0; i < segments; i++) {
+            float angle1 = i * angleStep;
+            float angle2 = (i + 1) * angleStep;
+
+            float x1 = centerX + radius * (float) Math.cos(angle1);
+            float y1 = centerY + radius * (float) Math.sin(angle1);
+            float x2 = centerX + radius * (float) Math.cos(angle2);
+            float y2 = centerY + radius * (float) Math.sin(angle2);
+
+            // First vertex of the segment
+            int idx = i * 2 * 7;
+            vertices[idx + 0] = x1;
+            vertices[idx + 1] = y1;
+            vertices[idx + 2] = 0.0f;
+            vertices[idx + 3] = color.x;
+            vertices[idx + 4] = color.y;
+            vertices[idx + 5] = color.z;
+            vertices[idx + 6] = color.w;
+
+            // Second vertex of the segment
+            idx += 7;
+            vertices[idx + 0] = x2;
+            vertices[idx + 1] = y2;
+            vertices[idx + 2] = 0.0f;
+            vertices[idx + 3] = color.x;
+            vertices[idx + 4] = color.y;
+            vertices[idx + 5] = color.z;
+            vertices[idx + 6] = color.w;
+        }
+
+        // Create a buffer for the vertices
+        FloatBuffer vertexBuffer = BufferUtils.createFloatBuffer(vertices.length);
+        vertexBuffer.put(vertices);
+        vertexBuffer.flip();
+
+        // Set line width
+        glLineWidth(lineWidth);
+
+        // Bind shader and set uniforms
+        lineShader.bind();
+        lineShader.setUniform("transformMatrix", transformMatrix);
+
+        // Bind VAO
+        glBindVertexArray(lineVaoId);
+
+        // Update buffer data
+        glBindBuffer(GL_ARRAY_BUFFER, lineVboId);
+        glBufferSubData(GL_ARRAY_BUFFER, 0, vertexBuffer);
+
+        // Draw circle segments
+        glDrawArrays(GL_LINES, 0, segments * 2);
+
+        // Unbind VAO and shader
+        glBindVertexArray(0);
+        lineShader.unbind();
+
+        // Reset line width
+        glLineWidth(1.0f);
+    }
+
+    /**
+     * Renders a filled circle at the specified position.
+     *
+     * @param centerX center x-coordinate
+     * @param centerY center y-coordinate
+     * @param radius radius of the circle
+     * @param segments number of triangle segments to use
+     * @param color circle color (RGBA)
+     * @param transformMatrix projection-view matrix
+     */
+    public static void renderFilledCircle(float centerX, float centerY, float radius, int segments,
+                                          Vector4f color, Matrix4f transformMatrix) {
+        if (lineShader == null) {
+            System.err.println("Line shader not initialized. Call initLineRendering() first.");
+            return;
+        }
+
+        // We need at least 3 segments
+        segments = Math.max(3, segments);
+
+        // Calculate vertices for a filled circle (triangle fan)
+        float[] vertices = new float[segments * 3 * 7]; // x,y,z,r,g,b,a per vertex, 3 vertices per triangle
+
+        float angleStep = (float) (2.0f * Math.PI / segments);
+
+        for (int i = 0; i < segments; i++) {
+            float angle1 = i * angleStep;
+            float angle2 = (i + 1) * angleStep;
+
+            float x1 = centerX + radius * (float) Math.cos(angle1);
+            float y1 = centerY + radius * (float) Math.sin(angle1);
+            float x2 = centerX + radius * (float) Math.cos(angle2);
+            float y2 = centerY + radius * (float) Math.sin(angle2);
+
+            // First vertex (center)
+            int idx = i * 3 * 7;
+            vertices[idx + 0] = centerX;
+            vertices[idx + 1] = centerY;
+            vertices[idx + 2] = 0.0f;
+            vertices[idx + 3] = color.x;
+            vertices[idx + 4] = color.y;
+            vertices[idx + 5] = color.z;
+            vertices[idx + 6] = color.w;
+
+            // Second vertex (edge point 1)
+            idx += 7;
+            vertices[idx + 0] = x1;
+            vertices[idx + 1] = y1;
+            vertices[idx + 2] = 0.0f;
+            vertices[idx + 3] = color.x;
+            vertices[idx + 4] = color.y;
+            vertices[idx + 5] = color.z;
+            vertices[idx + 6] = color.w;
+
+            // Third vertex (edge point 2)
+            idx += 7;
+            vertices[idx + 0] = x2;
+            vertices[idx + 1] = y2;
+            vertices[idx + 2] = 0.0f;
+            vertices[idx + 3] = color.x;
+            vertices[idx + 4] = color.y;
+            vertices[idx + 5] = color.z;
+            vertices[idx + 6] = color.w;
+        }
+
+        // Create a buffer for the vertices
+        FloatBuffer vertexBuffer = BufferUtils.createFloatBuffer(vertices.length);
+        vertexBuffer.put(vertices);
+        vertexBuffer.flip();
+
+        // Bind shader and set uniforms
+        lineShader.bind();
+        lineShader.setUniform("transformMatrix", transformMatrix);
+
+        // Bind VAO
+        glBindVertexArray(lineVaoId);
+
+        // Update buffer data
+        glBindBuffer(GL_ARRAY_BUFFER, lineVboId);
+        glBufferSubData(GL_ARRAY_BUFFER, 0, vertexBuffer);
+
+        // Draw filled circle
+        glDrawArrays(GL_TRIANGLES, 0, segments * 3);
+
+        // Unbind VAO and shader
+        glBindVertexArray(0);
+        lineShader.unbind();
+    }
+
+    /**
+     * Renders a path with a circle at the end between two points.
+     * Used to indicate direction of movement.
+     *
+     * @param startX start x-coordinate
+     * @param startY start y-coordinate
+     * @param endX end x-coordinate
+     * @param endY end y-coordinate
+     * @param color path color (RGBA)
+     * @param transformMatrix projection-view matrix
+     * @param lineWidth line width in pixels
+     */
+    public static void renderDirectionalPath(float startX, float startY, float endX, float endY, Vector4f color,
+                                             Matrix4f transformMatrix, float lineWidth) {
+        // Draw dashed path line
+        renderPath(startX, startY, endX, endY, color, transformMatrix, lineWidth, 10.0f, 5.0f);
+
+        // Draw circle at the end
+        float circleRadius = 5.0f;
+        renderFilledCircle(endX, endY, circleRadius, 12, color, transformMatrix);
+    }
     /**
      * Cleans up OpenGL resources.
      * Should be called when the application is shutting down.

@@ -76,6 +76,25 @@ public abstract class Entity implements Tickable, ITooltipProvider {
     /** Current Y coordinate. */
     public float getY() { return y; }
 
+
+    /**
+     * Gets the target X-coordinate for this entity's movement.
+     *
+     * @return the target X-coordinate
+     */
+    public float getTargetX() {
+        return targetX;
+    }
+
+    /**
+     * Gets the target Y-coordinate for this entity's movement.
+     *
+     * @return the target Y-coordinate
+     */
+    public float getTargetY() {
+        return targetY;
+    }
+
     /**
      * Teleport to new coordinates and record in history.
      *

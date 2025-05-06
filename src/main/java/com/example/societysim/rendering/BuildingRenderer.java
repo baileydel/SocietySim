@@ -42,6 +42,10 @@ public class BuildingRenderer {
     private static final Vector4f VILLAGE_BORDER_COLOR = new Vector4f(1.0f, 1.0f, 1.0f, 0.8f); // White, semi-transparent
     private static final Vector4f SELECTED_VILLAGE_BORDER_COLOR = new Vector4f(0.0f, 1.0f, 1.0f, 1.0f); // Cyan
 
+    // Progress bar settings
+    private static final float PROGRESS_BAR_HEIGHT = 5.0f;
+    private static final float PROGRESS_BAR_Y_OFFSET = 5.0f;
+
     /**
      * Creates a new building renderer.
      *
@@ -160,7 +164,7 @@ public class BuildingRenderer {
     /**
      * Renders a list of buildings, with an optional selected building highlighted.
      *
-     * @param buildings the list of buildings to render
+     * @param buildings        the list of buildings to render
      * @param selectedBuilding the currently selected building, or null if none
      */
     public void render(List<Building> buildings, Building selectedBuilding) {
@@ -215,12 +219,53 @@ public class BuildingRenderer {
 
         // Unbind shader
         shader.unbind();
+
+        // Render progress bars for farms
+        for (Building building : buildings) {
+            if (building instanceof Farm) {
+                renderFarmProgressBar((Farm) building, selectedBuilding == building);
+            }
+        }
+    }
+
+    /**
+     * Renders a progress bar for a farm to show growth progress.
+     *
+     * @param farm       the farm to render progress for
+     * @param isSelected whether the farm is currently selected
+     */
+    private void renderFarmProgressBar(Farm farm, boolean isSelected) {
+        // Only render progress bar if farm is growing
+        if (farm.isGrowing()) {
+            float growthProgress = (float) farm.getGrowthFraction();
+
+            // Position the progress bar above the farm
+            float x = farm.getX();
+            float y = farm.getY() - PROGRESS_BAR_HEIGHT - PROGRESS_BAR_Y_OFFSET;
+            float width = farm.getWidth();
+
+            // Get farm progress bar colors
+            Vector4f bgColor = farm.getProgressBarBgColor();
+            Vector4f fillColor = farm.getProgressBarFillColor();
+
+            // Make progress bar stand out more if selected
+            if (isSelected) {
+                fillColor = new Vector4f(0.0f, 1.0f, 1.0f, 0.9f); // Cyan
+            }
+
+            // Render the progress bar
+            RenderUtils.renderProgressBar(
+                    x, y, width, PROGRESS_BAR_HEIGHT,
+                    growthProgress, bgColor, fillColor,
+                    camera.getTransformMatrix()
+            );
+        }
     }
 
     /**
      * Renders village borders for all villages, highlighting the selected village.
      *
-     * @param villages the list of villages to render borders for
+     * @param villages        the list of villages to render borders for
      * @param selectedVillage the currently selected village, or null if none
      */
     public void renderVillageBorders(List<Village> villages, Village selectedVillage) {
@@ -249,11 +294,11 @@ public class BuildingRenderer {
     /**
      * Adds a quad (rectangle) to the vertex buffer.
      *
-     * @param x the x-coordinate
-     * @param y the y-coordinate
-     * @param width the width
+     * @param x      the x-coordinate
+     * @param y      the y-coordinate
+     * @param width  the width
      * @param height the height
-     * @param color the color (RGBA)
+     * @param color  the color (RGBA)
      */
     private void addQuad(float x, float y, float width, float height, Vector4f color) {
         // Top-left
@@ -280,7 +325,7 @@ public class BuildingRenderer {
     /**
      * Determines the color for a building based on type and selection state.
      *
-     * @param building the building
+     * @param building         the building
      * @param selectedBuilding the currently selected building or null
      * @return the color as a Vector4f (RGBA)
      */

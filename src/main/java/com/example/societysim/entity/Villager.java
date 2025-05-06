@@ -1,6 +1,8 @@
 package com.example.societysim.entity;
 
 
+import com.example.societysim.ai.Behavior;
+import com.example.societysim.tasks.WanderTask;
 import com.example.societysim.world.CalendarSystem;
 import com.example.societysim.items.IPlantable;
 import com.example.societysim.items.Item;
@@ -136,36 +138,29 @@ public class Villager extends Entity {
             brain.update();
         }
 
-        // For backward compatibility, update currentTask from brain
-        Task brainTask = brain.getCurrentTask();
-        if (brainTask != null) {
-            // Brain has a task, no need to use legacy system
-            currentTask = null;
+        // Get the current task from the brain (if any)
+        Task brainTask = brain != null ? brain.getCurrentTask() : null;
 
-            // CRITICAL FIX: If we have a brain task that has a required location,
-            // and we're not at the location, ensure we apply movement
-            if (brainTask.hasRequiredLocation() && !brainTask.isAtRequiredLocation(this)) {
+        // Handle movement for brain tasks that require location
+        if (brainTask != null && brainTask.hasRequiredLocation() && !brainTask.isAtRequiredLocation(this)) {
+            // We need to move to the required location
+            applyMovement();
+        }
+        // Handle legacy tasks (for backward compatibility)
+        else if (brainTask == null && currentTask != null) {
+            processLegacyTask();
+        }
+        // If no task is assigned at all, ensure movement continues
+        else if (brainTask == null && currentTask == null) {
+            // Continue movement to target if we're not there yet
+            float distance = (float) Math.hypot(targetX - x, targetY - y);
+            if (distance > 0.1f) {
                 applyMovement();
             }
-        }
-        else {
-            // No brain task, fall back to legacy task processing
-            if (currentTask != null) {
-                processTask();
-            }
-            else {
-                // No task assigned, pick a new destination if not moving
-                float distance = (float) Math.hypot(targetX - x, targetY - y);
-                if (distance < 0.1f) {
-                    pickNewTarget();
-                }
-
-                // Continue movement
-                processMovement();
-            }
+            // If we've reached our target and have no task, the brain will eventually
+            // generate a new WanderTask through the WanderBehavior
         }
 
-        // Rest of the tick method remains the same
         // Process current job (legacy support)
         if (currentJob != null) {
             currentJob.tick();
@@ -196,6 +191,36 @@ public class Villager extends Entity {
             } else {
                 System.out.println(this + " is idle, looking for tasks...");
             }
+        }
+    }
+
+    /**
+     * Processes the current legacy task, handling completion and requirements.
+     * This is for backward compatibility with the original task system.
+     */
+    private void processLegacyTask() {
+        if (currentTask == null) return;
+
+        // Handle location-based tasks
+        if (currentTask.hasRequiredLocation()) {
+            // Only progress task if at required location
+            if (currentTask.isAtRequiredLocation(this)) {
+                currentTask.tick();
+            } else {
+                // Continue movement if not at the required location
+                applyMovement();
+            }
+        } else {
+            // Process regular task (no location requirement)
+            currentTask.tick();
+        }
+
+        // Handle task completion
+        if (currentTask != null && currentTask.isComplete()) {
+            currentTask = null;
+
+            // If no further task, pick a random destination
+            pickNewTarget();
         }
     }
 
@@ -403,138 +428,87 @@ public class Villager extends Entity {
         }
     }
 
+    // These methods would be integrated into the Villager class
+
+    /**
+     * Interrupts the current task if any.
+     * This now correctly handles both brain tasks and legacy tasks.
+     */
+    public void interruptTask() {
+        // Clear brain tasks first
+        if (brain != null) {
+            brain.clearTasks();
+        }
+
+        // Then handle legacy task
+        if (currentTask != null) {
+            currentTask.interrupt();
+            currentTask = null;
+        }
+    }
+
     /**
      * Assigns a new task to this villager, interrupting any current task.
      * This method is maintained for backward compatibility.
      *
      * @param task the task to assign
+     * @param priority the priority of the task (higher values = higher priority)
      */
-    public void assignTask(Task task) {
-        // Clear any brain tasks
-        brain.clearTasks();
-
-        // Interrupt current task if any
-        interruptTask();
-
-        // Set villager reference in the task
-        task.setAssignedEntity(this);
-
-        // Allow job to modify task if applicable
-        if (currentJob != null) {
-            currentJob.modifyTask(task);
-        }
-
-        // Set as current task
-        this.currentTask = task;
-    }
-
-
-    public void forceFarmTask() {
-        // First, clear any current tasks
-        brain.clearTasks();
-        if (currentTask != null) {
-            currentTask.interrupt();
-            currentTask = null;
-        }
-
-        System.out.println("=== FORCE FARM TASK DEBUGGING ===");
-        System.out.println("Villager position: x=" + x + ", y=" + y);
-        System.out.println("Villager role: " + getRole());
-        System.out.println("Villager speed: " + speed);
-
-        // Find a farm to work on
-        Farm targetFarm = null;
-        for (Building building : home.getBuildings()) {
-            if (building instanceof Farm) {
-                targetFarm = (Farm) building;
-                System.out.println("Found farm at: x=" + targetFarm.getX() +
-                        ", y=" + targetFarm.getY() +
-                        ", width=" + targetFarm.getWidth() +
-                        ", height=" + targetFarm.getHeight());
-                break;
-            }
-        }
-
-        if (targetFarm == null) {
-            System.out.println("No farm found for " + this);
-            return;
-        }
-
-        // Calculate distance to farm
-        float farmCenterX = targetFarm.getX() + targetFarm.getWidth() / 2;
-        float farmCenterY = targetFarm.getY() + targetFarm.getHeight() / 2;
-        float distance = (float) Math.hypot(farmCenterX - x, farmCenterY - y);
-        System.out.println("Distance to farm center: " + distance);
-
-        // Check if already at the farm
-        boolean atFarm = isAtBuilding(targetFarm);
-        System.out.println("Already at farm: " + atFarm);
-
-        // Try to create a task based on farm state
-        Task farmTask = null;
-        try {
-            if (targetFarm.hasProduceReady()) {
-                farmTask = new HarvestTask(this, targetFarm);
-                System.out.println("Creating HARVEST task for " + this);
-                System.out.println("Farm has produce ready: " + targetFarm.getProduceStock());
-            } else if (targetFarm.canPlant()) {
-                // Ensure we have seeds
-                IPlantable cropType = targetFarm.getCropType();
-                Item seedItem = cropType.getSeedItem();
-                int seedCount = getInventory().getCount(seedItem);
-                System.out.println("Current seed count: " + seedCount);
-                System.out.println("Required seeds per batch: " + cropType.getSeedsPerBatch());
-
-                if (seedCount < cropType.getSeedsPerBatch()) {
-                    // Add seeds if needed
-                    getInventory().add(seedItem, 5);
-                    System.out.println("Added seeds to " + this + ", new count: " + getInventory().getCount(seedItem));
-                }
-
-                farmTask = new PlantTask(this, targetFarm);
-                System.out.println("Creating PLANT task for " + this);
-            } else {
-                System.out.println("Farm not ready for planting or harvesting");
-                System.out.println("Farm state: plantedBatches=" + targetFarm.getPlantedBatches() +
-                        ", growProgress=" + targetFarm.getGrowProgress() +
-                        ", produceStock=" + targetFarm.getProduceStock());
-            }
-        } catch (Exception e) {
-            System.out.println("Error creating farm task: " + e.getMessage());
-            e.printStackTrace();
-        }
-
-        // Assign the task with high priority
-        if (farmTask != null) {
-            System.out.println("Assigning task: " + farmTask.getName() + " with priority 100");
-            brain.addTask(farmTask, 100);
-
-            // Move toward the farm center immediately
-            System.out.println("Moving to farm center at: x=" + farmCenterX + ", y=" + farmCenterY);
-            moveTo(farmCenterX, farmCenterY);
-
-            // Apply movement immediately
-            applyMovement();
-
-            // Log new position
-            System.out.println("New position after initial movement: x=" + x + ", y=" + y);
+    public void assignTask(Task task, int priority) {
+        if (brain != null) {
+            // Use the brain's task system with the specified priority
+            brain.addTask(task, priority);
         } else {
-            System.out.println("Could not create farm task for " + this);
+            // Legacy fallback
+            assignTask(task);
         }
-        System.out.println("=== END FORCE FARM TASK DEBUGGING ===");
     }
 
     /**
-     * Interrupts the current task if any.
+     * Assigns a new task to this villager, interrupting any current task.
+     * This method is maintained for backward compatibility.
+     * Uses a default medium priority.
+     *
+     * @param task the task to assign
      */
-    public void interruptTask() {
-        if (currentTask != null) {
-            currentTask.interrupt();
-            currentTask = null;
+    public void assignTask(Task task) {
+        // Default to medium priority (50)
+        assignTask(task, 50);
+    }
+
+    /**
+     * Gets the current task from either the brain or legacy system.
+     * Prioritizes brain tasks over legacy tasks.
+     *
+     * @return the current task, or null if none
+     */
+    public Task getTask() {
+        // Check brain first
+        if (brain != null) {
+            Task brainTask = brain.getCurrentTask();
+            if (brainTask != null) {
+                return brainTask;
+            }
         }
 
-        // Also clear brain tasks
-        brain.clearTasks();
+        // Fall back to legacy task
+        return currentTask;
+    }
+
+    /**
+     * Force the villager to wander to a specific location.
+     * This is useful for UI interaction when the player clicks to move a villager.
+     *
+     * @param targetX the x-coordinate to wander to
+     * @param targetY the y-coordinate to wander to
+     */
+    public void forceWander(float targetX, float targetY) {
+        // Create a new wander task with high priority
+        Task wanderTask = new WanderTask("Forced Wandering", targetX, targetY);
+
+        // Assign it with high priority (70) to override most other tasks
+        // but not critical tasks like sleeping (90) or harvesting (80)
+        assignTask(wanderTask, 70);
     }
 
     /**
@@ -543,11 +517,6 @@ public class Villager extends Entity {
      * @param job the new job
      */
     public void setJob(Job job) {
-        // Clean up existing job if any
-        if (currentJob != null) {
-            currentJob = null;
-        }
-
         // Assign new job
         this.currentJob = job;
 
@@ -555,7 +524,11 @@ public class Villager extends Entity {
             // Initialize job with this villager
             job.assignTo(this);
 
-            // Update role to match job title
+
+            for (Behavior b : job.getAllBehaviors()) {
+                // Add each behavior to the villager's brain
+                brain.addBehavior(b);
+            }
 
             // Update appearance based on new role
             updateAppearance();
@@ -711,11 +684,7 @@ public class Villager extends Entity {
         return brain;
     }
 
-    // ===== Getters and Setters =====
 
-    public Task getTask() {
-        return currentTask != null ? currentTask : brain.getCurrentTask();
-    }
 
     public Job getCurrentJob() {
         return currentJob;
