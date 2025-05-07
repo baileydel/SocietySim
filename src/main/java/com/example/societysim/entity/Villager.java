@@ -2,7 +2,7 @@ package com.example.societysim.entity;
 
 
 import com.example.societysim.ai.Behavior;
-import com.example.societysim.tasks.WanderTask;
+import com.example.societysim.tasks.*;
 import com.example.societysim.world.CalendarSystem;
 import com.example.societysim.items.IPlantable;
 import com.example.societysim.items.Item;
@@ -12,9 +12,6 @@ import com.example.societysim.buildings.Village;
 import com.example.societysim.job.Job;
 import com.example.societysim.rendering.TextRenderer;
 import com.example.societysim.ai.Brain;
-import com.example.societysim.tasks.HarvestTask;
-import com.example.societysim.tasks.PlantTask;
-import com.example.societysim.tasks.Task;
 import com.example.societysim.ui.Tooltip;
 import org.joml.Vector2f;
 import org.joml.Vector4f;
@@ -133,17 +130,20 @@ public class Villager extends Entity {
         // Update appearance based on state
         updateAppearance();
 
-        // Important: Update the brain FIRST - this is our primary task source
-        if (brain != null) {
-            brain.update();
-        }
+        brain.update();
 
         // Get the current task from the brain (if any)
         Task brainTask = brain != null ? brain.getCurrentTask() : null;
 
         // Handle movement for brain tasks that require location
-        if (brainTask != null && brainTask.hasRequiredLocation() && !brainTask.isAtRequiredLocation(this)) {
-            // We need to move to the required location
+        if (brainTask instanceof LocationalTask) {
+            LocationalTask t = (LocationalTask) brainTask;
+
+            targetX = t.getRequiredBuilding().getX();
+            targetY = t.getRequiredBuilding().getY();
+
+
+
             applyMovement();
         }
         // Handle legacy tasks (for backward compatibility)

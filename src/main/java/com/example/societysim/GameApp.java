@@ -32,8 +32,8 @@ public class GameApp implements GameEngine {
     private long window;
 
     // Window dimensions
-    private int width = 800;
-    private int height = 600;
+    public static int width = 800;
+    public static int height = 600;
 
     // Game simulation components
     private SimulationEngine engine;

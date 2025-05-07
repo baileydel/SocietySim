@@ -33,12 +33,8 @@ public class Brain {
 
     // Cooldown counter for task generation
     private int taskGenerationCooldown = 0;
-    // Task generation interval
-    private static final int TASK_GENERATION_INTERVAL = 5; // Generate tasks more frequently
 
-    // Counter to track how long an entity has been stuck going to a location
-    private int stuckAtLocationCounter = 0;
-    private static final int MAX_STUCK_TIME = 100; // If stuck for this many ticks, try a different task
+
 
     /**
      * Creates a new brain for the specified entity.
@@ -80,30 +76,44 @@ public class Brain {
      * Should be called each tick.
      */
     public void update() {
+        if (taskGenerationCooldown % 20 == 0) {
+            generateTasks();
+        }
+
+
+
+
+        // Check for higher priority tasks in the queue
+        TaskEntry nextTaskEntry = peekNextTask();
+        if (nextTaskEntry != null && (currentTask == null || nextTaskEntry.getPriority() > currentTaskPriority)) {
+            System.out.println("nextTaskEntry: " + nextTaskEntry.getTask() + ", priority: " + nextTaskEntry.getPriority());
+
+            // If we have a current task, interrupt it for the higher priority task
+            if (currentTask != null) {
+                interruptCurrentTask();
+                System.out.println("Interrupting current task for higher priority task: " + nextTaskEntry.getTask());
+            }
+
+            // Get the next task
+            TaskEntry entry = taskQueue.poll();
+            Task nextTask = entry.getTask();
+
+            // Assign the new task
+            if (nextTask.canPerform(entity)) {
+                currentTask = nextTask;
+                currentTaskPriority = entry.getPriority();
+                currentTask.setAssignedEntity(entity);
+            }
+        }
+
         // Process current task
         if (currentTask != null) {
             // Check if task is complete or invalid
             if (currentTask.isComplete()) {
                 currentTask = null;
                 currentTaskPriority = 0;
-                stuckAtLocationCounter = 0;
             }
             else {
-                // Handle location-based tasks and potential stuck detection
-                if (currentTask.hasRequiredLocation() && !currentTask.isAtRequiredLocation(entity)) {
-                    stuckAtLocationCounter++;
-
-                    // If we've been trying to reach the location for too long, consider ourselves stuck
-                    if (stuckAtLocationCounter > MAX_STUCK_TIME) {
-                        System.out.println("Entity appears to be stuck going to location. Trying a different task.");
-                        interruptCurrentTask();
-                    }
-                }
-                else {
-                    // We're either at the location or the task doesn't require a location
-                    stuckAtLocationCounter = 0;
-                }
-
                 if (currentTask != null) {
                     if (currentTask.hasRequiredLocation() && !currentTask.isAtRequiredLocation(entity)) {
                         // If the task requires a location and we're not there, skip this tick
@@ -116,51 +126,18 @@ public class Brain {
                     // If still not complete, continue with this task
                     if (!currentTask.isComplete()) {
                         return;
-                    } else {
+                    }
+                    else {
                         currentTask = null;
                         currentTaskPriority = 0;
-                        stuckAtLocationCounter = 0;
                     }
                 }
             }
         }
 
-        // Check for higher priority tasks in the queue
-        TaskEntry nextTaskEntry = peekNextTask();
-        if (nextTaskEntry != null &&
-                (currentTask == null || nextTaskEntry.getPriority() > currentTaskPriority)) {
 
-            // If we have a current task, interrupt it for the higher priority task
-            if (currentTask != null) {
-                interruptCurrentTask();
-            }
-
-            // Get the next task
-            TaskEntry entry = taskQueue.poll();
-            Task nextTask = entry.getTask();
-
-            // Assign the new task
-            if (nextTask.canPerform(entity)) {
-                currentTask = nextTask;
-                currentTaskPriority = entry.getPriority();
-                currentTask.setAssignedEntity(entity);
-                stuckAtLocationCounter = 0;
-            }
-        } else if (currentTask == null) {
-            // Find a new task if needed
-            currentTask = getNextTask();
-            if (currentTask != null) {
-                stuckAtLocationCounter = 0;
-            }
-        }
-
-        // Generate new tasks if it's time
-        taskGenerationCooldown--;
-        if (taskGenerationCooldown <= 0) {
-            generateTasks();
-            taskGenerationCooldown = TASK_GENERATION_INTERVAL;
-        }
     }
+
 
     /**
      * Interrupts the current task.
@@ -170,7 +147,6 @@ public class Brain {
             currentTask.interrupt();
             currentTask = null;
             currentTaskPriority = 0;
-            stuckAtLocationCounter = 0;
         }
     }
 
@@ -213,16 +189,16 @@ public class Brain {
     }
 
     /**
-     * Generates new tasks from behaviors.
-     * Each behavior can suggest tasks to add to the queue.
+     * Generates new tasks from behaviors, but filters out duplicates.
      */
     private void generateTasks() {
         for (Behavior behavior : behaviors) {
-            if (behavior.shouldExecute(entity)) {
-                List<TaskWithPriority> tasks = behavior.getTasks(entity);
+            if (!behavior.shouldExecute(entity)) continue;
 
-                for (TaskWithPriority twp : tasks) {
-                    addTask(twp.task, twp.priority);
+            for (TaskWithPriority twp : behavior.getTasks(entity)) {
+                Task t = twp.task;
+                if (t.canPerform(entity)) {
+                    addTask(t, twp.priority);
                 }
             }
         }
@@ -265,9 +241,30 @@ public class Brain {
     }
 
     /**
+     * Returns a copy of the task queue for display purposes.
+     * This is used by the UI to visualize the task prioritization.
+     *
+     * @return a list of task entries in the queue, ordered by priority
+     */
+    public List<TaskEntry> getTaskQueueForDisplay() {
+        // Create a list to hold the task entries
+        List<TaskEntry> displayList = new ArrayList<>();
+
+        // Create a copy of the queue so we don't modify the actual queue
+        PriorityQueue<TaskEntry> queueCopy = new PriorityQueue<>(taskQueue);
+
+        // Extract tasks in priority order
+        while (!queueCopy.isEmpty()) {
+            displayList.add(queueCopy.poll());
+        }
+
+        return displayList;
+    }
+
+    /**
      * Helper class to store task entries with priorities.
      */
-    private static class TaskEntry {
+    public static class TaskEntry {
         private final Task task;
         private final int priority;
 

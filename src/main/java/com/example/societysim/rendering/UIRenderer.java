@@ -4,10 +4,13 @@ import com.example.societysim.world.CalendarSystem;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.entity.Villager;
+import com.example.societysim.ai.Brain;
 import com.example.societysim.tasks.Task;
 import com.example.societysim.ui.Tooltip;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
+
+import java.util.List;
 
 import static org.lwjgl.opengl.GL11.*;
 
@@ -30,6 +33,9 @@ public class UIRenderer {
     private static final Vector4f WHITE = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
     private static final Vector4f GOLD = new Vector4f(1.0f, 0.843f, 0.0f, 1.0f);
     private static final Vector4f LIGHT_GRAY = new Vector4f(0.75f, 0.75f, 0.75f, 1.0f);
+    private static final Vector4f BLUE = new Vector4f(0.0f, 0.5f, 1.0f, 1.0f);
+    private static final Vector4f GREEN = new Vector4f(0.0f, 0.8f, 0.0f, 1.0f);
+    private static final Vector4f RED = new Vector4f(1.0f, 0.2f, 0.2f, 1.0f);
 
     // Task info display settings
     private static final Vector4f TASK_INFO_BG_COLOR = new Vector4f(0.0f, 0.0f, 0.0f, 0.6f);
@@ -37,6 +43,15 @@ public class UIRenderer {
     private static final Vector4f TASK_PROGRESS_FILL_COLOR = new Vector4f(0.0f, 0.8f, 0.0f, 0.8f);
     private static final float TASK_PROGRESS_BAR_HEIGHT = 10.0f;
     private static final float TASK_INFO_PADDING = 5.0f;
+
+    // Task queue panel settings (right side)
+    private static final Vector4f TASK_QUEUE_BG_COLOR = new Vector4f(0.1f, 0.1f, 0.1f, 0.8f);
+    private static final Vector4f TASK_QUEUE_HEADER_BG_COLOR = new Vector4f(0.2f, 0.2f, 0.2f, 0.9f);
+    private static final float TASK_QUEUE_WIDTH = 250.0f;
+    private static final float TASK_QUEUE_PADDING = 10.0f;
+    private static final float TASK_QUEUE_ITEM_HEIGHT = 35.0f;
+    private static final int MAX_VISIBLE_TASKS = 10;
+    private static final float RIGHT_MARGIN = 5.0f; // Small margin from right edge of screen
 
     public UIRenderer(int windowWidth, int windowHeight) {
         this.windowWidth = windowWidth;
@@ -106,6 +121,9 @@ public class UIRenderer {
         // Render task info for selected villager
         if (selectedVillager != null) {
             renderVillagerTaskInfo(selectedVillager);
+
+            // Render task queue visualization for selected villager
+            renderTaskQueuePanel(selectedVillager);
         }
     }
 
@@ -189,8 +207,6 @@ public class UIRenderer {
         }
     }
 
-
-
     /**
      * Renders task information for the selected villager.
      * This includes a progress bar and details about the current task.
@@ -271,10 +287,195 @@ public class UIRenderer {
         }
     }
 
+    /**
+     * Renders the task queue panel for the selected villager.
+     * This visualizes the brain's task queue to show task prioritization.
+     *
+     * @param villager the selected villager
+     */
+    private void renderTaskQueuePanel(Villager villager) {
+        Brain brain = villager.getBrain();
+        if (brain == null) return;
+
+        // Get task queue information from brain
+        List<Brain.TaskEntry> taskQueue = brain.getTaskQueueForDisplay();
+        Task currentTask = brain.getCurrentTask();
+        int currentTaskPriority = brain.getCurrentTaskPriority();
+
+        // Position on the right side of the screen (fixed position)
+        float x = windowWidth - TASK_QUEUE_WIDTH - RIGHT_MARGIN;
+        float y = 80.0f; // Start below the FPS/TPS counters
+
+        // Calculate panel height based on tasks (with min and max height)
+        int visibleTasks = Math.min(MAX_VISIBLE_TASKS, Math.max(1, taskQueue.size() + (currentTask != null ? 1 : 0)));
+        float headerHeight = 40.0f;
+        float itemsHeight = visibleTasks * TASK_QUEUE_ITEM_HEIGHT;
+        float panelHeight = headerHeight + itemsHeight + (TASK_QUEUE_PADDING * 2);
+
+        // Render panel background with border for right side panel
+        RenderUtils.renderRectangle(
+                x, y,
+                TASK_QUEUE_WIDTH, panelHeight,
+                TASK_QUEUE_BG_COLOR, projectionMatrix
+        );
+
+        // Add a border to make it stand out on the right side
+        RenderUtils.renderOutline(
+                x, y,
+                TASK_QUEUE_WIDTH, panelHeight,
+                GOLD, projectionMatrix, 2.0f
+        );
+
+        // Render header
+        RenderUtils.renderRectangle(
+                x, y,
+                TASK_QUEUE_WIDTH, headerHeight,
+                TASK_QUEUE_HEADER_BG_COLOR, projectionMatrix
+        );
+
+        // Render header text
+        float textScale = 0.6f;
+        textRenderer.renderText(
+                "Task Queue View",
+                x + TASK_QUEUE_PADDING,
+                y + TASK_QUEUE_PADDING,
+                textScale,
+                GOLD
+        );
+
+
+
+        // Draw header line
+        RenderUtils.renderRectangle(
+                x, y + headerHeight - 1,
+                TASK_QUEUE_WIDTH, 1,
+                WHITE, projectionMatrix
+        );
+
+        // Render column headers
+        float taskColX = x + TASK_QUEUE_PADDING;
+        float priorityColX = x + TASK_QUEUE_WIDTH - 70.0f;
+
+        textRenderer.renderText(
+                "Task Name",
+                taskColX,
+                y + headerHeight - TASK_QUEUE_PADDING - 5.0f,
+                textScale * 0.9f,
+                WHITE
+        );
+
+        textRenderer.renderText(
+                "Priority",
+                priorityColX,
+                y + headerHeight - TASK_QUEUE_PADDING - 5.0f,
+                textScale * 0.9f,
+                WHITE
+        );
+
+        // Start y position for task items
+        float itemY = y + headerHeight;
+
+        // Render current task first if present
+        if (currentTask != null) {
+            // Draw highlight for current task
+            RenderUtils.renderRectangle(
+                    x, itemY,
+                    TASK_QUEUE_WIDTH, TASK_QUEUE_ITEM_HEIGHT,
+                    new Vector4f(0.0f, 0.4f, 0.0f, 0.5f), projectionMatrix
+            );
+
+            // Task name with "ACTIVE" indicator
+            textRenderer.renderText(
+                    currentTask.getName() + " [ACTIVE]",
+                    taskColX,
+                    itemY + (TASK_QUEUE_ITEM_HEIGHT / 2) - 8.0f,
+                    textScale * 0.8f,
+                    GREEN
+            );
+
+            // Priority
+            textRenderer.renderText(
+                    Integer.toString(currentTaskPriority),
+                    priorityColX,
+                    itemY + (TASK_QUEUE_ITEM_HEIGHT / 2) - 8.0f,
+                    textScale * 0.8f,
+                    GREEN
+            );
+
+            // Move to next position
+            itemY += TASK_QUEUE_ITEM_HEIGHT;
+        }
+
+        // Render other tasks in queue
+        for (int i = 0; i < taskQueue.size() && i < MAX_VISIBLE_TASKS - (currentTask != null ? 1 : 0); i++) {
+            Brain.TaskEntry entry = taskQueue.get(i);
+
+            // Alternate row colors
+            if (i % 2 == 0) {
+                RenderUtils.renderRectangle(
+                        x, itemY,
+                        TASK_QUEUE_WIDTH, TASK_QUEUE_ITEM_HEIGHT,
+                        new Vector4f(0.15f, 0.15f, 0.15f, 0.5f), projectionMatrix
+                );
+            }
+
+            // Task name
+            textRenderer.renderText(
+                    entry.getTask().getName(),
+                    taskColX,
+                    itemY + (TASK_QUEUE_ITEM_HEIGHT / 2) - 8.0f,
+                    textScale * 0.8f,
+                    WHITE
+            );
+
+            // Priority with color based on value
+            Vector4f priorityColor = getPriorityColor(entry.getPriority());
+            textRenderer.renderText(
+                    Integer.toString(entry.getPriority()),
+                    priorityColX,
+                    itemY + (TASK_QUEUE_ITEM_HEIGHT / 2) - 8.0f,
+                    textScale * 0.8f,
+                    priorityColor
+            );
+
+            // Move to next position
+            itemY += TASK_QUEUE_ITEM_HEIGHT;
+        }
+
+        // If there are more tasks than we can display, show a message
+        if (taskQueue.size() > MAX_VISIBLE_TASKS - (currentTask != null ? 1 : 0)) {
+            int remaining = taskQueue.size() - (MAX_VISIBLE_TASKS - (currentTask != null ? 1 : 0));
+            textRenderer.renderText(
+                    "+" + remaining + " more tasks",
+                    x + TASK_QUEUE_WIDTH / 2 - 50.0f,
+                    itemY + 5.0f,
+                    textScale * 0.7f,
+                    LIGHT_GRAY
+            );
+        }
+    }
+
+    /**
+     * Gets an appropriate color for a task priority.
+     *
+     * @param priority the priority value
+     * @return the color for the priority
+     */
+    private Vector4f getPriorityColor(int priority) {
+        if (priority >= 80) {
+            return RED;         // High priority - red
+        } else if (priority >= 50) {
+            return GOLD;        // Medium priority - gold
+        } else if (priority >= 30) {
+            return LIGHT_GRAY;  // Low priority - light gray
+        } else {
+            return BLUE;        // Very low priority - blue
+        }
+    }
+
     public void cleanup() {
         if (textRenderer != null) {
             textRenderer.cleanup();
         }
-
     }
 }

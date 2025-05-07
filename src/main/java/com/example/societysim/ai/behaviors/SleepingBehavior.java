@@ -60,7 +60,7 @@ public class SleepingBehavior implements Behavior {
             int sleepDuration = calculateSleepDuration(hour, 0);
             
             // Create sleeping task
-            Task sleepTask = new SleepingTask(villager, sleepingPlace, sleepDuration);
+            Task sleepTask = new SleepingTask(calendar, villager, sleepingPlace, sleepDuration);
             tasks.add(new TaskWithPriority(sleepTask, SLEEP_PRIORITY));
         }
         

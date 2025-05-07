@@ -3,6 +3,7 @@ package com.example.societysim.tasks;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
+import com.example.societysim.world.CalendarSystem;
 
 /**
  * A task for sleeping in a building at night.
@@ -14,6 +15,7 @@ public class SleepingTask extends LocationalTask {
     
     private final Villager villager;
     private boolean isResting = false;
+    private final CalendarSystem calendar;
     
     /**
      * Creates a new sleeping task.
@@ -22,9 +24,10 @@ public class SleepingTask extends LocationalTask {
      * @param building the building to sleep in
      * @param duration how long to sleep in ticks
      */
-    public SleepingTask(Villager villager, Building building, int duration) {
+    public SleepingTask(CalendarSystem calender, Villager villager, Building building, int duration) {
         super("Sleeping", duration, building);
         this.villager = villager;
+        this.calendar = calender;
         setAssignedEntity(villager);
     }
     
@@ -46,11 +49,7 @@ public class SleepingTask extends LocationalTask {
         // Start resting when we reach the location
         if (!isResting) {
             isResting = true;
-            // Stop movement when sleeping
-            if (entity instanceof Villager) {
-                // We're already at the location, just ensure we're not moving
-                // No further movement needed
-            }
+
         }
         
         // Normal task progression
@@ -69,7 +68,8 @@ public class SleepingTask extends LocationalTask {
     @Override
     public boolean canPerform(Entity entity) {
         // Only villagers can sleep
-        return entity instanceof Villager;
+        return entity instanceof Villager
+                && (calendar.getHour() >= 22 || calendar.getHour() < 6);
     }
     
     /**

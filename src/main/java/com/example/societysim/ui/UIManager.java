@@ -20,8 +20,8 @@ public class UIManager {
     private final GameWorld gameWorld;
 
     // Window dimensions
-    private int windowWidth;
-    private int windowHeight;
+    public static int windowWidth;
+    public static int windowHeight;
 
     // Selection state
     private Village selectedVillage = null;

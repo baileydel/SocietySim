@@ -1,5 +1,6 @@
 package com.example.societysim.rendering;
 
+import com.example.societysim.GameApp;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.BufferUtils;
@@ -17,6 +18,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
+import static com.example.societysim.GameApp.width;
+import static com.example.societysim.ui.UIManager.windowHeight;
 import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.opengl.GL13.GL_TEXTURE0;
 import static org.lwjgl.opengl.GL13.glActiveTexture;
@@ -194,35 +197,66 @@ public class TextRenderer {
     }
 
     /**
-     * Renders a string in one batched draw.
+     * Calculates the width of text in pixels when rendered with the given scale.
+     *
+     * @param text the text to measure
+     * @param scale the scale factor
+     * @return the width of the text in pixels
      */
+    public float calculateTextWidth(String text, float scale) {
+        if (!initialized || text == null || text.isEmpty()) return 0;
+
+        float width = 0;
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            FloatBuffer xPos = stack.floats(0);
+            FloatBuffer yPos = stack.floats(0);
+            STBTTAlignedQuad q = STBTTAlignedQuad.mallocStack(stack);
+
+            for (char c : text.toCharArray()) {
+                int ci = c - FIRST_CHAR;
+                if (ci < 0 || ci >= NUM_CHARS) continue;
+
+                // Just measuring width, so we'll reset yPos each time
+                // and only care about how xPos advances
+                yPos.put(0, 0);
+                float xBefore = xPos.get(0);
+                stbtt_GetBakedQuad(charData, BITMAP_WIDTH, BITMAP_HEIGHT, ci, xPos, yPos, q, true);
+                float xAdvance = xPos.get(0) - xBefore;
+                width += xAdvance * scale;
+            }
+        }
+        return width;
+    }
+
     public void renderText(String text, float startX, float startY, float scale, Vector4f color) {
         if (!initialized || text == null || text.isEmpty()) return;
 
         // each glyph → 6 verts × (x,y,z + u,v)
         FloatBuffer buf = BufferUtils.createFloatBuffer(text.length() * 6 * 5);
 
-        try ( MemoryStack stack = MemoryStack.stackPush() ) {
-            // pen positions (in “pixel” coords before scaling)
-            FloatBuffer xpos = stack.floats(startX);
-            FloatBuffer ypos = stack.floats(startY);
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            // pen starts at (0,0) so startX/startY remain un-scaled
+            FloatBuffer xPtr = stack.floats(0f);
+            FloatBuffer yPtr = stack.floats(0f);
             STBTTAlignedQuad q = STBTTAlignedQuad.mallocStack(stack);
 
             for (char c : text.toCharArray()) {
                 int ci = c - FIRST_CHAR;
                 if (ci < 0 || ci >= NUM_CHARS) {
-                    // you could manually bump xpos by a space advance here
+                    // optional: advance by a fixed space width if you want
+                    // float spaceAdvance = yourSpaceAdvance * scale;
+                    // xPtr.put(0, xPtr.get(0) + spaceAdvance);
                     continue;
                 }
 
-                // this updates xpos,ypos to next pen and fills q.x0,y0,x1,y1 in pixel units
-                stbtt_GetBakedQuad(charData, BITMAP_WIDTH, BITMAP_HEIGHT, ci, xpos, ypos, q, true);
+                // q.x0,y0,x1,y1 are now in *unscaled* pixel coords relative to (0,0)
+                stbtt_GetBakedQuad(charData, BITMAP_WIDTH, BITMAP_HEIGHT, ci, xPtr, yPtr, q, true);
 
-                // use the quad’s baked coords *directly*, then apply your scale
-                float x0 = q.x0() * scale;
-                float y0 = q.y0() * scale;
-                float x1 = q.x1() * scale;
-                float y1 = q.y1() * scale;
+                // apply your start + scale * delta
+                float x0 = startX + q.x0() * scale;
+                float y0 = startY + q.y0() * scale;
+                float x1 = startX + q.x1() * scale;
+                float y1 = startY + q.y1() * scale;
 
                 float s0 = q.s0(), t0 = q.t0();
                 float s1 = q.s1(), t1 = q.t1();
@@ -231,17 +265,15 @@ public class TextRenderer {
                 buf.put(x0).put(y0).put(0f).put(s0).put(t0);
                 buf.put(x1).put(y0).put(0f).put(s1).put(t0);
                 buf.put(x1).put(y1).put(0f).put(s1).put(t1);
-
                 // triangle 2
                 buf.put(x0).put(y0).put(0f).put(s0).put(t0);
                 buf.put(x1).put(y1).put(0f).put(s1).put(t1);
                 buf.put(x0).put(y1).put(0f).put(s0).put(t1);
             }
         }
-
         buf.flip();
 
-        // upload & draw exactly as before
+        // ——— upload & draw ———
         shader.bind();
         shader.setUniform("projectionMatrix", projectionMatrix);
         shader.setUniform("fontTexture", 0);
@@ -255,17 +287,35 @@ public class TextRenderer {
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
         glBindBuffer(GL_ARRAY_BUFFER, vboId);
-        // orphan old data, then upload
         glBufferData(GL_ARRAY_BUFFER, buf.capacity() * Float.BYTES, GL_DYNAMIC_DRAW);
         glBufferSubData(GL_ARRAY_BUFFER, 0, buf);
 
-        // draw all glyphs
         glDrawArrays(GL_TRIANGLES, 0, buf.limit() / 5);
 
         // cleanup
         glBindVertexArray(0);
         shader.unbind();
         glBindTexture(GL_TEXTURE_2D, 0);
+    }
+
+    /**
+     * Renders a string aligned to the right side of the screen.
+     *
+     * @param text the text to render
+     * @param rightMargin the margin from the right edge of the screen
+     * @param y the y-coordinate for the text
+     * @param scale the text scale
+     * @param color the text color
+     */
+    public void renderTextRight(String text, float rightMargin, float y, float scale, Vector4f color) {
+        if (!initialized || text == null || text.isEmpty()) return;
+
+        // Calculate text width to determine the starting X position
+        float textWidth = calculateTextWidth(text, scale);
+        float x = projectionMatrix.m00() - textWidth - rightMargin;
+
+        // Render the text at the calculated position
+        renderText(text, x, y, scale, color);
     }
 
     /** Frees all GL resources. */

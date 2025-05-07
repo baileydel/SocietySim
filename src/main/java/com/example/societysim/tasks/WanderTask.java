@@ -27,6 +27,20 @@ public class WanderTask extends Task {
         this.targetY = targetY;
     }
 
+    /**
+     * Creates a new wandering task with specified name and coordinates.
+     *
+     * @param name the task name
+     * @param targetX the x-coordinate of the destination
+     * @param targetY the y-coordinate of the destination
+     * @param duration the duration in ticks
+     */
+    public WanderTask(String name, float targetX, float targetY, int duration) {
+        super(name, duration);
+        this.targetX = targetX;
+        this.targetY = targetY;
+    }
+
     @Override
     public void perform(Entity entity) {
         if (hasReachedTarget) {

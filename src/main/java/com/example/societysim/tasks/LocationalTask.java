@@ -52,7 +52,6 @@ public abstract class LocationalTask extends Task {
                 double targetY = requiredAt.getY() + requiredAt.getHeight() / 2;
                 villager.moveTo(targetX, targetY);
 
-                // IMPORTANT FIX: Apply movement immediately to avoid getting stuck
                 villager.applyMovement();
             }
         }
