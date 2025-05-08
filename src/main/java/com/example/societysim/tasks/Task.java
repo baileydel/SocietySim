@@ -2,6 +2,7 @@ package com.example.societysim.tasks;
 
 import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
+import java.util.Objects; // ← added import
 
 /**
  * Base class for any time‐based, interruptible action.
@@ -9,9 +10,9 @@ import com.example.societysim.entity.Villager;
  */
 public abstract class Task {
     private final String name;
-    private int duration;     // total ticks required
-    protected int progress = 0;       // ticks completed
-    private Entity assignedEntity; // Reference to the entity performing this task
+    private int duration;
+    protected int progress = 0;
+    private Entity assignedEntity;
 
     /**
      * Creates a task that can be done anywhere.
@@ -63,6 +64,7 @@ public abstract class Task {
             Villager villager = (Villager) assignedEntity;
             if (villager.getCurrentJob() != null) {
                 villager.getCurrentJob().onTaskCompleted(this);
+                villager.getBrain().onTaskCompleted(this);
             }
         }
     }
@@ -175,5 +177,12 @@ public abstract class Task {
             return (Villager) assignedEntity;
         }
         return null;
+    }
+
+    // ────────────────────────────────────────────────────────────────────────────
+    // Added hashCode() so Task instances can be used in hash-based collections.
+    @Override
+    public int hashCode() {
+        return Objects.hash(getClass(), name, duration, progress);
     }
 }

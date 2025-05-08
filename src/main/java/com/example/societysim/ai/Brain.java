@@ -5,10 +5,7 @@ import com.example.societysim.tasks.Task;
 import com.example.societysim.tasks.TaskWithPriority;
 import com.example.societysim.tasks.WanderTask;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.PriorityQueue;
-import java.util.Comparator;
+import java.util.*;
 
 /**
  * Represents the AI "brain" of an entity, managing its tasks and behaviors.
@@ -33,6 +30,8 @@ public class Brain {
 
     // Cooldown counter for task generation
     private int taskGenerationCooldown = 0;
+
+    private final Set<Integer> hashSet = new HashSet<>();
 
 
 
@@ -63,11 +62,17 @@ public class Brain {
      * @param priority the task priority (higher values = higher priority)
      */
     public void addTask(Task task, int priority) {
-        taskQueue.add(new TaskEntry(task, priority));
+        int hash = task.hashCode();
 
-        // If the new task has higher priority than the current task, interrupt the current task
-        if (currentTask != null && priority > currentTaskPriority) {
-            interruptCurrentTask();
+        if (!hashSet.contains(hash)) {
+            hashSet.add(hash);
+
+            taskQueue.add(new TaskEntry(task, priority));
+
+            // If the new task has higher priority than the current task, interrupt the current task
+            if (currentTask != null && priority > currentTaskPriority) {
+                interruptCurrentTask();
+            }
         }
     }
 
@@ -76,20 +81,20 @@ public class Brain {
      * Should be called each tick.
      */
     public void update() {
+        taskGenerationCooldown++;
         if (taskGenerationCooldown % 20 == 0) {
             generateTasks();
         }
-
-
-
 
         // Check for higher priority tasks in the queue
         TaskEntry nextTaskEntry = peekNextTask();
         if (nextTaskEntry != null && (currentTask == null || nextTaskEntry.getPriority() > currentTaskPriority)) {
             System.out.println("nextTaskEntry: " + nextTaskEntry.getTask() + ", priority: " + nextTaskEntry.getPriority());
 
+
             // If we have a current task, interrupt it for the higher priority task
             if (currentTask != null) {
+                hashSet.remove(currentTask.hashCode());
                 interruptCurrentTask();
                 System.out.println("Interrupting current task for higher priority task: " + nextTaskEntry.getTask());
             }
@@ -110,6 +115,9 @@ public class Brain {
         if (currentTask != null) {
             // Check if task is complete or invalid
             if (currentTask.isComplete()) {
+                System.out.println("Current task complete: " + currentTask);
+                hashSet.remove(currentTask.hashCode());
+
                 currentTask = null;
                 currentTaskPriority = 0;
             }
@@ -128,14 +136,15 @@ public class Brain {
                         return;
                     }
                     else {
+                        System.out.println("Current task complete: " + currentTask);
+                        hashSet.remove(currentTask.hashCode());
+
                         currentTask = null;
                         currentTaskPriority = 0;
                     }
                 }
             }
         }
-
-
     }
 
 
@@ -144,9 +153,13 @@ public class Brain {
      */
     private void interruptCurrentTask() {
         if (currentTask != null) {
+            System.out.println("Current task complete: " + currentTask);
+            hashSet.remove(currentTask.hashCode());
+
             currentTask.interrupt();
             currentTask = null;
             currentTaskPriority = 0;
+
         }
     }
 
@@ -155,6 +168,7 @@ public class Brain {
      */
     public void clearTasks() {
         interruptCurrentTask();
+        hashSet.clear();
         taskQueue.clear();
     }
 
@@ -167,26 +181,6 @@ public class Brain {
         return taskQueue.peek();
     }
 
-    /**
-     * Gets the next task from the queue.
-     *
-     * @return the next task, or null if none are available
-     */
-    private Task getNextTask() {
-        while (!taskQueue.isEmpty()) {
-            TaskEntry entry = taskQueue.poll();
-            Task task = entry.getTask();
-
-            // Check if task is still valid
-            if (task.canPerform(entity)) {
-                task.setAssignedEntity(entity);
-                currentTaskPriority = entry.getPriority();
-                return task;
-            }
-        }
-
-        return null;
-    }
 
     /**
      * Generates new tasks from behaviors, but filters out duplicates.
@@ -231,14 +225,6 @@ public class Brain {
         return currentTaskPriority;
     }
 
-    /**
-     * Checks if the current task is a wandering task.
-     *
-     * @return true if the current task is a wandering task
-     */
-    public boolean isCurrentTaskWandering() {
-        return currentTask instanceof WanderTask;
-    }
 
     /**
      * Returns a copy of the task queue for display purposes.
@@ -259,6 +245,11 @@ public class Brain {
         }
 
         return displayList;
+    }
+
+    public void onTaskCompleted(Task task) {
+        System.out.println("Current task complete: " + currentTask);
+        hashSet.remove(task.hashCode());
     }
 
     /**

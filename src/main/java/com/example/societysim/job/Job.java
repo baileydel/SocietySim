@@ -138,7 +138,7 @@ public abstract class Job implements Tickable, BehaviorProvider {
             List<Task> possibleTasks = generatePossibleTasks();
             if (!possibleTasks.isEmpty()) {
                 // For simplicity, pick the first available task
-                assignedVillager.assignTask(possibleTasks.get(0));
+                //assignedVillager.assignTask(possibleTasks.get(0));
             }
         }
     }
