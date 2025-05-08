@@ -167,22 +167,12 @@ public abstract class Task {
         setAssignedEntity(villager);
     }
 
-    /**
-     * Legacy method for backward compatibility.
-     *
-     * @return the assigned villager, or null if none or if assigned entity is not a villager
-     */
-    public Villager getAssignedVillager() {
-        if (assignedEntity instanceof Villager) {
-            return (Villager) assignedEntity;
-        }
-        return null;
-    }
+
 
     // ────────────────────────────────────────────────────────────────────────────
     // Added hashCode() so Task instances can be used in hash-based collections.
     @Override
     public int hashCode() {
-        return Objects.hash(getClass(), name, duration, progress);
+        return Objects.hash(getClass(), name, duration);
     }
 }
