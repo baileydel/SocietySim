@@ -3,7 +3,7 @@ package com.example.societysim.tasks;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
-import com.example.societysim.world.CalendarSystem;
+import com.example.societysim.engine.CalendarSystem;
 
 /**
  * A task for sleeping in a building at night.

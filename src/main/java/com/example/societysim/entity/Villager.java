@@ -8,9 +8,8 @@ import com.example.societysim.buildings.Village;
 import com.example.societysim.job.Job;
 import com.example.societysim.tasks.LocationalTask;
 import com.example.societysim.tasks.Task;
-import com.example.societysim.tasks.WanderTask;
 import com.example.societysim.ui.Tooltip;
-import com.example.societysim.world.CalendarSystem;
+import com.example.societysim.engine.CalendarSystem;
 import org.joml.Vector2f;
 import org.joml.Vector4f;
 

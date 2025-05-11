@@ -1,6 +1,6 @@
 package com.example.societysim.rendering;
 
-import com.example.societysim.world.CalendarSystem;
+import com.example.societysim.engine.CalendarSystem;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.entity.Villager;
@@ -156,22 +156,26 @@ public class UIRenderer {
         String dateStr = calendar.getDateString();
         String timeStr = calendar.getTimeString();
         String seasonStr = calendar.getSeason();
+        int ticksPerMinute = calendar.getTicksPerMinute();
 
         // Format the strings
         String dateText = "Date: " + dateStr;
         String timeText = "Time: " + timeStr;
         String seasonText = "Season: " + seasonStr;
+        String rateText = String.format("Time Rate: 1 min / %d ticks", ticksPerMinute);
 
         // Position the text in the top-left corner
         float x = leftMargin;
         float dateY = 20.0f;
         float timeY = 40.0f;
         float seasonY = 60.0f;
+        float rateY = 80.0f;
 
         // Render the text
         textRenderer.renderText(dateText, x, dateY, textScale, LIGHT_GRAY);
         textRenderer.renderText(timeText, x, timeY, textScale, LIGHT_GRAY);
         textRenderer.renderText(seasonText, x, seasonY, textScale, LIGHT_GRAY);
+        textRenderer.renderText(rateText, x, rateY, textScale, LIGHT_GRAY);
     }
 
     public void renderTooltip(Tooltip tt) {

@@ -1,6 +1,6 @@
 package com.example.societysim.ai.behaviors;
 
-import com.example.societysim.world.CalendarSystem;
+import com.example.societysim.engine.CalendarSystem;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;

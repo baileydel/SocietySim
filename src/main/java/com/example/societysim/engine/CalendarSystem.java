@@ -1,12 +1,13 @@
-package com.example.societysim.world;
+package com.example.societysim.engine;
 
 import com.example.societysim.Tickable;
 
 /**
  * A calendar system that tracks in-game time with minute precision,
  * advances date (day, month, year), and computes seasons.
- * Each tick advances one minute; at 20 TPS, a full in-game year (525,600 minutes)
- * lasts ~7.3 hours real time.
+ * Modified to slow down time progression, making days longer.
+ * Each TICKS_PER_MINUTE ticks now advances one minute; at 20 TPS,
+ * a full in-game day now lasts much longer in real time.
  */
 public class CalendarSystem implements Tickable {
     private int minute;   // 0-59
@@ -15,10 +16,14 @@ public class CalendarSystem implements Tickable {
     private int month;    // 1-12
     private int year;
 
+    // Time progression control
+    private static final int TICKS_PER_MINUTE = 5; // 5 ticks = 1 in-game minute (configurable)
+    private int tickCounter = 0;
+
     // Days per month (non-leap year);
     private static final int[] DAYS_IN_MONTH = {
-        31, 28, 31, 30, 31, 30,
-        31, 31, 30, 31, 30, 31
+            31, 28, 31, 30, 31, 30,
+            31, 31, 30, 31, 30, 31
     };
 
     /**
@@ -39,14 +44,20 @@ public class CalendarSystem implements Tickable {
 
     @Override
     public void tick() {
-        // advance minute
-        minute++;
-        if (minute >= 60) {
-            minute = 0;
-            hour++;
-            if (hour >= 24) {
-                hour = 0;
-                advanceDay();
+        // Count ticks and only advance time after enough ticks have passed
+        tickCounter++;
+        if (tickCounter >= TICKS_PER_MINUTE) {
+            tickCounter = 0;
+
+            // advance minute
+            minute++;
+            if (minute >= 60) {
+                minute = 0;
+                hour++;
+                if (hour >= 24) {
+                    hour = 0;
+                    advanceDay();
+                }
             }
         }
     }
@@ -92,6 +103,8 @@ public class CalendarSystem implements Tickable {
     public int getMonth() { return month; }
     /** @return year */
     public int getYear() { return year; }
+    /** @return ticks per minute setting */
+    public int getTicksPerMinute() { return TICKS_PER_MINUTE; }
 
     /**
      * @return formatted 24h time string HH:MM

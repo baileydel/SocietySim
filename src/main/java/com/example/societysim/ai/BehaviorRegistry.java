@@ -5,7 +5,7 @@ import com.example.societysim.ai.behaviors.SleepingBehavior;
 import com.example.societysim.ai.behaviors.WanderBehavior;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
-import com.example.societysim.world.CalendarSystem;
+import com.example.societysim.engine.CalendarSystem;
 
 /**
  * Factory class that registers standard behaviors to different entity types.
