@@ -1,6 +1,9 @@
 package com.example.societysim.ui;
 
 import com.example.societysim.engine.CalendarSystem;
+import com.example.societysim.objects.Stone;
+import com.example.societysim.objects.Tree;
+import com.example.societysim.rendering.RenderUtils;
 import com.example.societysim.ui.components.Button;
 import com.example.societysim.world.GameWorld;
 import com.example.societysim.buildings.Building;
@@ -15,7 +18,7 @@ import java.util.List;
 /**
  * Manages all UI-related functionality, including selection state,
  * tooltips, and UI rendering. This centralizes UI logic to follow DRY principles.
- * Updated to include UI buttons.
+ * Updated to include tree and stone selections.
  */
 public class UIManager {
     // Rendering
@@ -31,6 +34,8 @@ public class UIManager {
     private Village selectedVillage = null;
     private Villager selectedVillager = null;
     private Building selectedBuilding = null;
+    private Tree selectedTree = null;       // Added for tree selection
+    private Stone selectedStone = null;     // Added for stone selection
 
     // Current tooltip
     private Tooltip currentTooltip = null;
@@ -134,6 +139,8 @@ public class UIManager {
                 selectedVillager,
                 selectedBuilding,
                 selectedVillage,
+                selectedTree,         // Add selected tree
+                selectedStone,        // Add selected stone
                 tooltip,
                 buttons
         );
@@ -241,6 +248,8 @@ public class UIManager {
         selectedVillager = null;
         selectedBuilding = null;
         selectedVillage = null;
+        selectedTree = null;     // Add tree reset
+        selectedStone = null;    // Add stone reset
     }
 
     /**
@@ -252,6 +261,8 @@ public class UIManager {
         selectedVillager = villager;
         selectedBuilding = null;
         selectedVillage = null;
+        selectedTree = null;
+        selectedStone = null;
     }
 
     /**
@@ -263,6 +274,8 @@ public class UIManager {
         selectedBuilding = building;
         selectedVillager = null;
         selectedVillage = null;
+        selectedTree = null;
+        selectedStone = null;
     }
 
     /**
@@ -274,8 +287,35 @@ public class UIManager {
         selectedVillage = village;
         selectedVillager = null;
         selectedBuilding = null;
+        selectedTree = null;
+        selectedStone = null;
     }
 
+    /**
+     * Selects a tree.
+     *
+     * @param tree the tree to select
+     */
+    public void selectTree(Tree tree) {
+        selectedTree = tree;
+        selectedVillager = null;
+        selectedBuilding = null;
+        selectedVillage = null;
+        selectedStone = null;
+    }
+
+    /**
+     * Selects a stone.
+     *
+     * @param stone the stone to select
+     */
+    public void selectStone(Stone stone) {
+        selectedStone = stone;
+        selectedVillager = null;
+        selectedBuilding = null;
+        selectedVillage = null;
+        selectedTree = null;
+    }
 
     // Getters
 
@@ -289,6 +329,14 @@ public class UIManager {
 
     public Village getSelectedVillage() {
         return selectedVillage;
+    }
+
+    public Tree getSelectedTree() {
+        return selectedTree;
+    }
+
+    public Stone getSelectedStone() {
+        return selectedStone;
     }
 
     public boolean hasSelectedFarm() {
@@ -307,5 +355,7 @@ public class UIManager {
         if (uiRenderer != null) {
             uiRenderer.cleanup();
         }
+
+
     }
 }

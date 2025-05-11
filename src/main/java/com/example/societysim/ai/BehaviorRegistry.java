@@ -1,8 +1,6 @@
 package com.example.societysim.ai;
 
-import com.example.societysim.ai.behaviors.ObtainFoodBehavior;
-import com.example.societysim.ai.behaviors.SleepingBehavior;
-import com.example.societysim.ai.behaviors.WanderBehavior;
+import com.example.societysim.ai.behaviors.*;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
 import com.example.societysim.engine.CalendarSystem;
@@ -69,9 +67,9 @@ public class BehaviorRegistry {
             return;
         }
 
-        // Wander behavior is default
 
-        // Common behaviors for all villagers
+        brain.addBehavior(new TreeHarvestingBehavior());
+        brain.addBehavior(new StoneMiningBehavior());
 
         brain.addBehavior(new ObtainFoodBehavior());
         brain.addBehavior(new SleepingBehavior(calendar));

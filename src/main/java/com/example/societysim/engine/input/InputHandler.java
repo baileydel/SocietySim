@@ -50,7 +50,10 @@ public class InputHandler {
      */
     public void handleKeyInput(long window, int key, int scancode, int action, int mods) {
         // Update key state
-        if (action == GLFW_PRESS) {
+
+        if (key < 0 || key >= keyPressed.length) {
+            return; // Invalid key code
+        }       if (action == GLFW_PRESS) {
             keyPressed[key] = true;
         } else if (action == GLFW_RELEASE) {
             keyPressed[key] = false;

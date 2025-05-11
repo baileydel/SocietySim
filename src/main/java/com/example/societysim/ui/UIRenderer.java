@@ -5,6 +5,8 @@ import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.engine.CalendarSystem;
 import com.example.societysim.entity.Villager;
+import com.example.societysim.objects.Stone;
+import com.example.societysim.objects.Tree;
 import com.example.societysim.rendering.RenderUtils;
 import com.example.societysim.rendering.TextRenderer;
 import com.example.societysim.tasks.Task;
@@ -97,6 +99,20 @@ public class UIRenderer {
         updateProjectionMatrix();
     }
 
+    /**
+     * Renders all UI elements.
+     *
+     * @param calendar the calendar system for time display
+     * @param fps current frames per second
+     * @param tps current ticks per second
+     * @param selectedVillager the currently selected villager
+     * @param selectedBuilding the currently selected building
+     * @param selectedVillage the currently selected village
+     * @param selectedTree the currently selected tree
+     * @param selectedStone the currently selected stone
+     * @param tooltip the current tooltip
+     * @param buttons list of UI buttons
+     */
     public void render(
             CalendarSystem calendar,
             double fps,
@@ -104,6 +120,8 @@ public class UIRenderer {
             Villager selectedVillager,
             Building selectedBuilding,
             Village selectedVillage,
+            Tree selectedTree,
+            Stone selectedStone,
             Tooltip tooltip,
             List<Button> buttons
     ) {
@@ -133,6 +151,16 @@ public class UIRenderer {
 
             // Render task queue visualization for selected villager
             renderTaskQueuePanel(selectedVillager);
+        }
+
+        // Render info for selected tree
+        if (selectedTree != null) {
+            renderTreeInfo(selectedTree);
+        }
+
+        // Render info for selected stone
+        if (selectedStone != null) {
+            renderStoneInfo(selectedStone);
         }
     }
 
@@ -543,6 +571,114 @@ public class UIRenderer {
         // Draw circle at the end
         float circleRadius = 5.0f;
         RenderUtils.renderFilledCircle(endX, endY, circleRadius, 12, color, transformMatrix);
+    }
+
+    /**
+     * Renders information about the selected tree.
+     *
+     * @param tree the selected tree
+     */
+    private void renderTreeInfo(Tree tree) {
+        // Position at the bottom center of the screen
+        float infoWidth = 300.0f;
+        float infoHeight = 60.0f;
+        float x = (windowWidth - infoWidth) / 2;
+        float y = windowHeight - infoHeight - 10.0f;
+
+        // Render background panel
+        RenderUtils.renderRectangle(
+                x, y, infoWidth, infoHeight,
+                new Vector4f(0.0f, 0.3f, 0.0f, 0.8f), // Green background for trees
+                projectionMatrix
+        );
+
+        // Render tree title
+        float textScale = 0.6f;
+        textRenderer.renderText(
+                "Tree (" + tree.getGrowthStage().toString() + ")",
+                x + 10.0f,
+                y + 10.0f,
+                textScale,
+                GOLD
+        );
+
+        // Render health info
+        String healthText = String.format("Health: %d/%d", tree.getHealth(), tree.getMaxHealth());
+        textRenderer.renderText(
+                healthText,
+                x + 10.0f,
+                y + 30.0f,
+                textScale,
+                WHITE
+        );
+
+        // Render harvest info
+        String harvestText = tree.isHarvestable()
+                ? "Ready to harvest"
+                : "Not ready for harvesting";
+        Vector4f harvestColor = tree.isHarvestable() ? GREEN : LIGHT_GRAY;
+
+        textRenderer.renderText(
+                harvestText,
+                x + infoWidth - 150.0f,
+                y + 30.0f,
+                textScale * 0.8f,
+                harvestColor
+        );
+    }
+
+    /**
+     * Renders information about the selected stone.
+     *
+     * @param stone the selected stone
+     */
+    private void renderStoneInfo(Stone stone) {
+        // Position at the bottom center of the screen
+        float infoWidth = 300.0f;
+        float infoHeight = 60.0f;
+        float x = (windowWidth - infoWidth) / 2;
+        float y = windowHeight - infoHeight - 10.0f;
+
+        // Render background panel
+        RenderUtils.renderRectangle(
+                x, y, infoWidth, infoHeight,
+                new Vector4f(0.2f, 0.2f, 0.3f, 0.8f), // Gray-blue background for stones
+                projectionMatrix
+        );
+
+        // Render stone title
+        float textScale = 0.6f;
+        textRenderer.renderText(
+                "Stone (" + stone.getSize().toString() + ")",
+                x + 10.0f,
+                y + 10.0f,
+                textScale,
+                GOLD
+        );
+
+        // Render health info
+        String healthText = String.format("Health: %d/%d", stone.getHealth(), stone.getMaxHealth());
+        textRenderer.renderText(
+                healthText,
+                x + 10.0f,
+                y + 30.0f,
+                textScale,
+                WHITE
+        );
+
+        // Render mining info
+        String miningText = stone.isHarvestable()
+                ? "Ready to mine"
+                : "Depleted";
+        Vector4f miningColor = stone.isHarvestable() ? GREEN : LIGHT_GRAY;
+
+        textRenderer.renderText(
+                miningText,
+                x + infoWidth - 150.0f,
+                y + 30.0f,
+                textScale * 0.8f,
+                miningColor
+        );
     }
 
     public void cleanup() {

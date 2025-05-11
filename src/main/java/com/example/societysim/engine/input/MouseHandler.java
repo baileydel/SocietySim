@@ -1,5 +1,10 @@
 package com.example.societysim.engine.input;
 
+import com.example.societysim.objects.Stone;
+import com.example.societysim.objects.Tree;
+import com.example.societysim.tasks.HarvestTreeTask;
+import com.example.societysim.tasks.MineStoneTask;
+import com.example.societysim.tasks.Task;
 import com.example.societysim.world.GameWorld;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
@@ -282,6 +287,20 @@ public class MouseHandler {
             return;
         }
 
+        // Check for tree selection
+        Tree selectedTree = checkTreeSelection(worldX, worldY);
+        if (selectedTree != null) {
+            uiManager.selectTree(selectedTree);
+            return;
+        }
+
+        // Check for stone selection
+        Stone selectedStone = checkStoneSelection(worldX, worldY);
+        if (selectedStone != null) {
+            uiManager.selectStone(selectedStone);
+            return;
+        }
+
         // Check for building selection
         Building selectedBuilding = checkBuildingSelection(worldX, worldY);
         if (selectedBuilding != null) {
@@ -289,9 +308,9 @@ public class MouseHandler {
 
             // If the building is a farm, assign farmers to work there
             if (selectedBuilding instanceof Farm) {
-
+                // Farm-specific logic...
             } else {
-
+                // Other building logic...
             }
             return;
         }
@@ -326,8 +345,90 @@ public class MouseHandler {
         // Right-click on a selected farm toggles farm task mode
         Building selectedBuilding = uiManager.getSelectedBuilding();
         if (selectedBuilding instanceof Farm) {
-
+            // Farm-specific logic...
         }
+
+        // Right-click on a selected tree could initiate a harvest task
+        Tree selectedTree = uiManager.getSelectedTree();
+        if (selectedTree != null && selectedTree.isHarvestable()) {
+            // Find closest villager to assign harvest task
+            Villager closestVillager = findClosestVillager(selectedTree.getX(), selectedTree.getY());
+            if (closestVillager != null) {
+                try {
+                    Task harvestTask = new HarvestTreeTask(closestVillager, selectedTree);
+                    closestVillager.assignTask(harvestTask, 75); // High priority
+                    System.out.println("Assigned tree harvesting task to " + closestVillager);
+                } catch (Exception e) {
+                    System.err.println("Could not assign harvest task: " + e.getMessage());
+                }
+            }
+            return;
+        }
+
+        // Right-click on a selected stone could initiate a mining task
+        Stone selectedStone = uiManager.getSelectedStone();
+        if (selectedStone != null && selectedStone.isHarvestable()) {
+            // Find closest villager to assign mining task
+            Villager closestVillager = findClosestVillager(selectedStone.getX(), selectedStone.getY());
+            if (closestVillager != null) {
+                try {
+                    Task miningTask = new MineStoneTask(closestVillager, selectedStone);
+                    closestVillager.assignTask(miningTask, 75); // High priority
+                    System.out.println("Assigned stone mining task to " + closestVillager);
+                } catch (Exception e) {
+                    System.err.println("Could not assign mining task: " + e.getMessage());
+                }
+            }
+            return;
+        }
+    }
+
+    /**
+     * Finds the closest villager to a position.
+     *
+     * @param x the x-coordinate
+     * @param y the y-coordinate
+     * @return the closest villager, or null if none are found
+     */
+    private Villager findClosestVillager(float x, float y) {
+        List<Villager> villagers = gameWorld.getVillagers();
+        Villager closest = null;
+        float closestDistance = Float.MAX_VALUE;
+
+        for (Villager villager : villagers) {
+            float dx = villager.getX() - x;
+            float dy = villager.getY() - y;
+            float distance = (float) Math.sqrt(dx * dx + dy * dy);
+
+            if (distance < closestDistance) {
+                closest = villager;
+                closestDistance = distance;
+            }
+        }
+
+        return closest;
+    }
+
+    /**
+     * Checks for tree selection at the given world coordinates.
+     *
+     * @param worldX the x-coordinate in world space
+     * @param worldY the y-coordinate in world space
+     * @return the selected tree, or null if none
+     */
+    private Tree checkTreeSelection(float worldX, float worldY) {
+        return gameWorld.findTreeAt(worldX, worldY);
+    }
+
+    /**
+     * Checks for stone selection at the given world coordinates.
+     *
+     * @param worldX the x-coordinate in world space
+     * @param worldY the y-coordinate in world space
+     * @return the selected stone, or null if none
+     */
+    private Stone checkStoneSelection(float worldX, float worldY) {
+        return gameWorld.findStoneAt(worldX, worldY);
     }
 
     /**
@@ -391,6 +492,10 @@ public class MouseHandler {
     /**
      * Updates the current tooltip based on mouse position.
      */
+    /**
+     * Updates the current tooltip based on mouse position.
+     * Updated to handle tree and stone tooltips.
+     */
     private void updateTooltip() {
         // Do not update tooltip while dragging
         if (cameraDragging || isDraggingEntity) {
@@ -413,7 +518,23 @@ public class MouseHandler {
             }
         }
 
-        // Check for tooltips on buildings if no villager tooltip
+        // Check for tooltips on trees if no villager tooltip
+        if (currentTooltip == null) {
+            Tree tree = gameWorld.findTreeAt(worldX, worldY);
+            if (tree != null) {
+                currentTooltip = tree.createTooltip((float) mouseX, (float) mouseY);
+            }
+        }
+
+        // Check for tooltips on stones if no tree or villager tooltip
+        if (currentTooltip == null) {
+            Stone stone = gameWorld.findStoneAt(worldX, worldY);
+            if (stone != null) {
+                currentTooltip = stone.createTooltip((float) mouseX, (float) mouseY);
+            }
+        }
+
+        // Check for tooltips on buildings if no other tooltip
         if (currentTooltip == null) {
             List<Village> villages = gameWorld.getVillages();
             for (Village village : villages) {
@@ -427,7 +548,7 @@ public class MouseHandler {
             }
         }
 
-        // Check for tooltips on villages if no building tooltip
+        // Check for tooltips on villages if no other tooltip
         if (currentTooltip == null) {
             List<Village> villages = gameWorld.getVillages();
             for (Village village : villages) {

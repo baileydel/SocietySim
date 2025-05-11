@@ -1,14 +1,16 @@
 package com.example.societysim.world;
 
+import com.example.societysim.engine.CalendarSystem;
+import com.example.societysim.items.ItemStack;
+import com.example.societysim.items.WheatPlantable;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
 import com.example.societysim.buildings.Village;
-import com.example.societysim.engine.CalendarSystem;
 import com.example.societysim.engine.SimulationEngine;
 import com.example.societysim.entity.Villager;
-import com.example.societysim.items.ItemStack;
-import com.example.societysim.items.WheatPlantable;
 import com.example.societysim.job.FarmerJob;
+import com.example.societysim.objects.Stone;
+import com.example.societysim.objects.Tree;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -16,8 +18,8 @@ import java.util.Random;
 import java.util.stream.Collectors;
 
 /**
- * Manages the game world state, including villages, buildings, and entities.
- * Updated to support infinite world size but with a single village.
+ * Manages the game world state, including villages, buildings, entities, and natural resources.
+ * Updated to support trees and stones.
  */
 public class GameWorld {
     private final List<Village> villages = new ArrayList<>();
@@ -26,6 +28,9 @@ public class GameWorld {
     private final Random random = new Random();
 
     private CalendarSystem calendar;
+
+    // Add WorldObjectManager for trees, stones, and other natural resources
+    private WorldObjectManager worldObjectManager;
 
     /**
      * Creates a new, empty game world.
@@ -45,6 +50,7 @@ public class GameWorld {
 
     /**
      * Creates the initial game world with a single village, one building, one farm, and one villager.
+     * Now also generates trees and stones.
      */
     public void createInitialWorld() {
         if (engine == null) {
@@ -53,6 +59,10 @@ public class GameWorld {
 
         // Create a single village
         createMainVillage(300, 80);
+
+        // Initialize the world object manager
+        worldObjectManager = new WorldObjectManager(this);
+        worldObjectManager.initialize(engine);
     }
 
     /**
@@ -62,6 +72,7 @@ public class GameWorld {
         // Create a village
         Village village = new Village("Village A", x, y, 200, 10);
         addVillage(village);
+        village.setGameWorld(this);
         engine.registerSystem(village);
 
         // Add a single house building
@@ -80,7 +91,6 @@ public class GameWorld {
 
         // Add a single villager with the Farmer role
         Villager villager = new Villager(village, 8);
-
         villager.setJob(new FarmerJob(village));
 
         // Give the villager some wheat seeds to start with
@@ -128,6 +138,33 @@ public class GameWorld {
     }
 
     /**
+     * Gets all trees in the world.
+     *
+     * @return a list of all trees in the world
+     */
+    public List<Tree> getTrees() {
+        return worldObjectManager != null ? worldObjectManager.getTrees() : new ArrayList<>();
+    }
+
+    /**
+     * Gets all stones in the world.
+     *
+     * @return a list of all stones in the world
+     */
+    public List<Stone> getStones() {
+        return worldObjectManager != null ? worldObjectManager.getStones() : new ArrayList<>();
+    }
+
+    /**
+     * Gets the world object manager that handles natural resources.
+     *
+     * @return the world object manager
+     */
+    public WorldObjectManager getWorldObjectManager() {
+        return worldObjectManager;
+    }
+
+    /**
      * Removes dead villagers from the world.
      */
     public void removeDeadVillagers() {
@@ -164,6 +201,15 @@ public class GameWorld {
     }
 
     /**
+     * Gets the simulation engine.
+     *
+     * @return the simulation engine
+     */
+    public SimulationEngine getSimulationEngine() {
+        return engine;
+    }
+
+    /**
      * Finds a villager by ID.
      *
      * @param id the villager ID
@@ -179,7 +225,7 @@ public class GameWorld {
     }
 
     /**
-     * Finds a building by position.
+     * Finds a building at the specified position.
      *
      * @param x the x-coordinate
      * @param y the y-coordinate
@@ -198,6 +244,28 @@ public class GameWorld {
     }
 
     /**
+     * Finds a tree at the specified position.
+     *
+     * @param x the x-coordinate
+     * @param y the y-coordinate
+     * @return the tree at the specified position, or null if none
+     */
+    public Tree findTreeAt(float x, float y) {
+        return worldObjectManager != null ? worldObjectManager.findTreeAt(x, y) : null;
+    }
+
+    /**
+     * Finds a stone at the specified position.
+     *
+     * @param x the x-coordinate
+     * @param y the y-coordinate
+     * @return the stone at the specified position, or null if none
+     */
+    public Stone findStoneAt(float x, float y) {
+        return worldObjectManager != null ? worldObjectManager.findStoneAt(x, y) : null;
+    }
+
+    /**
      * Finds a village by position.
      *
      * @param x the x-coordinate
@@ -213,6 +281,4 @@ public class GameWorld {
         }
         return null;
     }
-
-
 }

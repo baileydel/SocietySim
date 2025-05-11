@@ -59,6 +59,8 @@ public class GameApp implements GameEngine {
     // OpenGL Renderers
     private EntityRenderer entityRenderer;
     private BuildingRenderer buildingRenderer;
+    private TreeRenderer treeRenderer;
+    private StoneRenderer stoneRenderer;
 
     // Camera and input
     private Camera camera;
@@ -248,6 +250,15 @@ public class GameApp implements GameEngine {
         }
 
         buildingRenderer = new BuildingRenderer(camera);
+
+        // Initialize renderers for natural resources
+        try {
+            treeRenderer = new TreeRenderer(camera);
+            stoneRenderer = new StoneRenderer(camera);
+        } catch (Exception e) {
+            System.err.println("Failed to initialize natural resource renderers: " + e.getMessage());
+            e.printStackTrace();
+        }
 
         // Initialize utility renderers
         try {
@@ -439,6 +450,11 @@ public class GameApp implements GameEngine {
         // Clean up renderers
         entityRenderer.cleanup();
         buildingRenderer.cleanup();
+        treeRenderer.cleanup();
+        stoneRenderer.cleanup();
+
+        RenderUtils.cleanup();
+
         uiManager.cleanup();
     }
 
@@ -466,6 +482,9 @@ public class GameApp implements GameEngine {
 
         // Apply camera transformation
         camera.applyTransform();
+
+        treeRenderer.render(gameWorld.getTrees(), uiManager.getSelectedTree());
+        stoneRenderer.render(gameWorld.getStones(), uiManager.getSelectedStone());
 
         // Render buildings
         buildingRenderer.render(gameWorld.getAllBuildings(), uiManager.getSelectedBuilding());
