@@ -102,7 +102,7 @@ public class GameApp implements GameEngine {
         glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
 
         // Create the window
-        window = glfwCreateWindow(width, height, "Medieval Economy Simulation", NULL, NULL);
+        window = glfwCreateWindow(width, height, "Game", NULL, NULL);
         if (window == NULL)
             throw new RuntimeException("Failed to create the GLFW window");
 
@@ -462,6 +462,7 @@ public class GameApp implements GameEngine {
     public void render() {
         // Clear the framebuffer
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
 
         // Apply camera transformation
         camera.applyTransform();
