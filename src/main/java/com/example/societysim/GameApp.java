@@ -9,6 +9,7 @@ import com.example.societysim.ui.UIManager;
 import com.example.societysim.engine.CalendarSystem;
 import com.example.societysim.ui.components.Button;
 import com.example.societysim.world.GameWorld;
+import org.joml.Vector4f;
 import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.*;
 import org.lwjgl.system.*;
@@ -24,9 +25,20 @@ import static org.lwjgl.system.MemoryUtil.*;
 
 /**
  * Main application class using LWJGL and OpenGL with enhanced mouse navigation.
- * Updated to support infinite world size.
+ * Updated to support infinite world size and time controls.
  */
 public class GameApp implements GameEngine {
+
+    // Time control variables
+    private boolean isPaused = false;
+    private int speedMultiplier = 1; // 1 = normal speed, 2 = 2x, 3 = 4x, 4 = 8x
+    private static final int[] SPEED_FACTORS = {1, 2, 4, 8}; // Mapping from speedMultiplier to actual speed factor
+    private static final String[] SPEED_LABELS = {"1x", "2x", "4x", "8x"}; // Labels for speed buttons
+
+    // UI buttons for time control
+    private Button pauseButton;
+    private Button playButton;
+    private Button speedButton;
 
     // The window handle
     private long window;
@@ -118,7 +130,16 @@ public class GameApp implements GameEngine {
                 }
             }
 
+            // Spacebar toggles pause state
+            if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
+                togglePause();
+            }
 
+            // Number keys control speed (1 for normal, 2 for 2x, 3 for 4x, 4 for 8x)
+            if (action == GLFW_PRESS && key >= GLFW_KEY_1 && key <= GLFW_KEY_4) {
+                setSpeedMultiplier(key - GLFW_KEY_0); // Convert key code to 1-4
+                updateSpeedButton();
+            }
 
             // Handle other key inputs
             inputHandler.handleKeyInput(window, key, scancode, action, mods);
@@ -133,6 +154,9 @@ public class GameApp implements GameEngine {
             // Update camera and UI
             camera.updateViewport(width, height);
             uiManager.updateWindowSize(width, height);
+
+            // Reposition time control buttons
+            positionTimeControlButtons();
         });
 
         // Setup mouse callbacks
@@ -246,20 +270,118 @@ public class GameApp implements GameEngine {
         System.out.println("Game initialized with debugging visualizations");
         System.out.println("Press 'P' to toggle progress bars");
         System.out.println("Press 'T' to toggle path rendering");
-        System.out.println("Press 'F' to force farm tasks for all farmers");
+        System.out.println("Press 'Space' to pause/play");
+        System.out.println("Press '1', '2', '3', or '4' to set speed (1x, 2x, 4x, 8x)");
     }
 
     /**
      * Adds additional UI elements to the UI manager.
      */
     private void addUIElements() {
-        // Add a button that prints a statement when clicked
-        Button printButton = new Button(
-                10, 120, 150, 40,
-                "Print Statement",
-                () -> System.out.println("Button clicked! This is a test print statement.")
+        // Create and add time control buttons
+        createTimeControlButtons();
+
+        // Position buttons
+        positionTimeControlButtons();
+
+        // Add buttons to UI manager
+        uiManager.addButton(pauseButton);
+        uiManager.addButton(playButton);
+        uiManager.addButton(speedButton);
+
+        // Initially hide the play button (since game starts in play mode)
+        playButton.setVisible(false);
+    }
+
+    /**
+     * Creates the time control buttons.
+     */
+    private void createTimeControlButtons() {
+        // Create pause button
+        pauseButton = new Button(
+                0, 0, 40, 40,
+                "⏸️",
+                this::togglePause
         );
-        uiManager.addButton(printButton);
+        pauseButton.setTextSize(1.2f);
+        pauseButton.setTextColor(new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+
+        // Create play button (initially hidden)
+        playButton = new Button(
+                0, 0, 40, 40,
+                "▶️",
+                this::togglePause
+        );
+        playButton.setTextSize(1.2f);
+        playButton.setTextColor(new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+
+        // Create speed button with initial speed
+        speedButton = new Button(
+                0, 0, 40, 40,
+                "1x",
+                this::cycleSpeed
+        );
+        speedButton.setTextColor(new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+    }
+
+    /**
+     * Positions the time control buttons at the bottom of the screen.
+     */
+    private void positionTimeControlButtons() {
+        // Position at the top center
+        float buttonY = 10; // 10 pixels from the top
+        float buttonSpacing = 10; // 10 pixels between buttons
+        float centerX = width / 2.0f;
+
+        pauseButton.setX(centerX - pauseButton.getWidth() - buttonSpacing / 2);
+        pauseButton.setY(buttonY);
+
+        playButton.setX(centerX - playButton.getWidth() - buttonSpacing / 2);
+        playButton.setY(buttonY);
+
+        speedButton.setX(centerX + buttonSpacing / 2);
+        speedButton.setY(buttonY);
+    }
+
+    /**
+     * Toggles the paused state.
+     */
+    public void togglePause() {
+        isPaused = !isPaused;
+        pauseButton.setVisible(!isPaused);
+        playButton.setVisible(isPaused);
+
+        // Print status to console
+        System.out.println("Game " + (isPaused ? "paused" : "resumed"));
+    }
+
+    /**
+     * Cycles through speed multipliers (1x -> 2x -> 4x -> 8x -> 1x)
+     */
+    public void cycleSpeed() {
+        speedMultiplier = (speedMultiplier % 4) + 1;
+        updateSpeedButton();
+
+        // Print status to console
+        System.out.println("Game speed set to " + SPEED_LABELS[speedMultiplier - 1]);
+    }
+
+    /**
+     * Sets the speed multiplier directly (1-4).
+     *
+     * @param multiplier the speed multiplier index (1-4)
+     */
+    public void setSpeedMultiplier(int multiplier) {
+        if (multiplier >= 1 && multiplier <= 4) {
+            speedMultiplier = multiplier;
+        }
+    }
+
+    /**
+     * Updates the speed button text to match the current speed.
+     */
+    private void updateSpeedButton() {
+        speedButton.setText(SPEED_LABELS[speedMultiplier - 1]);
     }
 
     private void loop() {
@@ -279,12 +401,21 @@ public class GameApp implements GameEngine {
         while (!glfwWindowShouldClose(window)) {
             long now = System.nanoTime();
 
-            // Update simulation at fixed time step
-            if (now - lastSimTime >= SIM_STEP_NS) {
-                engine.tick();
-                lastSimTime += SIM_STEP_NS;
-                tickCount++;
-                gameWorld.removeDeadVillagers();
+            // Update simulation at fixed time step, respecting pause and speed
+            if (!isPaused) {
+                int actualSpeedFactor = SPEED_FACTORS[speedMultiplier - 1];
+                long timeToAdvance = SIM_STEP_NS / actualSpeedFactor;
+
+                // Run multiple ticks based on speed multiplier
+                while (now - lastSimTime >= timeToAdvance) {
+                    engine.tick();
+                    lastSimTime += timeToAdvance;
+                    tickCount++;
+                    gameWorld.removeDeadVillagers();
+                }
+            } else {
+                // If paused, just update the last simulation time without ticking
+                lastSimTime = now;
             }
 
             // Update input handlers
@@ -373,6 +504,33 @@ public class GameApp implements GameEngine {
      */
     public boolean shouldShowPaths() {
         return showPaths;
+    }
+
+    /**
+     * Checks if the game is currently paused.
+     *
+     * @return true if game is paused
+     */
+    public boolean isPaused() {
+        return isPaused;
+    }
+
+    /**
+     * Gets the current speed multiplier (1-4).
+     *
+     * @return the speed multiplier
+     */
+    public int getSpeedMultiplier() {
+        return speedMultiplier;
+    }
+
+    /**
+     * Gets the actual speed factor based on the current multiplier.
+     *
+     * @return the actual speed factor (1, 2, 4, or 8)
+     */
+    public int getActualSpeedFactor() {
+        return SPEED_FACTORS[speedMultiplier - 1];
     }
 
     // Main program entry point

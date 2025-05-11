@@ -19,6 +19,7 @@ import static org.lwjgl.opengl.GL11.*;
 /**
  * Renders UI elements including tooltips and text.
  * Uses the new batched TextRenderer.
+ * Updated to support time control UI elements.
  */
 public class UIRenderer {
     // Batched text renderer
@@ -184,6 +185,45 @@ public class UIRenderer {
         textRenderer.renderText(timeText, x, timeY, textScale, LIGHT_GRAY);
         textRenderer.renderText(seasonText, x, seasonY, textScale, LIGHT_GRAY);
         textRenderer.renderText(rateText, x, rateY, textScale, LIGHT_GRAY);
+    }
+
+    /**
+     * Renders a UI button.
+     *
+     * @param button the button to render
+     */
+    private void renderButton(Button button) {
+        // Skip rendering if button is not visible
+        if (!button.isVisible()) {
+            return;
+        }
+
+        // Render button background
+        RenderUtils.renderRectangle(
+                button.getX(), button.getY(),
+                button.getWidth(), button.getHeight(),
+                button.getCurrentColor(), projectionMatrix
+        );
+
+        // Render button border
+        RenderUtils.renderOutline(
+                button.getX(), button.getY(),
+                button.getWidth(), button.getHeight(),
+                button.getBorderColor(), projectionMatrix, 1.0f
+        );
+
+        // Render button text
+        float textScale = button.getTextSize();
+        float textX = button.getX() + (button.getWidth() - textRenderer.calculateTextWidth(button.getText(), textScale)) / 2;
+        float textY = button.getY() + (button.getHeight() - 20.0f) / 2;
+
+        textRenderer.renderText(
+                button.getText(),
+                textX,
+                textY,
+                textScale,
+                button.getTextColor()
+        );
     }
 
     public void renderTooltip(Tooltip tt) {
@@ -355,8 +395,6 @@ public class UIRenderer {
                 GOLD
         );
 
-
-
         // Draw header line
         RenderUtils.renderRectangle(
                 x, y + headerHeight - 1,
@@ -505,40 +543,6 @@ public class UIRenderer {
         // Draw circle at the end
         float circleRadius = 5.0f;
         RenderUtils.renderFilledCircle(endX, endY, circleRadius, 12, color, transformMatrix);
-    }
-
-    /**
-     * Renders a UI button.
-     *
-     * @param button the button to render
-     */
-    private void renderButton(Button button) {
-        // Render button background
-        RenderUtils.renderRectangle(
-                button.getX(), button.getY(),
-                button.getWidth(), button.getHeight(),
-                button.getCurrentColor(), projectionMatrix
-        );
-
-        // Render button border
-        RenderUtils.renderOutline(
-                button.getX(), button.getY(),
-                button.getWidth(), button.getHeight(),
-                button.getBorderColor(), projectionMatrix, 1.0f
-        );
-
-        // Render button text
-        float textScale = 0.6f;
-        float textX = button.getX() + (button.getWidth() - textRenderer.calculateTextWidth(button.getText(), textScale)) / 2;
-        float textY = button.getY() + (button.getHeight() - 20.0f) / 2;
-
-        textRenderer.renderText(
-                button.getText(),
-                textX,
-                textY,
-                textScale,
-                button.getTextColor()
-        );
     }
 
     public void cleanup() {
