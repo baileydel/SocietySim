@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Map;
 
 import com.example.societysim.engine.CalendarSystem;
+import com.example.societysim.rendering.IRenderable;
+import com.example.societysim.rendering.WorldRenderer;
 import com.example.societysim.world.GameWorld;
 import com.example.societysim.engine.ITickable;
 import com.example.societysim.entity.Villager;
@@ -17,9 +19,9 @@ import org.joml.Vector4f;
 
 /**
  * Represents a village that contains buildings and villagers.
- * Updated for OpenGL rendering compatibility.
+ * Updated to implement IRenderable for unified rendering.
  */
-public class Village implements ITickable {
+public class Village implements ITickable, IRenderable {
     private final String name;
     private final float x, y, size;
     private int population;
@@ -31,8 +33,9 @@ public class Village implements ITickable {
     private CalendarSystem calendar;
 
     // Cached values for rendering
-    private Vector4f color = new Vector4f(0.2f, 0.2f, 0.2f, 1.0f); // Dark gray
-    private Vector4f borderColor = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f); // White
+    private Vector4f color = new Vector4f(0.2f, 0.2f, 0.2f, 0.1f); // Very transparent dark gray
+    private Vector4f borderColor = new Vector4f(1.0f, 1.0f, 1.0f, 0.5f); // Semi-transparent white
+    private Vector4f selectedBorderColor = new Vector4f(1.0f, 1.0f, 0.0f, 0.8f); // Gold for selected
 
     /**
      * Creates a new village at the specified position.
@@ -197,8 +200,6 @@ public class Village implements ITickable {
         return gameWorld;
     }
 
-// Add this method to the GameWorld class
-
     /**
      * Gets the calendar system.
      *
@@ -208,46 +209,87 @@ public class Village implements ITickable {
         return calendar;
     }
 
+    // IRenderable implementation
 
-    /**
-     * Gets the vertices for rendering this village.
-     *
-     * @return a list of 4 vertices (x, y coordinates) for the village square
-     */
-    public List<Vector2f> getVertices() {
-        List<Vector2f> vertices = new ArrayList<>();
-
-        // Square vertices (counter-clockwise)
-        vertices.add(new Vector2f(x, y));                 // Top-left
-        vertices.add(new Vector2f(x + size, y));          // Top-right
-        vertices.add(new Vector2f(x + size, y + size));   // Bottom-right
-        vertices.add(new Vector2f(x, y + size));          // Bottom-left
-
-        return vertices;
+    @Override
+    public float[] getVertices() {
+        // Simple square for the village bounds
+        return new float[] {
+                0, 0, 0,           // Top-left
+                size, 0, 0,         // Top-right
+                size, size, 0,      // Bottom-right
+                0, size, 0          // Bottom-left
+        };
     }
 
-    /**
-     * Gets the fill color for this village.
-     *
-     * @return the fill color as RGBA
-     */
-    public Vector4f getColor() {
-        return color;
+    @Override
+    public int[] getIndices() {
+        // Two triangles forming a square
+        return new int[] {
+                0, 1, 2,  // First triangle
+                0, 2, 3   // Second triangle
+        };
     }
 
-    /**
-     * Gets the border color for this village.
-     *
-     * @return the border color as RGBA
-     */
-    public Vector4f getBorderColor() {
-        return borderColor;
+    @Override
+    public Vector4f getColor(boolean isSelected) {
+        // Return appropriate color based on selection state
+        if (isSelected) {
+            return new Vector4f(0.3f, 0.3f, 0.3f, 0.2f); // Highlighted version
+        }
+
+        // Default is a very transparent overlay to show village boundary
+        return color; // Almost transparent dark gray
+    }
+
+    @Override
+    public float[] getPosition() {
+        return new float[] {x, y, 0.0f};
+    }
+
+    @Override
+    public float[] getSize() {
+        return new float[] {size, size, 0.0f};
+    }
+
+    @Override
+    public RenderableType getType() {
+        return RenderableType.BUILDING; // Villages are treated as special buildings
+    }
+
+    @Override
+    public void customRender(WorldRenderer renderer, boolean isSelected) {
+        // Render village border
+        Vector4f borderColor = isSelected
+                ? selectedBorderColor  // Gold for selected
+                : this.borderColor;    // White for normal
+
+        float borderWidth = isSelected ? 3.0f : 2.0f;
+
+        // Render border outline
+        renderer.renderOutline(x, y, size, size, borderColor, borderWidth);
+
+        // Render village name at the top center
+        // This would require text rendering capabilities in WorldRenderer
+        // For now, this is handled by the UI system
     }
 
     // Getters
     public String getName() { return name; }
     public float getX() { return x; }
     public float getY() { return y; }
-    public float getSize() { return size; }
+
+    public float getSizeF() { return size; }
+
     public int getPopulation() { return population; }
+
+    // Additional getters for the rendering properties
+    public Vector4f getColor() { return color; }
+    public Vector4f getBorderColor() { return borderColor; }
+    public Vector4f getSelectedBorderColor() { return selectedBorderColor; }
+
+    // Setters for the rendering properties
+    public void setColor(Vector4f color) { this.color = color; }
+    public void setBorderColor(Vector4f borderColor) { this.borderColor = borderColor; }
+    public void setSelectedBorderColor(Vector4f selectedBorderColor) { this.selectedBorderColor = selectedBorderColor; }
 }

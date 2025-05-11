@@ -6,6 +6,8 @@ import com.example.societysim.ai.Brain;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.job.Job;
+import com.example.societysim.rendering.IRenderable;
+import com.example.societysim.rendering.WorldRenderer;
 import com.example.societysim.tasks.LocationalTask;
 import com.example.societysim.tasks.Task;
 import com.example.societysim.ui.Tooltip;
@@ -20,9 +22,9 @@ import java.util.Random;
 /**
  * Villager entity: represents a person in the simulation.
  * Handles movement, tasks, jobs, and stats tracking.
- * Updated to use Brain for AI decision making and to render its own info panel.
+ * Updated to implement IRenderable for unified rendering.
  */
-public class Villager extends Entity {
+public class Villager extends Entity implements IRenderable {
     // Random number generator for movement
     private final Random random = new Random();
 
@@ -79,11 +81,12 @@ public class Villager extends Entity {
      * Places the villager at a random position within their home village.
      */
     private void randomizePosition() {
-        float startX = home.getX() + random.nextFloat() * home.getSize();
-        float startY = home.getY() + random.nextFloat() * home.getSize();
+        float startX = home.getX() + random.nextFloat() * home.getSizeF();
+        float startY = home.getY() + random.nextFloat() * home.getSizeF();
         setPosition(startX, startY);
         pickNewTarget();
     }
+
 
     /**
      * Selects a new random movement target, potentially outside the village.
@@ -92,10 +95,10 @@ public class Villager extends Entity {
         // Choose whether to stay near village or wander further
         if (random.nextFloat() < 0.7f) {
             // 70% chance to stay relatively close to village
-            float explorationRadius = home.getSize() * 2;
+            float explorationRadius = home.getSizeF() * 2;
 
-            float centerX = home.getX() + home.getSize() / 2;
-            float centerY = home.getY() + home.getSize() / 2;
+            float centerX = home.getX() + home.getSizeF() / 2;
+            float centerY = home.getY() + home.getSizeF() / 2;
 
             // Random angle and distance within radius
             float angle = random.nextFloat() * (float)Math.PI * 2;
@@ -417,13 +420,6 @@ public class Villager extends Entity {
     }
 
     /**
-     * Creates a tooltip for this villager.
-     *
-     * @param mouseX the mouse x-coordinate
-     * @param mouseY the mouse y-coordinate
-     * @return a tooltip with villager information
-     */
-    /**
      * Creates a tooltip for this villager with enhanced status information.
      * Use this to replace the existing createTooltip method.
      *
@@ -500,23 +496,6 @@ public class Villager extends Entity {
         return distance <= size / 2;
     }
 
-    /**
-     * Gets the vertices for rendering this villager as a quad.
-     *
-     * @return a list of 4 vertices (x, y coordinates)
-     */
-    @Override
-    public List<Vector2f> getVertices() {
-        List<Vector2f> vertices = new ArrayList<>();
-
-        // Square vertices (counter-clockwise)
-        vertices.add(new Vector2f(x, y));                 // Top-left
-        vertices.add(new Vector2f(x + size, y));          // Top-right
-        vertices.add(new Vector2f(x + size, y + size));   // Bottom-right
-        vertices.add(new Vector2f(x, y + size));          // Bottom-left
-
-        return vertices;
-    }
 
     /**
      * Gets an appropriate color for a stat based on its value.
@@ -553,20 +532,219 @@ public class Villager extends Entity {
     }
 
 
+    @Override
+    public float[] getVertices() {
+        // Simple quad for villager
+        float s = size; // The villager's size
+        return new float[] {
+                0, 0, 0,           // Top-left
+                s, 0, 0,           // Top-right
+                s, s, 0,           // Bottom-right
+                0, s, 0            // Bottom-left
+        };
+    }
+
+    @Override
+    public int[] getIndices() {
+        // Two triangles forming a quad
+        return new int[] {
+                0, 1, 2,  // First triangle
+                0, 2, 3   // Second triangle
+        };
+    }
+
+    @Override
+    public Vector4f getColor(boolean isSelected) {
+        if (isSelected) {
+            return new Vector4f(0.0f, 1.0f, 1.0f, 1.0f); // Cyan for selection
+        }
+
+        // If sleeping, use a different color
+        if (isSleeping()) {
+            return new Vector4f(0.5f, 0.5f, 0.7f, 1.0f); // Blue-ish for sleeping
+        }
+
+        // If the villager has a job, use the job color
+        if (currentJob != null) {
+            return currentJob.getColor();
+        }
+
+        // Default color (sandy brown for no job)
+        return new Vector4f(0.956f, 0.643f, 0.376f, 1.0f);
+    }
+
+    @Override
+    public float[] getPosition() {
+        return new float[] {x, y, 0.0f};
+    }
+
+    @Override
+    public float[] getSize() {
+        return new float[] {size, size, 0.0f};
+    }
+
+    @Override
+    public RenderableType getType() {
+        return RenderableType.ENTITY;
+    }
+
+    @Override
+    public void customRender(WorldRenderer renderer, boolean isSelected) {
+        // Render movement path if enabled
+        renderPath(renderer, isSelected);
+
+
+        // Render task progress bar if enabled
+        renderTaskProgressBar(renderer, isSelected);
+
+
+        // Selection highlight
+        if (isSelected) {
+            renderer.renderOutline(x, y, size, size, new Vector4f(0.0f, 1.0f, 1.0f, 1.0f), 2.0f);
+        }
+    }
+
+    /**
+     * Renders the path from a villager to its current movement target.
+     *
+     * @param renderer the renderer
+     * @param isSelected whether the villager is selected
+     */
+    private void renderPath(WorldRenderer renderer, boolean isSelected) {
+        // Only render movement path if villager is moving
+        Task currentTask = getBrain().getCurrentTask();
+        if (currentTask == null) {
+            currentTask = getTask();
+        }
+
+        // Skip if there's a locational task (that path takes precedence)
+        if (currentTask != null && currentTask.hasRequiredLocation() && !currentTask.isAtRequiredLocation(this)) {
+            renderTaskLocationPath(renderer, currentTask, isSelected);
+            return;
+        }
+
+        // Calculate current distance to target
+        float startX = x + size / 2;
+        float startY = y + size / 2;
+        float targetX = this.targetX;
+        float targetY = this.targetY;
+        float distance = (float) Math.hypot(targetX - startX, targetY - startY);
+
+        // Only render path if target is far enough away
+        if (distance > size * 2) {
+            // Determine path color - brighter if selected
+            Vector4f pathColor = isSelected
+                    ? new Vector4f(0.0f, 1.0f, 1.0f, 0.6f)  // Cyan for selected
+                    : new Vector4f(0.6f, 0.6f, 0.6f, 0.4f); // Light gray for others
+
+            // Helper methods for paths now in renderer
+            renderer.renderPath(startX, startY, targetX, targetY, pathColor, 1.5f);
+
+            // Draw filled circle at destination
+            float circleRadius = isSelected ? 6.0f : 4.0f;
+            renderer.renderFilledCircle(targetX, targetY, circleRadius, 12, pathColor);
+        }
+    }
+
+    /**
+     * Renders the path from a villager to its required task location.
+     *
+     * @param renderer the renderer
+     * @param task the task with a required location
+     * @param isSelected whether the villager is selected
+     */
+    private void renderTaskLocationPath(WorldRenderer renderer, Task task, boolean isSelected) {
+        if (task.hasRequiredLocation() && !task.isAtRequiredLocation(this)) {
+            // Get the position of the required building from the task
+            if (task instanceof LocationalTask) {
+                LocationalTask locTask = (LocationalTask) task;
+
+                // Get building location
+                Building building = locTask.getRequiredBuilding();
+
+                // Calculate building center
+                float buildingCenterX = building.getX() + building.getWidth() / 2;
+                float buildingCenterY = building.getY() + building.getHeight() / 2;
+
+                // Calculate villager center
+                float villagerCenterX = x + size / 2;
+                float villagerCenterY = y + size / 2;
+
+                // Determine path color - task paths are yellow/gold
+                Vector4f pathColor = isSelected
+                        ? new Vector4f(1.0f, 0.84f, 0.0f, 0.8f)  // Gold for selected
+                        : new Vector4f(1.0f, 0.84f, 0.0f, 0.5f); // Lighter gold for others
+
+                // Draw dashed path line
+                renderer.renderPath(
+                        villagerCenterX, villagerCenterY,
+                        buildingCenterX, buildingCenterY,
+                        pathColor, 2.0f
+                );
+
+                // Draw filled circle at destination (larger for task paths)
+                float circleRadius = isSelected ? 8.0f : 6.0f;
+                renderer.renderFilledCircle(
+                        buildingCenterX, buildingCenterY, circleRadius, 12,
+                        pathColor
+                );
+            }
+        }
+    }
+
+    /**
+     * Renders a progress bar for a villager's current task.
+     *
+     * @param renderer the renderer
+     * @param isSelected whether the villager is selected
+     */
+    private void renderTaskProgressBar(WorldRenderer renderer, boolean isSelected) {
+        // Get the villager's current task (prioritizing brain task over legacy task)
+        Task currentTask = getBrain().getCurrentTask();
+        if (currentTask == null) {
+            currentTask = getTask();
+        }
+
+        // Only render if there's an active task
+        if (currentTask != null && !currentTask.isComplete()) {
+            float progress = (float) currentTask.getProgressFraction();
+
+            // Position the progress bar above the villager
+            float barX = x;
+            float barY = y - 5.0f;
+            float barWidth = size;
+            float barHeight = 3.0f;
+
+            // Get villager's custom progress bar colors if available, otherwise use defaults
+            Vector4f bgColor = progressBarBgColor;
+            Vector4f fillColor = progressBarFillColor;
+
+            // Make progress bar stand out more if selected
+            if (isSelected) {
+                fillColor = new Vector4f(0.0f, 1.0f, 1.0f, 0.9f); // Cyan
+            }
+
+            // Render the progress bar
+            renderer.renderProgressBar(
+                    barX, barY, barWidth, barHeight,
+                    progress, bgColor, fillColor
+            );
+        }
+    }
 
     public Job getCurrentJob() {
         return currentJob;
     }
 
     public String getRole() {
-        return currentJob.getTitle();
+        return currentJob != null ? currentJob.getTitle() : "Villager";
     }
 
     public Village getHome() {
         return home;
     }
 
-    public float getSize() {
+    public float getSizeF() {
         return size;
     }
 

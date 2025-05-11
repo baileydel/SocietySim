@@ -5,6 +5,8 @@ import com.example.societysim.ui.ITooltipProvider;
 import com.example.societysim.engine.ITickable;
 
 import com.example.societysim.ai.Brain;
+import com.example.societysim.rendering.IRenderable;
+import com.example.societysim.rendering.WorldRenderer;
 import com.example.societysim.ui.Tooltip;
 import com.example.societysim.engine.Camera;
 import org.joml.Vector2f;
@@ -17,9 +19,9 @@ import java.util.List;
  * Base game entity. Tracks unique ID, position, inventory, basic movement,
  * path history, and per-tick lifecycle, including predicted future path.
  * Implements ITooltipProvider for consistent tooltip behavior.
- * Updated to include AI brain system.
+ * Updated to implement IRenderable for unified rendering.
  */
-public abstract class Entity implements ITickable, ITooltipProvider {
+public abstract class Entity implements ITickable, ITooltipProvider, IRenderable {
     private static long nextId = 0;
     private final long id;
     protected float x, y;
@@ -63,8 +65,6 @@ public abstract class Entity implements ITickable, ITooltipProvider {
 
         // Register default behaviors
         BehaviorRegistry.registerBehaviors(this, brain);
-
-        System.out.println("iw43");
     }
 
     /** Unique identifier. */
@@ -260,8 +260,6 @@ public abstract class Entity implements ITickable, ITooltipProvider {
         if (brain != null) {
             brain.update();
         }
-
-        // Subclasses should override this to add additional behavior
     }
 
     /**
@@ -287,11 +285,53 @@ public abstract class Entity implements ITickable, ITooltipProvider {
                 .addLine("Entity #" + id);
     }
 
-    /**
-     * Gets the vertices for rendering this entity.
-     * Subclasses should override this to provide specific vertex data.
-     *
-     * @return a list of vertices for rendering
-     */
-    public abstract List<Vector2f> getVertices();
+    // IRenderable implementation
+
+    @Override
+    public float[] getVertices() {
+        // Provide default vertices (simple quad)
+        float size = 10.0f; // Default size for generic entities
+        return new float[] {
+                0, 0, 0,           // Top-left
+                size, 0, 0,        // Top-right
+                size, size, 0,     // Bottom-right
+                0, size, 0         // Bottom-left
+        };
+    }
+
+    @Override
+    public int[] getIndices() {
+        // Default indices for a quad (two triangles)
+        return new int[] {
+                0, 1, 2,  // First triangle
+                0, 2, 3   // Second triangle
+        };
+    }
+
+    @Override
+    public float[] getPosition() {
+        return new float[] {x, y, 0.0f};
+    }
+
+    @Override
+    public float[] getSize() {
+        // Default size for generic entities
+        float size = 10.0f;
+        return new float[] {size, size, 0.0f};
+    }
+
+    @Override
+    public RenderableType getType() {
+        return RenderableType.ENTITY;
+    }
+
+    @Override
+    public void customRender(WorldRenderer renderer, boolean isSelected) {
+        // Default implementation just adds a selection outline if selected
+        if (isSelected) {
+            // Get entity size from the getSize method
+            float[] size = getSize();
+            renderer.renderOutline(x, y, size[0], size[1], selectedColor, 2.0f);
+        }
+    }
 }

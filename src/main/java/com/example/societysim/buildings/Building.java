@@ -2,6 +2,8 @@ package com.example.societysim.buildings;
 
 import com.example.societysim.engine.ITickable;
 import com.example.societysim.engine.Camera;
+import com.example.societysim.rendering.IRenderable;
+import com.example.societysim.rendering.WorldRenderer;
 import com.example.societysim.ui.Tooltip;
 import org.joml.Vector2f;
 import org.joml.Vector4f;
@@ -11,9 +13,9 @@ import java.util.List;
 
 /**
  * Base class for all buildings.
- * Updated for OpenGL rendering compatibility.
+ * Updated to implement IRenderable interface for unified rendering.
  */
-public class Building implements ITickable {
+public class Building implements ITickable, IRenderable {
     private final String name;
     private final float x, y, width, height;
 
@@ -87,30 +89,54 @@ public class Building implements ITickable {
         return tooltip;
     }
 
-    /**
-     * Gets the vertices for rendering this building.
-     *
-     * @return a list of 4 vertices (x, y coordinates) for the building
-     */
-    public List<Vector2f> getVertices() {
-        List<Vector2f> vertices = new ArrayList<>();
+    // IRenderable implementation
 
-        // Rectangle vertices (counter-clockwise)
-        vertices.add(new Vector2f(x, y));                 // Top-left
-        vertices.add(new Vector2f(x + width, y));         // Top-right
-        vertices.add(new Vector2f(x + width, y + height));// Bottom-right
-        vertices.add(new Vector2f(x, y + height));        // Bottom-left
-
-        return vertices;
+    @Override
+    public float[] getVertices() {
+        // Simple quad vertices (relative to origin)
+        return new float[] {
+                0, 0, 0,                 // Top-left
+                width, 0, 0,             // Top-right
+                width, height, 0,        // Bottom-right
+                0, height, 0             // Bottom-left
+        };
     }
 
-    /**
-     * Gets the fill color for this building.
-     *
-     * @return the fill color as RGBA
-     */
-    public Vector4f getColor() {
-        return color;
+    @Override
+    public int[] getIndices() {
+        // Two triangles forming a quad
+        return new int[] {
+                0, 1, 2,  // First triangle
+                0, 2, 3   // Second triangle
+        };
+    }
+
+    @Override
+    public Vector4f getColor(boolean isSelected) {
+        return isSelected ? new Vector4f(0.0f, 1.0f, 1.0f, 1.0f) : color;
+    }
+
+    @Override
+    public float[] getPosition() {
+        return new float[] {x, y, 0.0f};
+    }
+
+    @Override
+    public float[] getSize() {
+        return new float[] {width, height, 0.0f};
+    }
+
+    @Override
+    public RenderableType getType() {
+        return RenderableType.BUILDING;
+    }
+
+    @Override
+    public void customRender(WorldRenderer renderer, boolean isSelected) {
+        // Add a border for selected buildings
+        if (isSelected) {
+            renderer.renderOutline(x, y, width, height, borderColor, 2.0f);
+        }
     }
 
     /**
@@ -123,30 +149,12 @@ public class Building implements ITickable {
     }
 
     /**
-     * Gets the border color for this building.
-     *
-     * @return the border color as RGBA
-     */
-    public Vector4f getBorderColor() {
-        return borderColor;
-    }
-
-    /**
      * Sets the border color for this building.
      *
      * @param borderColor the new border color
      */
     public void setBorderColor(Vector4f borderColor) {
         this.borderColor = borderColor;
-    }
-
-    /**
-     * Gets the text color for this building's name.
-     *
-     * @return the text color as RGBA
-     */
-    public Vector4f getTextColor() {
-        return textColor;
     }
 
     /**
@@ -158,10 +166,14 @@ public class Building implements ITickable {
         this.textColor = textColor;
     }
 
-    // Getters for position and dimensions
+    // Getters
+
     public String getName() { return name; }
     public float getX() { return x; }
     public float getY() { return y; }
     public float getWidth() { return width; }
     public float getHeight() { return height; }
+    public Vector4f getColor() { return color; }
+    public Vector4f getBorderColor() { return borderColor; }
+    public Vector4f getTextColor() { return textColor; }
 }

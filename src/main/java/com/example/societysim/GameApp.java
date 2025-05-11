@@ -16,6 +16,8 @@ import org.lwjgl.system.*;
 
 import java.nio.*;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.lwjgl.glfw.Callbacks.*;
 import static org.lwjgl.glfw.GLFW.*;
@@ -25,7 +27,7 @@ import static org.lwjgl.system.MemoryUtil.*;
 
 /**
  * Main application class using LWJGL and OpenGL with enhanced mouse navigation.
- * Updated to support infinite world size and time controls.
+ * Updated to use the unified rendering system.
  */
 public class GameApp implements GameEngine {
 
@@ -56,11 +58,8 @@ public class GameApp implements GameEngine {
     private int frameCount = 0, tickCount = 0;
     private double currentFps = 0, currentTps = 0;
 
-    // OpenGL Renderers
-    private EntityRenderer entityRenderer;
-    private BuildingRenderer buildingRenderer;
-    private TreeRenderer treeRenderer;
-    private StoneRenderer stoneRenderer;
+    // Unified renderer
+    private WorldRenderer worldRenderer;
 
     // Camera and input
     private Camera camera;
@@ -104,7 +103,7 @@ public class GameApp implements GameEngine {
         glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
 
         // Create the window
-        window = glfwCreateWindow(width, height, "Game", NULL, NULL);
+        window = glfwCreateWindow(width, height, "Society Sim", NULL, NULL);
         if (window == NULL)
             throw new RuntimeException("Failed to create the GLFW window");
 
@@ -116,9 +115,7 @@ public class GameApp implements GameEngine {
                 System.out.println("Progress bars " + (showProgressBars ? "enabled" : "disabled"));
 
                 // Update renderer settings
-                if (entityRenderer != null) {
-                    entityRenderer.setShowProgressBars(showProgressBars);
-                }
+                worldRenderer.setShowProgressBars(showProgressBars);
             }
 
             // Toggle path rendering with 'T' key (T for Track/Trail)
@@ -127,9 +124,7 @@ public class GameApp implements GameEngine {
                 System.out.println("Path rendering " + (showPaths ? "enabled" : "disabled"));
 
                 // Update renderer settings
-                if (entityRenderer != null) {
-                    entityRenderer.setShowPaths(showPaths);
-                }
+                worldRenderer.setShowPaths(showPaths);
             }
 
             // Spacebar toggles pause state
@@ -226,9 +221,6 @@ public class GameApp implements GameEngine {
         // Create camera and input handlers with enhanced navigation capabilities
         camera = new Camera(width, height);
 
-        // No need to set camera constraints for infinite world
-        // camera.clearDragConstraints();
-
         // Initialize UI manager
         uiManager = new UIManager(width, height, camera, gameWorld);
 
@@ -239,33 +231,13 @@ public class GameApp implements GameEngine {
         inputHandler = new InputHandler(camera, this);
         mouseHandler = new MouseHandler(camera, this, gameWorld);
 
-        // Initialize renderers
+        // Initialize unified renderer
         try {
-            entityRenderer = new EntityRenderer(camera);
-            entityRenderer.setShowPaths(showPaths);
-            entityRenderer.setShowProgressBars(showProgressBars);
+            worldRenderer = new WorldRenderer(camera);
+            worldRenderer.setShowPaths(showPaths);
+            worldRenderer.setShowProgressBars(showProgressBars);
         }
         catch (Exception e) {
-            e.printStackTrace();
-        }
-
-        buildingRenderer = new BuildingRenderer(camera);
-
-        // Initialize renderers for natural resources
-        try {
-            treeRenderer = new TreeRenderer(camera);
-            stoneRenderer = new StoneRenderer(camera);
-        } catch (Exception e) {
-            System.err.println("Failed to initialize natural resource renderers: " + e.getMessage());
-            e.printStackTrace();
-        }
-
-        // Initialize utility renderers
-        try {
-            RenderUtils.initRectangleRendering();
-            RenderUtils.initLineRendering();
-        } catch (Exception e) {
-            System.err.println("Failed to initialize utility renderers: " + e.getMessage());
             e.printStackTrace();
         }
 
@@ -448,13 +420,8 @@ public class GameApp implements GameEngine {
         }
 
         // Clean up renderers
-        entityRenderer.cleanup();
-        buildingRenderer.cleanup();
-        treeRenderer.cleanup();
-        stoneRenderer.cleanup();
-
+        worldRenderer.cleanup();
         RenderUtils.cleanup();
-
         uiManager.cleanup();
     }
 
@@ -479,21 +446,53 @@ public class GameApp implements GameEngine {
         // Clear the framebuffer
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-
         // Apply camera transformation
         camera.applyTransform();
 
-        treeRenderer.render(gameWorld.getTrees(), uiManager.getSelectedTree());
-        stoneRenderer.render(gameWorld.getStones(), uiManager.getSelectedStone());
+        // Collection of all renderable objects
+        List<IRenderable> renderables = new ArrayList<>();
 
-        // Render buildings
-        buildingRenderer.render(gameWorld.getAllBuildings(), uiManager.getSelectedBuilding());
+        // Collect trees
+        renderables.addAll(gameWorld.getTrees());
 
-        // Render village borders
-        buildingRenderer.renderVillageBorders(gameWorld.getVillages(), uiManager.getSelectedVillage());
+        // Collect stones
+        renderables.addAll(gameWorld.getStones());
 
-        // Render entities
-        entityRenderer.render(gameWorld.getVillagers(), uiManager.getSelectedVillager());
+        // Collect buildings
+        renderables.addAll(gameWorld.getAllBuildings());
+
+        // Collect villagers
+        renderables.addAll(gameWorld.getVillagers());
+
+        // Collect villages
+        renderables.addAll(gameWorld.getVillages());
+
+        // Set selected objects in the renderer
+        worldRenderer.clearSelection();
+
+        // Set selection based on UI Manager's selected object
+        if (uiManager.getSelectedVillager() != null) {
+            worldRenderer.selectObject(uiManager.getSelectedVillager());
+        }
+
+        if (uiManager.getSelectedBuilding() != null) {
+            worldRenderer.selectObject(uiManager.getSelectedBuilding());
+        }
+
+        if (uiManager.getSelectedTree() != null) {
+            worldRenderer.selectObject(uiManager.getSelectedTree());
+        }
+
+        if (uiManager.getSelectedStone() != null) {
+            worldRenderer.selectObject(uiManager.getSelectedStone());
+        }
+
+        if (uiManager.getSelectedVillage() != null) {
+            worldRenderer.selectObject(uiManager.getSelectedVillage());
+        }
+
+        // Render all world objects with one call
+        worldRenderer.render(renderables);
 
         // Reset camera for UI rendering
         camera.resetTransform();

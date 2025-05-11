@@ -1,0 +1,434 @@
+package com.example.societysim.rendering;
+
+import com.example.societysim.engine.Camera;
+import org.joml.Vector4f;
+import org.lwjgl.BufferUtils;
+
+import java.nio.FloatBuffer;
+import java.nio.IntBuffer;
+import java.util.*;
+
+import static org.lwjgl.opengl.GL11.*;
+import static org.lwjgl.opengl.GL15.*;
+import static org.lwjgl.opengl.GL20.glEnableVertexAttribArray;
+import static org.lwjgl.opengl.GL20.glVertexAttribPointer;
+import static org.lwjgl.opengl.GL30.*;
+
+/**
+ * Unified renderer that handles rendering of all game objects.
+ * Replaces the separate renderers for different object types.
+ */
+public class WorldRenderer {
+    private static final int MAX_BATCH_SIZE = 1000;
+    private static final int VERTEX_SIZE = 9; // x,y,z, u,v, r,g,b,a
+
+    // Main shader program
+    private ShaderProgram shader;
+
+    // Camera for transformations
+    private Camera camera;
+
+    // Batch rendering for each object type
+    private Map<IRenderable.RenderableType, BatchData> batchDataMap = new HashMap<>();
+
+    // Selected objects
+    private Set<IRenderable> selectedObjects = new HashSet<>();
+
+    /**
+     * Creates a new world renderer.
+     *
+     * @param camera the camera to use for transforms
+     */
+    public WorldRenderer(Camera camera) {
+        this.camera = camera;
+
+        try {
+            // Initialize shader
+            shader = createDefaultShader();
+
+            // Initialize batch data for each renderable type
+            for (IRenderable.RenderableType type : IRenderable.RenderableType.values()) {
+                batchDataMap.put(type, new BatchData());
+            }
+
+            // Initialize utility renderers
+            RenderUtils.initLineRendering();
+            RenderUtils.initRectangleRendering();
+
+        } catch (Exception e) {
+            System.err.println("Error initializing WorldRenderer: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    /**
+     * Creates the default shader for world rendering.
+     *
+     * @return the shader program
+     * @throws Exception if shader creation fails
+     */
+    private ShaderProgram createDefaultShader() throws Exception {
+        String vertexShaderSource =
+                "#version 330 core\n" +
+                        "layout (location = 0) in vec3 position;\n" +
+                        "layout (location = 1) in vec2 texCoord;\n" +
+                        "layout (location = 2) in vec4 color;\n" +
+                        "\n" +
+                        "out vec2 fragTexCoord;\n" +
+                        "out vec4 fragColor;\n" +
+                        "\n" +
+                        "uniform mat4 transformMatrix;\n" +
+                        "\n" +
+                        "void main() {\n" +
+                        "    gl_Position = transformMatrix * vec4(position, 1.0);\n" +
+                        "    fragTexCoord = texCoord;\n" +
+                        "    fragColor = color;\n" +
+                        "}\n";
+
+        String fragmentShaderSource =
+                "#version 330 core\n" +
+                        "in vec2 fragTexCoord;\n" +
+                        "in vec4 fragColor;\n" +
+                        "\n" +
+                        "out vec4 outColor;\n" +
+                        "\n" +
+                        "void main() {\n" +
+                        "    outColor = fragColor;\n" +
+                        "}\n";
+
+        return new ShaderProgram(vertexShaderSource, fragmentShaderSource);
+    }
+
+    /**
+     * Marks an object as selected.
+     *
+     * @param object the object to select
+     */
+    public void selectObject(IRenderable object) {
+        if (object != null) {
+            selectedObjects.add(object);
+        }
+    }
+
+    /**
+     * Unmarks an object as selected.
+     *
+     * @param object the object to unselect
+     */
+    public void unselectObject(IRenderable object) {
+        if (object != null) {
+            selectedObjects.remove(object);
+        }
+    }
+
+    /**
+     * Clears all selected objects.
+     */
+    public void clearSelection() {
+        selectedObjects.clear();
+    }
+
+    /**
+     * Renders a list of renderable objects.
+     *
+     * @param renderables the list of objects to render
+     */
+    public void render(List<IRenderable> renderables) {
+        if (renderables == null || renderables.isEmpty()) {
+            return;
+        }
+
+        // Group renderables by type for batched rendering
+        Map<IRenderable.RenderableType, List<IRenderable>> groupedRenderables = new HashMap<>();
+        for (IRenderable renderable : renderables) {
+            IRenderable.RenderableType type = renderable.getType();
+            if (!groupedRenderables.containsKey(type)) {
+                groupedRenderables.put(type, new ArrayList<>());
+            }
+            groupedRenderables.get(type).add(renderable);
+        }
+
+        // Enable appropriate OpenGL states
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
+        // Render each group separately
+        for (Map.Entry<IRenderable.RenderableType, List<IRenderable>> entry : groupedRenderables.entrySet()) {
+            renderBatch(entry.getKey(), entry.getValue());
+        }
+
+        // Render any custom renderable objects
+        for (IRenderable renderable : renderables) {
+            boolean isSelected = selectedObjects.contains(renderable);
+            renderable.customRender(this, isSelected);
+        }
+    }
+
+    /**
+     * Renders a batch of objects of the same type.
+     *
+     * @param type the object type
+     * @param objects the objects to render
+     */
+    private void renderBatch(IRenderable.RenderableType type, List<IRenderable> objects) {
+        BatchData batchData = batchDataMap.get(type);
+
+        // Bind shader and set transform matrix
+        shader.bind();
+        shader.setUniform("transformMatrix", camera.getTransformMatrix());
+
+        // Prepare and submit data
+        FloatBuffer vertexBuffer = BufferUtils.createFloatBuffer(objects.size() * 4 * VERTEX_SIZE); // 4 vertices per quad
+        IntBuffer indexBuffer = BufferUtils.createIntBuffer(objects.size() * 6); // 6 indices per quad (2 triangles)
+
+        int vertexCount = 0;
+
+        // Process each object
+        for (int i = 0; i < objects.size(); i++) {
+            IRenderable obj = objects.get(i);
+            boolean isSelected = selectedObjects.contains(obj);
+
+            // Get object data
+            float[] vertices = obj.getVertices();
+            int[] indices = obj.getIndices();
+            Vector4f color = obj.getColor(isSelected);
+            float[] position = obj.getPosition();
+            float[] size = obj.getSize();
+
+            // Add vertices to buffer
+            for (int v = 0; v < vertices.length; v += 3) {
+                // Position: apply object position and size
+                vertexBuffer.put(vertices[v] + position[0]);
+                vertexBuffer.put(vertices[v + 1] + position[1]);
+                vertexBuffer.put(vertices[v + 2] + position[2]);
+
+                // Tex coords (simple mapping)
+                vertexBuffer.put((vertices[v] - vertices[0]) / size[0]);
+                vertexBuffer.put((vertices[v + 1] - vertices[1]) / size[1]);
+
+                // Color
+                vertexBuffer.put(color.x).put(color.y).put(color.z).put(color.w);
+            }
+
+            // Add indices to buffer (adjust for batching)
+            int verticesPerObject = vertices.length / 3;
+            for (int idx : indices) {
+                indexBuffer.put(idx + vertexCount);
+            }
+
+            vertexCount += verticesPerObject;
+
+            // If we've hit the batch size limit or this is the last object, submit the batch
+            if (i == objects.size() - 1 || vertexCount >= MAX_BATCH_SIZE) {
+                vertexBuffer.flip();
+                indexBuffer.flip();
+
+                // Submit batch
+                submitBatch(batchData, vertexBuffer, indexBuffer, vertexCount, indexBuffer.limit());
+
+                // Reset for next batch if needed
+                if (i < objects.size() - 1) {
+                    vertexBuffer = BufferUtils.createFloatBuffer((objects.size() - i - 1) * 4 * VERTEX_SIZE);
+                    indexBuffer = BufferUtils.createIntBuffer((objects.size() - i - 1) * 6);
+                    vertexCount = 0;
+                }
+            }
+        }
+
+        // Unbind shader
+        shader.unbind();
+    }
+
+    /**
+     * Helper method to render a path between two points.
+     * This creates a dashed line from start to end.
+     *
+     * @param startX start x-coordinate
+     * @param startY start y-coordinate
+     * @param endX end x-coordinate
+     * @param endY end y-coordinate
+     * @param color path color
+     * @param lineWidth line width in pixels
+     */
+    public void renderPath(float startX, float startY, float endX, float endY, Vector4f color, float lineWidth) {
+        RenderUtils.renderPath(
+                startX, startY, endX, endY,
+                color, camera.getTransformMatrix(), lineWidth, 10.0f, 5.0f
+        );
+    }
+
+    /**
+     * Helper method to render a circle outline.
+     *
+     * @param centerX center x-coordinate
+     * @param centerY center y-coordinate
+     * @param radius radius of the circle
+     * @param segments number of segments
+     * @param color circle color
+     * @param lineWidth line width in pixels
+     */
+    public void renderCircle(float centerX, float centerY, float radius, int segments, Vector4f color, float lineWidth) {
+        RenderUtils.renderCircle(
+                centerX, centerY, radius, segments,
+                color, camera.getTransformMatrix(), lineWidth
+        );
+    }
+
+    /**
+     * Helper method to render a rectangle.
+     *
+     * @param x left x-coordinate
+     * @param y top y-coordinate
+     * @param width width of the rectangle
+     * @param height height of the rectangle
+     * @param color rectangle color
+     */
+    public void renderRectangle(float x, float y, float width, float height, Vector4f color) {
+        RenderUtils.renderRectangle(
+                x, y, width, height,
+                color, camera.getTransformMatrix()
+        );
+    }
+
+
+    /**
+     * Submits a batch of vertices to the GPU and renders it.
+     *
+     * @param batchData the batch data for this type
+     * @param vertexBuffer the vertex buffer
+     * @param indexBuffer the index buffer
+     * @param vertexCount the number of vertices
+     * @param indexCount the number of indices
+     */
+    private void submitBatch(BatchData batchData, FloatBuffer vertexBuffer, IntBuffer indexBuffer,
+                             int vertexCount, int indexCount) {
+        // Initialize batch VAO/VBO if needed
+        if (batchData.vaoId == 0) {
+            batchData.vaoId = glGenVertexArrays();
+            batchData.vboId = glGenBuffers();
+            batchData.eboId = glGenBuffers();
+        }
+
+        // Bind VAO
+        glBindVertexArray(batchData.vaoId);
+
+        // Update VBO
+        glBindBuffer(GL_ARRAY_BUFFER, batchData.vboId);
+        glBufferData(GL_ARRAY_BUFFER, vertexBuffer, GL_DYNAMIC_DRAW);
+
+        // Position attribute (x, y, z)
+        glVertexAttribPointer(0, 3, GL_FLOAT, false, VERTEX_SIZE * Float.BYTES, 0);
+        glEnableVertexAttribArray(0);
+
+        // Texture coordinates attribute (u, v)
+        glVertexAttribPointer(1, 2, GL_FLOAT, false, VERTEX_SIZE * Float.BYTES, 3 * Float.BYTES);
+        glEnableVertexAttribArray(1);
+
+        // Color attribute (r, g, b, a)
+        glVertexAttribPointer(2, 4, GL_FLOAT, false, VERTEX_SIZE * Float.BYTES, 5 * Float.BYTES);
+        glEnableVertexAttribArray(2);
+
+        // Update EBO
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, batchData.eboId);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, indexBuffer, GL_DYNAMIC_DRAW);
+
+        // Draw elements
+        glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, 0);
+
+        // Unbind VAO
+        glBindVertexArray(0);
+    }
+
+    /**
+     * Helper method to render a line.
+     *
+     * @param x1 start x-coordinate
+     * @param y1 start y-coordinate
+     * @param x2 end x-coordinate
+     * @param y2 end y-coordinate
+     * @param color line color
+     * @param lineWidth line width in pixels
+     */
+    public void renderLine(float x1, float y1, float x2, float y2, Vector4f color, float lineWidth) {
+        RenderUtils.renderLine(x1, y1, x2, y2, color, camera.getTransformMatrix(), lineWidth);
+    }
+
+    /**
+     * Helper method to render an outline.
+     *
+     * @param x left x-coordinate
+     * @param y top y-coordinate
+     * @param width width of the rectangle
+     * @param height height of the rectangle
+     * @param color outline color
+     * @param lineWidth line width in pixels
+     */
+    public void renderOutline(float x, float y, float width, float height, Vector4f color, float lineWidth) {
+        RenderUtils.renderOutline(x, y, width, height, color, camera.getTransformMatrix(), lineWidth);
+    }
+
+    /**
+     * Helper method to render a progress bar.
+     *
+     * @param x the x-coordinate
+     * @param y the y-coordinate
+     * @param width the width
+     * @param height the height
+     * @param progress the progress (0-1)
+     * @param bgColor the background color
+     * @param fillColor the fill color
+     */
+    public void renderProgressBar(float x, float y, float width, float height,
+                                  float progress, Vector4f bgColor, Vector4f fillColor) {
+        RenderUtils.renderProgressBar(
+                x, y, width, height,
+                progress, bgColor, fillColor,
+                camera.getTransformMatrix()
+        );
+    }
+
+    /**
+     * Helper method to render a filled circle.
+     *
+     * @param centerX center x-coordinate
+     * @param centerY center y-coordinate
+     * @param radius radius
+     * @param segments number of segments
+     * @param color circle color
+     */
+    public void renderFilledCircle(float centerX, float centerY, float radius, int segments, Vector4f color) {
+        RenderUtils.renderFilledCircle(
+                centerX, centerY, radius, segments,
+                color, camera.getTransformMatrix()
+        );
+    }
+
+    /**
+     * Cleans up OpenGL resources.
+     */
+    public void cleanup() {
+        if (shader != null) {
+            shader.cleanup();
+        }
+
+        // Clean up batch data
+        for (BatchData batchData : batchDataMap.values()) {
+            if (batchData.vaoId != 0) {
+                glDeleteBuffers(batchData.vboId);
+                glDeleteBuffers(batchData.eboId);
+                glDeleteVertexArrays(batchData.vaoId);
+            }
+        }
+
+        RenderUtils.cleanup();
+    }
+
+    /**
+     * Helper class to store batch rendering data for each object type.
+     */
+    private static class BatchData {
+        int vaoId = 0;
+        int vboId = 0;
+        int eboId = 0;
+    }
+}
