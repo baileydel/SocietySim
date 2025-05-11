@@ -1,7 +1,7 @@
 package com.example.societysim.job;
 
 import com.example.societysim.ai.BehaviorProvider;
-import com.example.societysim.Tickable;
+import com.example.societysim.engine.ITickable;
 import com.example.societysim.entity.Villager;
 import com.example.societysim.tasks.Task;
 import org.joml.Vector4f;
@@ -12,7 +12,7 @@ import java.util.List;
  * Represents a profession or occupation that a villager can have.
  * Each job defines what tasks the villager can perform and what buildings they interact with.
  */
-public abstract class Job implements Tickable, BehaviorProvider {
+public abstract class Job implements ITickable, BehaviorProvider {
     private final String title;
     private final String description;
     protected Villager assignedVillager;

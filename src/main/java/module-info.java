@@ -24,4 +24,6 @@ module com.example.societysim {
     opens com.example.societysim.world to javafx.fxml;
     exports com.example.societysim.items;
     opens com.example.societysim.items to javafx.fxml;
+    exports com.example.societysim.ui;
+    opens com.example.societysim.ui to javafx.fxml;
 }

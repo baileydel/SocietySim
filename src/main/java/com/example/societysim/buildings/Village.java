@@ -6,7 +6,7 @@ import java.util.Map;
 
 import com.example.societysim.engine.CalendarSystem;
 import com.example.societysim.world.GameWorld;
-import com.example.societysim.Tickable;
+import com.example.societysim.engine.ITickable;
 import com.example.societysim.entity.Villager;
 import com.example.societysim.job.JobManager;
 import com.example.societysim.engine.Camera;
@@ -19,7 +19,7 @@ import org.joml.Vector4f;
  * Represents a village that contains buildings and villagers.
  * Updated for OpenGL rendering compatibility.
  */
-public class Village implements Tickable {
+public class Village implements ITickable {
     private final String name;
     private final float x, y, size;
     private int population;

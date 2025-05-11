@@ -1,24 +1,22 @@
 package com.example.societysim.engine;
 
-import com.example.societysim.Tickable;
-
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
 public class SimulationEngine {
-    private final List<Tickable> systems = new ArrayList<>();
+    private final List<ITickable> systems = new ArrayList<>();
 
     public SimulationEngine(Duration tickDuration) {
         // tickDuration reserved for future use
     }
 
-    public void registerSystem(Tickable system) {
+    public void registerSystem(ITickable system) {
         systems.add(system);
     }
 
     public void tick() {
-        for (Tickable sys : systems) {
+        for (ITickable sys : systems) {
             sys.tick();
         }
     }

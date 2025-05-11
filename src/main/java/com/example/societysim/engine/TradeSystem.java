@@ -1,5 +1,3 @@
 package com.example.societysim.engine;
 
-import com.example.societysim.Tickable;
-
-public class TradeSystem implements Tickable { public void tick() {} }
+public class TradeSystem implements ITickable { public void tick() {} }

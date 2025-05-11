@@ -1,7 +1,5 @@
 package com.example.societysim.engine;
 
-import com.example.societysim.Tickable;
-
 /**
  * A calendar system that tracks in-game time with minute precision,
  * advances date (day, month, year), and computes seasons.
@@ -9,7 +7,7 @@ import com.example.societysim.Tickable;
  * Each TICKS_PER_MINUTE ticks now advances one minute; at 20 TPS,
  * a full in-game day now lasts much longer in real time.
  */
-public class CalendarSystem implements Tickable {
+public class CalendarSystem implements ITickable {
     private int minute;   // 0-59
     private int hour;     // 0-23
     private int day;      // 1-based

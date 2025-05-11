@@ -1,6 +1,6 @@
 package com.example.societysim.job;
 
-import com.example.societysim.Tickable;
+import com.example.societysim.engine.ITickable;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.entity.Villager;
 
@@ -13,7 +13,7 @@ import java.util.Map;
 /**
  * Manages village-wide job assignments and statistics.
  */
-public class JobManager implements Tickable {
+public class JobManager implements ITickable {
     private final Village village;
     private final Map<String, List<Villager>> jobDistribution = new HashMap<>();
     private final List<Class<? extends Job>> availableJobClasses = new ArrayList<>();

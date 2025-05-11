@@ -1,8 +1,8 @@
 package com.example.societysim.entity;
 
 import com.example.societysim.ai.BehaviorRegistry;
-import com.example.societysim.ITooltipProvider;
-import com.example.societysim.Tickable;
+import com.example.societysim.ui.ITooltipProvider;
+import com.example.societysim.engine.ITickable;
 
 import com.example.societysim.ai.Brain;
 import com.example.societysim.ui.Tooltip;
@@ -19,7 +19,7 @@ import java.util.List;
  * Implements ITooltipProvider for consistent tooltip behavior.
  * Updated to include AI brain system.
  */
-public abstract class Entity implements Tickable, ITooltipProvider {
+public abstract class Entity implements ITickable, ITooltipProvider {
     private static long nextId = 0;
     private final long id;
     protected float x, y;

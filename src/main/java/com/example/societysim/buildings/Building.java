@@ -1,6 +1,6 @@
 package com.example.societysim.buildings;
 
-import com.example.societysim.Tickable;
+import com.example.societysim.engine.ITickable;
 import com.example.societysim.engine.Camera;
 import com.example.societysim.ui.Tooltip;
 import org.joml.Vector2f;
@@ -13,7 +13,7 @@ import java.util.List;
  * Base class for all buildings.
  * Updated for OpenGL rendering compatibility.
  */
-public class Building implements Tickable {
+public class Building implements ITickable {
     private final String name;
     private final float x, y, width, height;
 
