@@ -7,6 +7,7 @@ import com.example.societysim.engine.input.MouseHandler;
 import com.example.societysim.rendering.*;
 import com.example.societysim.ui.UIManager;
 import com.example.societysim.engine.CalendarSystem;
+import com.example.societysim.ui.components.Button;
 import com.example.societysim.world.GameWorld;
 import org.lwjgl.glfw.*;
 import org.lwjgl.opengl.*;
@@ -205,6 +206,9 @@ public class GameApp implements GameEngine {
         // Initialize UI manager
         uiManager = new UIManager(width, height, camera, gameWorld);
 
+        // Add additional UI elements
+        addUIElements();
+
         // Initialize input handlers
         inputHandler = new InputHandler(camera, this);
         mouseHandler = new MouseHandler(camera, this, gameWorld);
@@ -243,6 +247,19 @@ public class GameApp implements GameEngine {
         System.out.println("Press 'P' to toggle progress bars");
         System.out.println("Press 'T' to toggle path rendering");
         System.out.println("Press 'F' to force farm tasks for all farmers");
+    }
+
+    /**
+     * Adds additional UI elements to the UI manager.
+     */
+    private void addUIElements() {
+        // Add a button that prints a statement when clicked
+        Button printButton = new Button(
+                10, 120, 150, 40,
+                "Print Statement",
+                () -> System.out.println("Button clicked! This is a test print statement.")
+        );
+        uiManager.addButton(printButton);
     }
 
     private void loop() {
@@ -311,7 +328,7 @@ public class GameApp implements GameEngine {
         }
     }
 
-    private void render() {
+    public void render() {
         // Clear the framebuffer
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -330,7 +347,7 @@ public class GameApp implements GameEngine {
         // Reset camera for UI rendering
         camera.resetTransform();
 
-        // Render UI elements (only tooltips)
+        // Render UI elements (tooltips, buttons, etc.)
         uiManager.render(calendar, currentFps, currentTps);
     }
 

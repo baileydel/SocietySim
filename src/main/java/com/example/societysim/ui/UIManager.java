@@ -1,17 +1,21 @@
 package com.example.societysim.ui;
 
 import com.example.societysim.engine.CalendarSystem;
+import com.example.societysim.ui.components.Button;
 import com.example.societysim.world.GameWorld;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.engine.Camera;
 import com.example.societysim.entity.Villager;
-import com.example.societysim.rendering.UIRenderer;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Manages all UI-related functionality, including selection state,
  * tooltips, and UI rendering. This centralizes UI logic to follow DRY principles.
+ * Updated to include UI buttons.
  */
 public class UIManager {
     // Rendering
@@ -31,6 +35,9 @@ public class UIManager {
     // Current tooltip
     private Tooltip currentTooltip = null;
     private Tooltip dragTooltip = null;
+
+    // UI Buttons
+    private final List<Button> buttons = new ArrayList<>();
 
     // Farm task modes
     public enum FarmTaskMode {
@@ -57,6 +64,21 @@ public class UIManager {
 
         // Create UI renderer
         this.uiRenderer = new UIRenderer(windowWidth, windowHeight);
+
+        // Initialize UI elements
+        initializeUI();
+    }
+
+    /**
+     * Initialize UI elements like buttons.
+     */
+    private void initializeUI() {
+        // Add a test button
+        addButton(new Button(
+                windowWidth - 150, 120, 130, 40,
+                "Test Button",
+                () -> System.out.println("Button clicked!")
+        ));
     }
 
     /**
@@ -71,15 +93,27 @@ public class UIManager {
         if (uiRenderer != null) {
             uiRenderer.updateWindowSize(width, height);
         }
+
+        // Update button positions if needed
+        // For this example, we'll just keep the test button in the same relative position
+        if (!buttons.isEmpty()) {
+            Button testButton = buttons.get(0);
+            testButton.setX(width - 150);
+        }
     }
 
     /**
-     * Updates the UI state, checking timers and other time-based UI elements.
+     * Updates the UI state, checking timers, button hover states, and other time-based UI elements.
      */
     public void update() {
-        // This method is empty after removing UI functionality
-    }
+        // Update button states
+        double mouseX = camera.getLastMouseX();
+        double mouseY = camera.getLastMouseY();
 
+        for (Button button : buttons) {
+            button.update(mouseX, mouseY);
+        }
+    }
 
     /**
      * Renders all UI elements.
@@ -100,7 +134,8 @@ public class UIManager {
                 selectedVillager,
                 selectedBuilding,
                 selectedVillage,
-                tooltip
+                tooltip,
+                buttons
         );
 
         // If a villager is selected, render its info panel
@@ -113,6 +148,70 @@ public class UIManager {
                     selectedVillager.createTooltip(screenX, screenY)
             );
         }
+    }
+
+    /**
+     * Handles mouse press events for UI elements.
+     *
+     * @param mouseX the mouse x-coordinate
+     * @param mouseY the mouse y-coordinate
+     * @return true if a UI element was clicked
+     */
+    public boolean handleMousePress(double mouseX, double mouseY) {
+        // Check buttons
+        for (Button button : buttons) {
+            if (button.onMousePressed(mouseX, mouseY)) {
+                return true; // Button was pressed
+            }
+        }
+
+        return false; // No UI element was pressed
+    }
+
+    /**
+     * Handles mouse release events for UI elements.
+     *
+     * @param mouseX the mouse x-coordinate
+     * @param mouseY the mouse y-coordinate
+     * @return true if a UI element was clicked
+     */
+    public boolean handleMouseRelease(double mouseX, double mouseY) {
+        // Check buttons
+        for (Button button : buttons) {
+            if (button.onMouseReleased(mouseX, mouseY)) {
+                return true; // Button was clicked
+            }
+        }
+
+        return false; // No UI element was clicked
+    }
+
+    /**
+     * Adds a button to the UI.
+     *
+     * @param button the button to add
+     */
+    public void addButton(Button button) {
+        buttons.add(button);
+    }
+
+    /**
+     * Removes a button from the UI.
+     *
+     * @param button the button to remove
+     * @return true if the button was removed
+     */
+    public boolean removeButton(Button button) {
+        return buttons.remove(button);
+    }
+
+    /**
+     * Gets all buttons in the UI.
+     *
+     * @return a list of UI buttons
+     */
+    public List<Button> getButtons() {
+        return new ArrayList<>(buttons);
     }
 
     /**
@@ -177,64 +276,6 @@ public class UIManager {
         selectedBuilding = null;
     }
 
-    /**
-     * Cycles through farm task modes.
-     */
-    public void cycleFarmTaskMode() {
-        switch (currentFarmTaskMode) {
-            case AUTO:
-                currentFarmTaskMode = FarmTaskMode.PLANT_ONLY;
-                break;
-            case PLANT_ONLY:
-                currentFarmTaskMode = FarmTaskMode.HARVEST_ONLY;
-                break;
-            case HARVEST_ONLY:
-                currentFarmTaskMode = FarmTaskMode.AUTO;
-                break;
-        }
-    }
-
-    /**
-     * Assigns farmers to work at a farm.
-     *
-     * @param farm the farm to assign farmers to
-     */
-    public void assignFarmersToFarm(Farm farm) {
-        for (Villager villager : gameWorld.getVillagers()) {
-            if ("Farmer".equals(villager.getRole())) {
-                // Move to a random position within the farm
-                float farmCenterX = farm.getX() + farm.getWidth() / 2;
-                float farmCenterY = farm.getY() + farm.getHeight() / 2;
-                float offsetX = (float)(Math.random() - 0.5) * farm.getWidth() * 0.6f;
-                float offsetY = (float)(Math.random() - 0.5) * farm.getHeight() * 0.6f;
-
-                villager.moveTo(farmCenterX + offsetX, farmCenterY + offsetY);
-
-                // Interrupt current task if not already at this farm
-                if (!villager.isAtBuilding(farm)) {
-                    villager.interruptTask();
-                }
-            }
-        }
-    }
-
-    /**
-     * Sends workers to a building.
-     *
-     * @param building the building to send workers to
-     */
-    public void sendWorkersToBuilding(Building building) {
-        for (Villager villager : gameWorld.getVillagers()) {
-            // Move worker to building
-            float buildingCenterX = building.getX() + building.getWidth() / 2;
-            float buildingCenterY = building.getY() + building.getHeight() / 2;
-
-            villager.moveTo(buildingCenterX, buildingCenterY);
-
-            // Interrupt current task
-            villager.interruptTask();
-        }
-    }
 
     // Getters
 

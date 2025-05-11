@@ -1,12 +1,14 @@
-package com.example.societysim.rendering;
+package com.example.societysim.ui;
 
-import com.example.societysim.engine.CalendarSystem;
+import com.example.societysim.ai.Brain;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Village;
+import com.example.societysim.engine.CalendarSystem;
 import com.example.societysim.entity.Villager;
-import com.example.societysim.ai.Brain;
+import com.example.societysim.rendering.RenderUtils;
+import com.example.societysim.rendering.TextRenderer;
 import com.example.societysim.tasks.Task;
-import com.example.societysim.ui.Tooltip;
+import com.example.societysim.ui.components.Button;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
@@ -101,7 +103,8 @@ public class UIRenderer {
             Villager selectedVillager,
             Building selectedBuilding,
             Village selectedVillage,
-            Tooltip tooltip
+            Tooltip tooltip,
+            List<Button> buttons
     ) {
         // Enable blending for UI
         glEnable(GL_BLEND);
@@ -112,6 +115,11 @@ public class UIRenderer {
 
         // Render date and time
         renderCalendar(calendar);
+
+        // Render buttons
+        for (Button button : buttons) {
+            renderButton(button);
+        }
 
         // Draw tooltip if present
         if (tooltip != null) {
@@ -475,6 +483,62 @@ public class UIRenderer {
         } else {
             return BLUE;        // Very low priority - blue
         }
+    }
+
+    /**
+     * Renders a path with a circle at the end between two points.
+     * Used to indicate direction of movement.
+     *
+     * @param startX start x-coordinate
+     * @param startY start y-coordinate
+     * @param endX end x-coordinate
+     * @param endY end y-coordinate
+     * @param color path color (RGBA)
+     * @param transformMatrix projection-view matrix
+     * @param lineWidth line width in pixels
+     */
+    private void renderDirectionalPath(float startX, float startY, float endX, float endY, Vector4f color,
+                                       Matrix4f transformMatrix, float lineWidth) {
+        // Draw dashed path line
+        RenderUtils.renderPath(startX, startY, endX, endY, color, transformMatrix, lineWidth, 10.0f, 5.0f);
+
+        // Draw circle at the end
+        float circleRadius = 5.0f;
+        RenderUtils.renderFilledCircle(endX, endY, circleRadius, 12, color, transformMatrix);
+    }
+
+    /**
+     * Renders a UI button.
+     *
+     * @param button the button to render
+     */
+    private void renderButton(Button button) {
+        // Render button background
+        RenderUtils.renderRectangle(
+                button.getX(), button.getY(),
+                button.getWidth(), button.getHeight(),
+                button.getCurrentColor(), projectionMatrix
+        );
+
+        // Render button border
+        RenderUtils.renderOutline(
+                button.getX(), button.getY(),
+                button.getWidth(), button.getHeight(),
+                button.getBorderColor(), projectionMatrix, 1.0f
+        );
+
+        // Render button text
+        float textScale = 0.6f;
+        float textX = button.getX() + (button.getWidth() - textRenderer.calculateTextWidth(button.getText(), textScale)) / 2;
+        float textY = button.getY() + (button.getHeight() - 20.0f) / 2;
+
+        textRenderer.renderText(
+                button.getText(),
+                textX,
+                textY,
+                textScale,
+                button.getTextColor()
+        );
     }
 
     public void cleanup() {

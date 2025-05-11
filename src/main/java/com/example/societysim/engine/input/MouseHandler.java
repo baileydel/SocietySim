@@ -124,9 +124,15 @@ public class MouseHandler {
      * @param mods   the modifier keys
      */
     public void handleMouseButton(int button, int action, int mods) {
-        // Update button states
+        // Check for UI interactions first
         if (button == GLFW_MOUSE_BUTTON_LEFT) {
+            // Handle button press or release through UIManager
             if (action == GLFW_PRESS) {
+                // Check if a UI element was clicked
+                if (uiManager.handleMousePress(mouseX, mouseY)) {
+                    return; // UI element was pressed, don't process further
+                }
+
                 leftMousePressed = true;
 
                 // Save the start position and mark as potential drag
@@ -153,6 +159,14 @@ public class MouseHandler {
                     }
                 }
             } else if (action == GLFW_RELEASE) {
+                // Handle button release through UIManager
+                if (uiManager.handleMouseRelease(mouseX, mouseY)) {
+                    leftMousePressed = false;
+                    potentialDrag = false;
+                    stopDragging();
+                    return; // UI element was clicked, don't process further
+                }
+
                 leftMousePressed = false;
 
                 // If this was a potential drag that never started actual dragging,
@@ -275,10 +289,9 @@ public class MouseHandler {
 
             // If the building is a farm, assign farmers to work there
             if (selectedBuilding instanceof Farm) {
-                uiManager.assignFarmersToFarm((Farm) selectedBuilding);
+
             } else {
-                // For other buildings, send workers there
-                uiManager.sendWorkersToBuilding(selectedBuilding);
+
             }
             return;
         }
@@ -313,7 +326,7 @@ public class MouseHandler {
         // Right-click on a selected farm toggles farm task mode
         Building selectedBuilding = uiManager.getSelectedBuilding();
         if (selectedBuilding instanceof Farm) {
-            uiManager.cycleFarmTaskMode();
+
         }
     }
 

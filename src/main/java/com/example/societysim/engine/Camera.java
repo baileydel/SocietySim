@@ -26,6 +26,10 @@ public class Camera {
     private float lastDragX = 0, lastDragY = 0;
     private boolean dragging = false;
 
+
+    // Last known mouse position (for UI)
+    private double lastMouseX = 0, lastMouseY = 0;
+
     // Zoom constraints and behavior settings
     private static final float MIN_ZOOM = 0.05f;  // Increased zoom out capability
     private static final float MAX_ZOOM = 25.0f;  // Increased zoom in capability
@@ -103,6 +107,10 @@ public class Camera {
      * @param mouseY the current y-coordinate of the mouse
      */
     public void drag(float mouseX, float mouseY) {
+        // Update last known mouse position (for UI)
+        lastMouseX = mouseX;
+        lastMouseY = mouseY;
+
         if (dragging) {
             float dx = (mouseX - lastDragX) / scale;
             float dy = (mouseY - lastDragY) / scale;
@@ -254,6 +262,15 @@ public class Camera {
      */
     public void setOffsetX(float offsetX) {
         this.offsetX = offsetX;
+    }
+
+
+    public double getLastMouseX() {
+        return lastMouseX;
+    }
+
+    public double getLastMouseY() {
+        return lastMouseY;
     }
 
     /**
