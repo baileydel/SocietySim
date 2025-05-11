@@ -1,6 +1,8 @@
 package com.example.societysim.entity;
 
+import com.example.societysim.items.EatableItem;
 import com.example.societysim.items.Item;
+import com.example.societysim.items.ItemRegistry;
 import com.example.societysim.items.ItemStack;
 
 import java.util.ArrayList;
@@ -10,7 +12,9 @@ import java.util.List;
 public class Inventory {
     private final List<ItemStack> stacks = new ArrayList<>();
 
-    /** Add an ItemStack to this inventory, merging if possible. */
+    /**
+     * Add an ItemStack to this inventory, merging if possible.
+     */
     public void add(ItemStack toAdd) {
         int remaining = toAdd.getCount();
         for (ItemStack stack : stacks) {
@@ -20,13 +24,15 @@ public class Inventory {
             }
         }
         // still some left → new stack
-        stacks.add(new ItemStack(toAdd.getItem(), remaining, toAdd.getMaxStackSize()));
+        stacks.add(new ItemStack(
+                toAdd.getItem(),
+                remaining,
+                toAdd.getMaxStackSize()
+        ));
     }
 
     /**
      * Add a number of items of the given type to this inventory.
-     * @param item the Item type to add
-     * @param count the number of items to add
      */
     public void add(Item item, int count) {
         if (count <= 0) return;
@@ -34,7 +40,19 @@ public class Inventory {
     }
 
     /**
-     * Remove up to `count` of `item` from inventory.
+     * Add a number of items by ID, using the ItemRegistry internally.
+     */
+    public void add(String itemId, int count) {
+        if (count <= 0) return;
+        Item item = ItemRegistry.get(itemId);
+        if (item == null) {
+            throw new IllegalArgumentException("Unknown item ID: " + itemId);
+        }
+        add(item, count);
+    }
+
+    /**
+     * Remove up to `count` of the given item from inventory.
      * @return how many were actually removed.
      */
     public int remove(Item item, int count) {
@@ -45,21 +63,71 @@ public class Inventory {
             if (stack.getItem().getId().equals(item.getId())) {
                 int removed = stack.remove(needed);
                 needed -= removed;
-                if (stack.isEmpty()) it.remove();
+                if (stack.isEmpty()) {
+                    it.remove();
+                }
             }
         }
         return count - needed;
     }
 
-    /** How many of this item do I have total? */
-    public int getCount(Item item) {
-        return stacks.stream()
-                     .filter(s -> s.getItem().getId().equals(item.getId()))
-                     .mapToInt(ItemStack::getCount)
-                     .sum();
+    /**
+     * Remove up to `count` of the given edible item from inventory.
+     */
+    public int remove(EatableItem edible, int count) {
+        return remove((Item) edible, count);
     }
 
-    /** Expose all stacks for UI. */
+    /**
+     * Consume up to `count` of the given item (alias for remove).
+     */
+    public int consume(Item item, int count) {
+        return remove(item, count);
+    }
+
+    /**
+     * Consume up to `count` of the given edible item.
+     */
+    public int consume(EatableItem edible, int count) {
+        return remove((Item) edible, count);
+    }
+
+    /**
+     * Consume a single unit of the given item.
+     * @return true if one was consumed.
+     */
+    public boolean consumeOne(Item item) {
+        return remove(item, 1) > 0;
+    }
+
+    /**
+     * Consume a single unit of the given edible item.
+     * @return true if one was consumed.
+     */
+    public boolean consumeOne(EatableItem edible) {
+        return remove((Item) edible, 1) > 0;
+    }
+
+    /**
+     * How many of this item do I have total?
+     */
+    public int getCount(Item item) {
+        return stacks.stream()
+                .filter(s -> s.getItem().getId().equals(item.getId()))
+                .mapToInt(ItemStack::getCount)
+                .sum();
+    }
+
+    /**
+     * How many of this edible item do I have total?
+     */
+    public int getCount(EatableItem edible) {
+        return getCount((Item) edible);
+    }
+
+    /**
+     * Expose all stacks for UI.
+     */
     public List<ItemStack> getStacks() {
         return stacks;
     }

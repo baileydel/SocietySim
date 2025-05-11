@@ -5,6 +5,8 @@ import com.example.societysim.items.Item;
 import com.example.societysim.items.ItemStack;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
+import com.example.societysim.items.Items;
+
 import java.util.List;
 
 /**
@@ -47,7 +49,7 @@ public class CookingTask extends ProducingTask {
 
     @Override
     protected ItemStack getOutput() {
-        return new ItemStack(new Item("bread", "Bread"), 1);
+        return new ItemStack(Items.BREAD, 1);
     }
 
     @Override

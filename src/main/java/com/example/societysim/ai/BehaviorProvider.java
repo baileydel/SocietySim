@@ -1,6 +1,4 @@
-package com.example.societysim;
-
-import com.example.societysim.ai.Behavior;
+package com.example.societysim.ai;
 
 import java.util.List;
 
@@ -10,9 +8,6 @@ import java.util.List;
  * @project SocietySim
  */
 public interface BehaviorProvider {
-
-
-
     /**
      * Provides a list of all available behaviors.
      *

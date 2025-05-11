@@ -3,6 +3,7 @@ module com.example.societysim {
     requires org.lwjgl.stb;
     requires org.lwjgl.glfw;
     requires org.lwjgl.opengl;
+    requires junit;
 
 
     opens com.example.societysim to javafx.fxml;

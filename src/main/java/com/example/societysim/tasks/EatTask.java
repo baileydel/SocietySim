@@ -1,5 +1,6 @@
 package com.example.societysim.tasks;
 
+import com.example.societysim.items.EatableItem;
 import com.example.societysim.items.Item;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
@@ -10,7 +11,7 @@ import com.example.societysim.entity.Villager;
  */
 public class EatTask extends Task {
     private static final int EATING_DURATION = 40; // ticks to complete eating
-    private final Item foodItem;
+    private final EatableItem foodItem;
     private boolean foodConsumed = false;
     
     /**
@@ -18,7 +19,7 @@ public class EatTask extends Task {
      *
      * @param foodItem the food item to consume
      */
-    public EatTask(Item foodItem) {
+    public EatTask(EatableItem foodItem) {
         super("Eating " + foodItem.getDisplayName(), EATING_DURATION);
         this.foodItem = foodItem;
     }
@@ -43,7 +44,7 @@ public class EatTask extends Task {
         if (isComplete() && foodConsumed && entity instanceof Villager) {
             // Apply food effects if entity is a villager
             Villager villager = (Villager) entity;
-            //villager.reduceHunger(20.0); // Standard food value
+            villager.reduceHunger(foodItem.getNutritionValue()); // Standard food value
         }
     }
     

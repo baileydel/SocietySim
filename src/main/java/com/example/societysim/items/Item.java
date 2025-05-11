@@ -4,8 +4,8 @@ package com.example.societysim.items;
  * Represents any in-game item (seeds, produce, etc.).
  */
 public class Item {
-    private final String id;           // unique identifier, e.g. "wheat", "wheat_seed"
-    private final String displayName;  // human-readable name
+    private final String id;
+    private final String displayName;
 
     public Item(String id, String displayName) {
         this.id = id;

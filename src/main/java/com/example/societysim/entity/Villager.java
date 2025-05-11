@@ -2,17 +2,15 @@ package com.example.societysim.entity;
 
 
 import com.example.societysim.ai.Behavior;
-import com.example.societysim.tasks.*;
-import com.example.societysim.world.CalendarSystem;
-import com.example.societysim.items.IPlantable;
-import com.example.societysim.items.Item;
+import com.example.societysim.ai.Brain;
 import com.example.societysim.buildings.Building;
-import com.example.societysim.buildings.Farm;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.job.Job;
-import com.example.societysim.rendering.TextRenderer;
-import com.example.societysim.ai.Brain;
+import com.example.societysim.tasks.LocationalTask;
+import com.example.societysim.tasks.Task;
+import com.example.societysim.tasks.WanderTask;
 import com.example.societysim.ui.Tooltip;
+import com.example.societysim.world.CalendarSystem;
 import org.joml.Vector2f;
 import org.joml.Vector4f;
 
@@ -142,8 +140,6 @@ public class Villager extends Entity {
             targetX = t.getRequiredBuilding().getX();
             targetY = t.getRequiredBuilding().getY();
 
-
-
             applyMovement();
         }
         // Handle legacy tasks (for backward compatibility)
@@ -221,118 +217,6 @@ public class Villager extends Entity {
 
             // If no further task, pick a random destination
             pickNewTarget();
-        }
-    }
-
-    /**
-     * Processes the current task, handling completion and requirements.
-     * This is legacy code, maintained for backward compatibility.
-     */
-    private void processTask() {
-        // Handle location-based tasks
-        if (currentTask.hasRequiredLocation()) {
-            // Only progress task if at required location
-            currentTask.tick();
-
-            // Handle task completion
-            if (currentTask.isComplete()) {
-                currentTask = null;
-                pickNewTarget();
-                return;
-            }
-
-            // Continue movement if not at the required location
-            if (!currentTask.isAtRequiredLocation(this)) {
-                applyMovement();
-            }
-        } else {
-            // Process regular task (no location requirement)
-            currentTask.tick();
-
-            // Handle task completion
-            if (currentTask.isComplete()) {
-                currentTask = null;
-            }
-        }
-    }
-
-    /**
-     * Gets a detailed status of the villager's current activity.
-     * This is useful for debugging when the villager appears to be idle.
-     *
-     * @return a string describing the villager's current activity status
-     */
-    public String getDetailedActivityStatus() {
-        StringBuilder status = new StringBuilder();
-
-        // Check brain's current task
-        Task brainTask = brain.getCurrentTask();
-        if (brainTask != null) {
-            status.append("Brain task: ").append(brainTask.getName())
-                    .append(" (").append(Math.round(brainTask.getProgressFraction() * 100)).append("%)");
-        } else {
-            status.append("Brain task: None");
-        }
-
-        // Check legacy current task
-        if (currentTask != null) {
-            status.append("\nLegacy task: ").append(currentTask.getName())
-                    .append(" (").append(Math.round(currentTask.getProgressFraction() * 100)).append("%)");
-        } else {
-            status.append("\nLegacy task: None");
-        }
-
-        // Check current job
-        if (currentJob != null) {
-            status.append("\nJob: ").append(currentJob.getTitle())
-                    .append(" (Level ").append(currentJob.getLevel()).append(")");
-        } else {
-            status.append("\nJob: None");
-        }
-
-        // Check movement status
-        float dist = (float) Math.hypot(targetX - x, targetY - y);
-        if (dist > 0.1f) {
-            status.append("\nMoving: ").append(Math.round(dist)).append(" units to target");
-        } else {
-            status.append("\nMovement: Stationary");
-        }
-
-        // Add key stats
-        status.append("\nHealth=").append(Math.round(health))
-                .append(", Hunger=").append(Math.round(hunger))
-                .append(", Happiness=").append(Math.round(happiness));
-
-        return status.toString();
-    }
-
-    /**
-     * Processes movement and destination arrival.
-     */
-    private void processMovement() {
-        // Check if we've reached our destination
-        float dx = targetX - x;
-        float dy = targetY - y;
-        float dist = (float) Math.hypot(dx, dy);
-
-        if (dist < speed) {
-            // Arrived at destination
-            setPosition(targetX, targetY);
-
-            // Look for a new task if we have a job
-            if (currentJob != null) {
-                List<Task> possibleTasks = currentJob.generatePossibleTasks();
-                if (!possibleTasks.isEmpty()) {
-                    assignTask(possibleTasks.get(0));
-                    return;
-                }
-            }
-
-            // No task assigned, pick a new random destination
-            pickNewTarget();
-        } else {
-            // Continue moving toward target
-            applyMovement();
         }
     }
 
@@ -495,21 +379,6 @@ public class Villager extends Entity {
         return currentTask;
     }
 
-    /**
-     * Force the villager to wander to a specific location.
-     * This is useful for UI interaction when the player clicks to move a villager.
-     *
-     * @param targetX the x-coordinate to wander to
-     * @param targetY the y-coordinate to wander to
-     */
-    public void forceWander(float targetX, float targetY) {
-        // Create a new wander task with high priority
-        Task wanderTask = new WanderTask("Forced Wandering", targetX, targetY);
-
-        // Assign it with high priority (70) to override most other tasks
-        // but not critical tasks like sleeping (90) or harvesting (80)
-        assignTask(wanderTask, 70);
-    }
 
     /**
      * Sets the villager's job, updating their role to match.

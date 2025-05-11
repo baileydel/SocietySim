@@ -1,15 +1,12 @@
 package com.example.societysim.job;
 
-import com.example.societysim.BehaviorProvider;
+import com.example.societysim.ai.BehaviorProvider;
 import com.example.societysim.Tickable;
-import com.example.societysim.ai.Behavior;
 import com.example.societysim.entity.Villager;
 import com.example.societysim.tasks.Task;
 import org.joml.Vector4f;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Predicate;
 
 /**
  * Represents a profession or occupation that a villager can have.

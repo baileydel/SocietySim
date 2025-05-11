@@ -1,5 +1,6 @@
 package com.example.societysim.ai;
 
+import com.example.societysim.ai.behaviors.ObtainFoodBehavior;
 import com.example.societysim.ai.behaviors.SleepingBehavior;
 import com.example.societysim.ai.behaviors.WanderBehavior;
 import com.example.societysim.entity.Entity;
@@ -68,7 +69,11 @@ public class BehaviorRegistry {
             return;
         }
 
+        // Wander behavior is default
+
         // Common behaviors for all villagers
+
+        brain.addBehavior(new ObtainFoodBehavior());
         brain.addBehavior(new SleepingBehavior(calendar));
 
         // Add job-specific behaviors if the villager has a job

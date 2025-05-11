@@ -1,7 +1,7 @@
 package com.example.societysim.job;
 
 import com.example.societysim.ai.Behavior;
-import com.example.societysim.ai.behaviors.AggressiveFarmingBehavior;
+import com.example.societysim.ai.behaviors.FarmingBehavior;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
 import com.example.societysim.buildings.Village;
@@ -193,7 +193,7 @@ public class FarmerJob extends Job {
 
     @Override
     public List<Behavior> getAllBehaviors() {
-        return List.of(new AggressiveFarmingBehavior());
+        return List.of(new FarmingBehavior());
     }
 
     @Override
