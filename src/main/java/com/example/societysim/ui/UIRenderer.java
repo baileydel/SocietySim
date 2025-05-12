@@ -129,8 +129,6 @@ public class UIRenderer {
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-        // Render FPS and TPS counters
-        renderPerformanceMetrics(fps, tps);
 
         // Render date and time
         renderCalendar(calendar);
@@ -164,24 +162,6 @@ public class UIRenderer {
         }
     }
 
-    private void renderPerformanceMetrics(double fps, double tps) {
-        float textScale = 0.5f;
-        float rightMargin = 10.0f;
-
-        // Format the strings
-        String fpsText = String.format("FPS: %.1f", fps);
-        String tpsText = String.format("TPS: %.1f", tps);
-
-        // Position the text in the top-right corner
-        float fpsX = windowWidth - rightMargin - 100.0f;
-        float tpsX = windowWidth - rightMargin - 100.0f;
-        float fpsY = 20.0f;
-        float tpsY = 40.0f;
-
-        // Render the text
-        textRenderer.renderText(fpsText, fpsX, fpsY, textScale, LIGHT_GRAY);
-        textRenderer.renderText(tpsText, tpsX, tpsY, textScale, LIGHT_GRAY);
-    }
 
     private void renderCalendar(CalendarSystem calendar) {
         if (calendar == null) return;

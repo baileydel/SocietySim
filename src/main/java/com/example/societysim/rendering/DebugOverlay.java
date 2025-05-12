@@ -102,7 +102,7 @@ public class DebugOverlay {
         
         // Column 2: Object Counts
         y = Y_START;
-        y = renderObjectCounts(textRenderer, LEFT_MARGIN + COLUMN_WIDTH, y);
+        y = renderObjectCounts(textRenderer, LEFT_MARGIN , y + 100);
         
         // Optional detailed rendering stats
         if (showRenderingDetails) {
@@ -111,7 +111,7 @@ public class DebugOverlay {
         
         // Optional world statistics
         if (showWorldStats) {
-            y = renderWorldStats(textRenderer, LEFT_MARGIN + COLUMN_WIDTH, y + LINE_HEIGHT);
+            y = renderWorldStats(textRenderer, LEFT_MARGIN, y + LINE_HEIGHT);
         }
     }
     
