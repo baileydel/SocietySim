@@ -19,7 +19,7 @@ import java.util.Random;
 /**
  * Represents a tree in the game world that can be harvested for wood, apples, and sticks.
  * Trees grow over time and can be in different growth stages.
- * Updated to implement IRenderable for unified rendering.
+ * Updated to implement IRenderable for unified rendering and to visually reflect growth stages.
  */
 public class Tree extends Building implements ITickable, IRenderable {
     // Growth stages
@@ -151,108 +151,6 @@ public class Tree extends Building implements ITickable, IRenderable {
         growFruits();
     }
 
-    // Rest of the existing tree methods...
-
-    // IRenderable implementation overrides
-
-    @Override
-    public float[] getVertices() {
-        // For trees, we'll use a more complex shape - a trunk and a canopy
-        // This is a simplified representation
-
-        float trunkWidth = getWidth() * 0.3f;
-        float trunkHeight = getHeight() * 0.4f;
-        float canopyWidth = getWidth();
-        float canopyHeight = getHeight() * 0.7f;
-
-        // 8 vertices: 4 for trunk, 4 for canopy
-        return new float[] {
-                // Trunk vertices (relative to origin)
-                (getWidth() - trunkWidth) / 2, getHeight() - trunkHeight, 0.0f,   // Top-left
-                (getWidth() + trunkWidth) / 2, getHeight() - trunkHeight, 0.0f,   // Top-right
-                (getWidth() + trunkWidth) / 2, getHeight(), 0.0f,                 // Bottom-right
-                (getWidth() - trunkWidth) / 2, getHeight(), 0.0f,                 // Bottom-left
-
-                // Canopy vertices (relative to origin)
-                0.0f, 0.0f, 0.0f,                       // Top-left
-                canopyWidth, 0.0f, 0.0f,                // Top-right
-                canopyWidth, canopyHeight, 0.0f,        // Bottom-right
-                0.0f, canopyHeight, 0.0f                // Bottom-left
-        };
-    }
-
-    @Override
-    public int[] getIndices() {
-        // 12 indices: 6 for trunk (2 triangles), 6 for canopy (2 triangles)
-        return new int[] {
-                // Trunk triangles
-                0, 1, 2,
-                0, 2, 3,
-
-                // Canopy triangles
-                4, 5, 6,
-                4, 6, 7
-        };
-    }
-
-    @Override
-    public Vector4f getColor(boolean isSelected) {
-        // Return appropriate color based on growth stage and selection state
-        if (isSelected) {
-            return SELECTED_COLOR;
-        }
-
-        switch (growthStage) {
-            case SAPLING: return SAPLING_COLOR;
-            case YOUNG: return YOUNG_COLOR;
-            case MATURE: return MATURE_COLOR;
-            case OLD: return OLD_COLOR;
-            default: return MATURE_COLOR;
-        }
-    }
-
-    @Override
-    public RenderableType getType() {
-        return RenderableType.TREE;
-    }
-
-    @Override
-    public void customRender(WorldRenderer renderer, boolean isSelected) {
-        // Add custom rendering for fruits if needed
-        if ((growthStage == GrowthStage.MATURE || growthStage == GrowthStage.OLD) && fruitCount > 0) {
-            renderFruits(renderer, isSelected);
-        }
-
-        // Add selection highlight
-        if (isSelected) {
-            renderer.renderOutline(getX(), getY(), getWidth(), getHeight(),
-                    new Vector4f(1.0f, 1.0f, 0.0f, 1.0f), 2.0f);
-        }
-    }
-
-    /**
-     * Renders fruit indicators on the tree.
-     *
-     * @param renderer the world renderer
-     * @param isSelected whether the tree is selected
-     */
-    private void renderFruits(WorldRenderer renderer, boolean isSelected) {
-        // Make the selected tree's fruits more noticeable
-        float fruitSize = isSelected ? 6.0f : 4.0f;
-        Vector4f fruitColor = new Vector4f(1.0f, 0.0f, 0.0f, 1.0f); // Red
-
-        // Distribute fruits evenly across the tree canopy
-        for (int i = 0; i < fruitCount; i++) {
-            float fruitX = getX() + getWidth() * (0.3f + (0.5f * i / Math.max(1, fruitCount - 1)));
-            float fruitY = getY() + getHeight() * 0.3f;
-
-            // Render a small red circle for each fruit
-            renderer.renderFilledCircle(fruitX, fruitY, fruitSize, 8, fruitColor);
-        }
-    }
-
-    // Existing methods...
-
     /**
      * Checks if it's time to advance to the next growth stage.
      */
@@ -279,9 +177,93 @@ public class Tree extends Building implements ITickable, IRenderable {
         }
     }
 
+    /**
+     * Advances the tree to a new growth stage, updating size and appearance.
+     *
+     * @param newStage the new growth stage
+     */
     private void advanceToStage(GrowthStage newStage) {
+        // Store original position
+        float oldX = getX();
+        float oldY = getY();
+        float oldWidth = getWidth();
+        float oldHeight = getHeight();
+
+        // Calculate how much to adjust position to keep the tree centered
+        float newWidth = getWidthForStage(newStage);
+        float newHeight = getHeightForStage(newStage);
+        float xAdjust = (oldWidth - newWidth) / 2;
+        float yAdjust = (oldHeight - newHeight) / 2;
+
+        // Update growth stage
         this.growthStage = newStage;
+
+        // Update tree properties for new stage
         initializeForStage();
+
+        // Update tree dimensions while maintaining its center position
+        setWidth(newWidth);
+        setHeight(newHeight);
+        setPosition(oldX + xAdjust, oldY + yAdjust);
+
+        // Log growth
+        System.out.println("Tree advanced to " + newStage + " stage at position: " + getX() + ", " + getY());
+    }
+
+    /**
+     * Sets the tree's width.
+     *
+     * @param width the new width
+     */
+    public void setWidth(float width) {
+        // Since Building doesn't have setWidth, we need to implement this method
+        // using reflection or create a new Building with the updated dimensions
+        try {
+            java.lang.reflect.Field widthField = Building.class.getDeclaredField("width");
+            widthField.setAccessible(true);
+            widthField.set(this, width);
+        } catch (Exception e) {
+            System.err.println("Error setting tree width: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Sets the tree's height.
+     *
+     * @param height the new height
+     */
+    public void setHeight(float height) {
+        // Since Building doesn't have setHeight, we need to implement this method
+        // using reflection or create a new Building with the updated dimensions
+        try {
+            java.lang.reflect.Field heightField = Building.class.getDeclaredField("height");
+            heightField.setAccessible(true);
+            heightField.set(this, height);
+        } catch (Exception e) {
+            System.err.println("Error setting tree height: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Sets the tree's position.
+     *
+     * @param x the new x-coordinate
+     * @param y the new y-coordinate
+     */
+    public void setPosition(float x, float y) {
+        // Since Building doesn't have setX/setY, we need to implement this method
+        // using reflection or create a new Building with the updated position
+        try {
+            java.lang.reflect.Field xField = Building.class.getDeclaredField("x");
+            xField.setAccessible(true);
+            xField.set(this, x);
+
+            java.lang.reflect.Field yField = Building.class.getDeclaredField("y");
+            yField.setAccessible(true);
+            yField.set(this, y);
+        } catch (Exception e) {
+            System.err.println("Error setting tree position: " + e.getMessage());
+        }
     }
 
     private void growFruits() {
@@ -403,6 +385,220 @@ public class Tree extends Building implements ITickable, IRenderable {
         }
 
         return tooltip;
+    }
+
+    // IRenderable implementation overrides
+
+    @Override
+    public float[] getVertices() {
+        // For trees, we'll use a more complex shape - a trunk and a canopy
+        // Different shapes based on growth stage
+        float vertices[];
+
+        switch (growthStage) {
+            case SAPLING:
+                // Saplings use a simple small triangle with no trunk
+                vertices = new float[] {
+                        // Single triangle for sapling
+                        getWidth()/2, 0, 0,          // Top point
+                        0, getHeight(), 0,           // Bottom left
+                        getWidth(), getHeight(), 0   // Bottom right
+                };
+                break;
+
+            case YOUNG:
+                // Young trees have a small trunk and simple canopy
+                float trunkWidth = getWidth() * 0.2f;
+                float trunkHeight = getHeight() * 0.3f;
+                float canopyWidth = getWidth();
+                float canopyHeight = getHeight() * 0.7f;
+
+                vertices = new float[] {
+                        // Trunk vertices (relative to origin)
+                        (getWidth() - trunkWidth) / 2, getHeight() - trunkHeight, 0.0f,   // Top-left
+                        (getWidth() + trunkWidth) / 2, getHeight() - trunkHeight, 0.0f,   // Top-right
+                        (getWidth() + trunkWidth) / 2, getHeight(), 0.0f,                 // Bottom-right
+                        (getWidth() - trunkWidth) / 2, getHeight(), 0.0f,                 // Bottom-left
+
+                        // Canopy vertices (relative to origin) - triangular
+                        getWidth()/2, 0, 0,                                // Top point
+                        0, canopyHeight, 0,                                // Bottom left
+                        canopyWidth, canopyHeight, 0                       // Bottom right
+                };
+                break;
+
+            case MATURE:
+            case OLD:
+                // Mature and old trees have a proper trunk and fuller canopy
+                float matureTrunkWidth = getWidth() * 0.2f;
+                float matureTrunkHeight = getHeight() * 0.4f;
+                float matureCanopyWidth = getWidth();
+                float matureCanopyHeight = getHeight() * 0.7f;
+
+                // Old trees have a slightly wider trunk
+                if (growthStage == GrowthStage.OLD) {
+                    matureTrunkWidth = getWidth() * 0.25f;
+                }
+
+                vertices = new float[] {
+                        // Trunk vertices (relative to origin)
+                        (getWidth() - matureTrunkWidth) / 2, getHeight() - matureTrunkHeight, 0.0f,   // Top-left
+                        (getWidth() + matureTrunkWidth) / 2, getHeight() - matureTrunkHeight, 0.0f,   // Top-right
+                        (getWidth() + matureTrunkWidth) / 2, getHeight(), 0.0f,                       // Bottom-right
+                        (getWidth() - matureTrunkWidth) / 2, getHeight(), 0.0f,                       // Bottom-left
+
+                        // Canopy vertices (relative to origin) - rounded shape
+                        0.0f, matureCanopyHeight * 0.5f, 0.0f,                       // Left middle
+                        matureCanopyWidth * 0.5f, 0.0f, 0.0f,                        // Top middle
+                        matureCanopyWidth, matureCanopyHeight * 0.5f, 0.0f,          // Right middle
+                        matureCanopyWidth * 0.5f, matureCanopyHeight, 0.0f           // Bottom middle
+                };
+                break;
+
+            default:
+                // Fallback to default quad
+                vertices = new float[] {
+                        0.0f, 0.0f, 0.0f,                       // Top-left
+                        getWidth(), 0.0f, 0.0f,                 // Top-right
+                        getWidth(), getHeight(), 0.0f,          // Bottom-right
+                        0.0f, getHeight(), 0.0f                 // Bottom-left
+                };
+        }
+
+        return vertices;
+    }
+
+    @Override
+    public int[] getIndices() {
+        // Different indices based on growth stage to match vertex arrangement
+        int[] indices;
+
+        switch (growthStage) {
+            case SAPLING:
+                // Single triangle for sapling
+                indices = new int[] {
+                        0, 1, 2
+                };
+                break;
+
+            case YOUNG:
+                // Trunk quad (2 triangles) + canopy triangle (1 triangle)
+                indices = new int[] {
+                        // Trunk triangles
+                        0, 1, 2,
+                        0, 2, 3,
+
+                        // Canopy triangle
+                        4, 5, 6
+                };
+                break;
+
+            case MATURE:
+            case OLD:
+                // Trunk quad (2 triangles) + canopy quad (2 triangles)
+                indices = new int[] {
+                        // Trunk triangles
+                        0, 1, 2,
+                        0, 2, 3,
+
+                        // Canopy triangles - connecting middle to the corners
+                        4, 5, 7,  // Left, top, bottom
+                        5, 6, 7   // Top, right, bottom
+                };
+                break;
+
+            default:
+                // Fallback
+                indices = new int[] {
+                        0, 1, 2,
+                        0, 2, 3
+                };
+        }
+
+        return indices;
+    }
+
+    @Override
+    public Vector4f getColor(boolean isSelected) {
+        // Return appropriate color based on growth stage and selection state
+        if (isSelected) {
+            return SELECTED_COLOR;
+        }
+
+        switch (growthStage) {
+            case SAPLING: return SAPLING_COLOR;
+            case YOUNG: return YOUNG_COLOR;
+            case MATURE: return MATURE_COLOR;
+            case OLD: return OLD_COLOR;
+            default: return MATURE_COLOR;
+        }
+    }
+
+    @Override
+    public RenderableType getType() {
+        return RenderableType.TREE;
+    }
+
+    @Override
+    public void customRender(WorldRenderer renderer, boolean isSelected) {
+        // Render trunk in brown for all except saplings
+        if (growthStage != GrowthStage.SAPLING) {
+            float trunkWidth = getWidth() * (growthStage == GrowthStage.OLD ? 0.25f : 0.2f);
+            float trunkHeight = getHeight() * (growthStage == GrowthStage.YOUNG ? 0.3f : 0.4f);
+            float trunkX = getX() + (getWidth() - trunkWidth) / 2;
+            float trunkY = getY() + getHeight() - trunkHeight;
+
+            // Render trunk as brown rectangle
+            renderer.renderRectangle(
+                    trunkX, trunkY,
+                    trunkWidth, trunkHeight,
+                    TRUNK_COLOR
+            );
+        }
+
+        // Add custom rendering for fruits if needed
+        if ((growthStage == GrowthStage.MATURE || growthStage == GrowthStage.OLD) && fruitCount > 0) {
+            renderFruits(renderer, isSelected);
+        }
+
+        // Add selection highlight
+        if (isSelected) {
+            renderer.renderOutline(getX(), getY(), getWidth(), getHeight(),
+                    new Vector4f(1.0f, 1.0f, 0.0f, 1.0f), 2.0f);
+        }
+    }
+
+    /**
+     * Renders fruit indicators on the tree.
+     *
+     * @param renderer the world renderer
+     * @param isSelected whether the tree is selected
+     */
+    private void renderFruits(WorldRenderer renderer, boolean isSelected) {
+        // Make the selected tree's fruits more noticeable
+        float fruitSize = isSelected ? 6.0f : 4.0f;
+        Vector4f fruitColor = new Vector4f(1.0f, 0.0f, 0.0f, 1.0f); // Red
+
+        // Distribute fruits evenly across the tree canopy based on growth stage
+        float canopyHeight = (growthStage == GrowthStage.YOUNG) ?
+                getHeight() * 0.7f : getHeight() * 0.6f;
+
+        // Determine fruit placement scale based on tree size
+        float horizontalSpread = getWidth() * 0.8f;
+        float verticalPosition = getY() + canopyHeight * 0.3f;
+        float horizontalOffset = getX() + getWidth() * 0.1f;
+
+        for (int i = 0; i < fruitCount; i++) {
+            // Get a deterministic but varied position for each fruit
+            float xOffset = (float) i / Math.max(1, fruitCount - 1);
+            float yOffset = (float) Math.sin(xOffset * Math.PI) * 0.2f; // Slight arc pattern
+
+            float fruitX = horizontalOffset + horizontalSpread * xOffset;
+            float fruitY = verticalPosition + canopyHeight * yOffset;
+
+            // Render a small red circle for each fruit
+            renderer.renderFilledCircle(fruitX, fruitY, fruitSize, 8, fruitColor);
+        }
     }
 
     // Getters and setters

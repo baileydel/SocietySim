@@ -17,7 +17,7 @@ import java.util.Random;
 /**
  * Represents a stone in the game world that can be mined for cobblestone.
  * Stones have different sizes which affect how much cobblestone they yield.
- * Updated to implement IRenderable for unified rendering.
+ * Updated to implement IRenderable for unified rendering and to visually reflect mining depletion.
  */
 public class Stone extends Building implements ITickable, IRenderable {
     // Stone sizes
@@ -33,12 +33,17 @@ public class Stone extends Building implements ITickable, IRenderable {
     private static final Vector4f SMALL_HIGHLIGHT = new Vector4f(0.7f, 0.7f, 0.7f, 1.0f);     // Light gray
     private static final Vector4f LARGE_SHADOW = new Vector4f(0.4f, 0.4f, 0.4f, 1.0f);        // Dark gray
     private static final Vector4f SELECTED_COLOR = new Vector4f(0.7f, 0.7f, 0.8f, 1.0f);      // Blue-ish
+    private static final Vector4f DEPLETED_COLOR = new Vector4f(0.5f, 0.5f, 0.5f, 0.7f);      // Faded gray
 
     // Properties
     private Size size;
     private int health;
     private int maxHealth;
     private boolean harvestable = true;
+
+    // Original dimensions for scaling during depletion
+    private float originalWidth;
+    private float originalHeight;
 
     private final Random random = new Random();
 
@@ -52,6 +57,8 @@ public class Stone extends Building implements ITickable, IRenderable {
     public Stone(double x, double y, Size size) {
         super("Stone", x, y, getWidthForSize(size), getHeightForSize(size));
         this.size = size;
+        this.originalWidth = getWidth();
+        this.originalHeight = getHeight();
         initializeForSize();
         setColor(getStoneColor(false));
     }
@@ -143,10 +150,12 @@ public class Stone extends Building implements ITickable, IRenderable {
     @Override
     public void tick() {
         // Stone-specific tick logic goes here if needed
+
+        // If we want stones to regenerate over time, we could implement that here
     }
 
     /**
-     * Mines the stone, yielding cobblestone based on the stone's size.
+     * Mines the stone, yielding cobblestone based on the stone's size and reducing its size.
      *
      * @param entity the entity mining the stone
      * @return list of item stacks mined
@@ -159,8 +168,14 @@ public class Stone extends Building implements ITickable, IRenderable {
             return mined;
         }
 
+        // Calculate health before mining
+        int previousHealth = health;
+
         // Reduce health from mining
         health -= 10;
+
+        // Update the stone's size to reflect mining progress
+        updateStoneSize();
 
         // Get cobblestone based on size
         int cobblestoneAmount = getCobblestoneAmount();
@@ -172,10 +187,107 @@ public class Stone extends Building implements ITickable, IRenderable {
         if (health <= 0) {
             harvestable = false;
             // Stone depletion logic would go here
-            // This could involve removing the stone from the game world
         }
 
         return mined;
+    }
+
+    /**
+     * Updates the stone's dimensions based on its health.
+     * As health decreases, the stone becomes smaller.
+     */
+    private void updateStoneSize() {
+        if (health <= 0) {
+            // When fully depleted, leave a small remnant
+            resizeStone(originalWidth * 0.3f, originalHeight * 0.3f);
+            return;
+        }
+
+        // Calculate scaling factor based on health percentage
+        float healthPercentage = (float) health / maxHealth;
+
+        // Scale dimensions but never go below 30% of original size
+        float scaleFactor = 0.3f + (healthPercentage * 0.7f);
+
+        // Calculate new dimensions
+        float newWidth = originalWidth * scaleFactor;
+        float newHeight = originalHeight * scaleFactor;
+
+        // Resize the stone
+        resizeStone(newWidth, newHeight);
+    }
+
+    /**
+     * Resizes the stone to new dimensions while keeping it centered.
+     *
+     * @param newWidth the new width
+     * @param newHeight the new height
+     */
+    private void resizeStone(float newWidth, float newHeight) {
+        // Store original position
+        float oldX = getX();
+        float oldY = getY();
+        float oldWidth = getWidth();
+        float oldHeight = getHeight();
+
+        // Calculate how much to adjust position to keep the stone centered
+        float xAdjust = (oldWidth - newWidth) / 2;
+        float yAdjust = (oldHeight - newHeight) / 2;
+
+        // Update stone dimensions and position
+        setWidth(newWidth);
+        setHeight(newHeight);
+        setPosition(oldX + xAdjust, oldY + yAdjust);
+    }
+
+    /**
+     * Sets the stone's width.
+     *
+     * @param width the new width
+     */
+    public void setWidth(float width) {
+        try {
+            java.lang.reflect.Field widthField = Building.class.getDeclaredField("width");
+            widthField.setAccessible(true);
+            widthField.set(this, width);
+        } catch (Exception e) {
+            System.err.println("Error setting stone width: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Sets the stone's height.
+     *
+     * @param height the new height
+     */
+    public void setHeight(float height) {
+        try {
+            java.lang.reflect.Field heightField = Building.class.getDeclaredField("height");
+            heightField.setAccessible(true);
+            heightField.set(this, height);
+        } catch (Exception e) {
+            System.err.println("Error setting stone height: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Sets the stone's position.
+     *
+     * @param x the new x-coordinate
+     * @param y the new y-coordinate
+     */
+    public void setPosition(float x, float y) {
+        try {
+            java.lang.reflect.Field xField = Building.class.getDeclaredField("x");
+            xField.setAccessible(true);
+            xField.set(this, x);
+
+            java.lang.reflect.Field yField = Building.class.getDeclaredField("y");
+            yField.setAccessible(true);
+            yField.set(this, y);
+        } catch (Exception e) {
+            System.err.println("Error setting stone position: " + e.getMessage());
+        }
     }
 
     /**
@@ -205,6 +317,10 @@ public class Stone extends Building implements ITickable, IRenderable {
         // Add stone information
         tooltip.addLine("Stone (" + size.toString() + ")");
         tooltip.addLine(String.format("Health: %d/%d", health, maxHealth));
+
+        // Add depletion percentage
+        int depletionPercent = 100 - (health * 100 / maxHealth);
+        tooltip.addLine(String.format("Depletion: %d%%", depletionPercent));
 
         if (!harvestable) {
             tooltip.addLine("Depleted");
@@ -240,7 +356,9 @@ public class Stone extends Building implements ITickable, IRenderable {
         float height = getHeight();
 
         // Add some randomization to vertices to make the stone look more natural
-        float jitter = Math.min(width, height) * 0.15f; // 15% jitter
+        // Scale jitter based on stone health - less jitter for heavily depleted stones
+        float healthPercentage = (float) health / maxHealth;
+        float jitter = Math.min(width, height) * 0.15f * (harvestable ? healthPercentage : 0.3f);
 
         // Get random offsets based on stone ID to ensure consistent shape
         Random r = new Random((long)(getX() * 10000 + getY()));
@@ -279,13 +397,12 @@ public class Stone extends Building implements ITickable, IRenderable {
         return getStoneColor(isSelected);
     }
 
-
     public Size getSizeEnum() {
         return size;
     }
 
     /**
-     * Gets the color for this stone, which can vary by size.
+     * Gets the color for this stone, which can vary by size and depletion state.
      *
      * @param isSelected whether the stone is selected
      * @return the color as a Vector4f
@@ -295,9 +412,37 @@ public class Stone extends Building implements ITickable, IRenderable {
             return SELECTED_COLOR;
         }
 
-        // If not harvestable (depleted), use a muted color
+        // If health is low, gradually blend to depleted color
+        if (health < maxHealth * 0.5f) {
+            // Calculate blend factor (0-1) where 0 = half health, 1 = no health
+            float blendFactor = 1.0f - (health / (maxHealth * 0.5f));
+
+            // Get the base color based on size
+            Vector4f baseColor;
+            switch (size) {
+                case SMALL:
+                    baseColor = SMALL_HIGHLIGHT;
+                    break;
+                case BOULDER:
+                    baseColor = LARGE_SHADOW;
+                    break;
+                default:
+                    baseColor = STONE_COLOR;
+                    break;
+            }
+
+            // Blend between base color and depleted color
+            return new Vector4f(
+                    baseColor.x * (1 - blendFactor) + DEPLETED_COLOR.x * blendFactor,
+                    baseColor.y * (1 - blendFactor) + DEPLETED_COLOR.y * blendFactor,
+                    baseColor.z * (1 - blendFactor) + DEPLETED_COLOR.z * blendFactor,
+                    baseColor.w * (1 - blendFactor) + DEPLETED_COLOR.w * blendFactor
+            );
+        }
+
+        // If not harvestable (fully depleted), use depleted color
         if (!harvestable) {
-            return new Vector4f(STONE_COLOR).mul(0.7f); // 70% darker
+            return DEPLETED_COLOR;
         }
 
         switch (size) {
@@ -317,13 +462,45 @@ public class Stone extends Building implements ITickable, IRenderable {
 
     @Override
     public void customRender(WorldRenderer renderer, boolean isSelected) {
-        // Add custom rendering for stones
+        // Calculate health percentage for visual effects
+        float healthPercentage = (float) health / maxHealth;
 
-        // If the stone is depleted, add some visual indicator
+        // If the stone is being depleted, add visual indicators
+        if (healthPercentage < 1.0f && harvestable) {
+            // Add cracks or depletion indicators that increase as health decreases
+            Vector4f crackColor = new Vector4f(0.3f, 0.3f, 0.3f, 0.3f + (1.0f - healthPercentage) * 0.4f);
+
+            // Draw intersecting lines to represent cracks
+            // Number of cracks increases as health decreases
+            int crackCount = 2 + (int)((1.0f - healthPercentage) * 5);
+            Random r = new Random((long)(getX() * 1000 + getY()));
+
+            for (int i = 0; i < crackCount; i++) {
+                // Random start and end points for crack lines
+                float startX = getX() + r.nextFloat() * getWidth() * 0.3f;
+                float startY = getY() + r.nextFloat() * getHeight();
+                float endX = getX() + getWidth() - r.nextFloat() * getWidth() * 0.3f;
+                float endY = getY() + r.nextFloat() * getHeight();
+
+                // Draw the crack line
+                renderer.renderLine(startX, startY, endX, endY, crackColor, 1.0f);
+            }
+        }
+
+        // If fully depleted, show rubble-like appearance
         if (!harvestable) {
-            // Add cracks or other depletion indicators
-            Vector4f depleteColor = new Vector4f(0.3f, 0.3f, 0.3f, 0.4f);
-            renderer.renderOutline(getX(), getY(), getWidth(), getHeight(), depleteColor, 1.0f);
+            // Draw depleted appearance - smaller fragments/pieces
+            Vector4f rubbleColor = new Vector4f(0.4f, 0.4f, 0.4f, 0.5f);
+            Random r = new Random((long)(getX() * 2000 + getY()));
+
+            // Draw several small stone fragments
+            for (int i = 0; i < 4; i++) {
+                float fragmentSize = 2.0f + r.nextFloat() * 3.0f;
+                float fragmentX = getX() + r.nextFloat() * getWidth();
+                float fragmentY = getY() + r.nextFloat() * getHeight();
+
+                renderer.renderFilledCircle(fragmentX, fragmentY, fragmentSize, 6, rubbleColor);
+            }
         }
 
         // Add selection highlight
@@ -334,9 +511,6 @@ public class Stone extends Building implements ITickable, IRenderable {
     }
 
     // Getters and setters
-
-
-
     public int getHealth() {
         return health;
     }
@@ -347,5 +521,14 @@ public class Stone extends Building implements ITickable, IRenderable {
 
     public boolean isHarvestable() {
         return harvestable;
+    }
+
+    /**
+     * Gets the health percentage of this stone.
+     *
+     * @return the health percentage (0.0-1.0)
+     */
+    public float getHealthPercentage() {
+        return (float) health / maxHealth;
     }
 }
