@@ -4,6 +4,7 @@ import com.example.societysim.engine.ITickable;
 import com.example.societysim.engine.SimulationEngine;
 import com.example.societysim.objects.Stone;
 import com.example.societysim.objects.Tree;
+import com.example.societysim.buildings.Building;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -12,8 +13,8 @@ import java.util.Random;
 
 /**
  * Manages world objects like trees, stones, and other environmental features.
- * Handles spawning, updating, and removing these objects.
- * Updated with safe collection handling to prevent concurrent modification exceptions.
+ * Handles spawning, updating, and removing these objects with improved placement logic.
+ * Trees are generated in more realistic clusters, and all objects avoid overlapping.
  */
 public class WorldObjectManager implements ITickable {
     // Collections for objects
@@ -36,11 +37,22 @@ public class WorldObjectManager implements ITickable {
     private static final int NEW_TREE_INTERVAL = 2000; // Ticks between natural tree generation
     private int treeGenerationCounter = 0;
 
+    // Tree clustering settings
+    private static final int CLUSTER_MIN_SIZE = 3;
+    private static final int CLUSTER_MAX_SIZE = 8;
+    private static final float CLUSTER_RADIUS_BASE = 50.0f;
+    private static final float CLUSTER_RADIUS_VARIANCE = 30.0f;
+
     // Stone generation settings
     private static final int INITIAL_STONES = 15;
     private static final int MAX_STONES = 50;
     private static final int NEW_STONE_INTERVAL = 3000; // Ticks between natural stone generation
     private int stoneGenerationCounter = 0;
+
+    // Object placement settings
+    private static final float MIN_DISTANCE_BETWEEN_OBJECTS = 20.0f;
+    private static final float MIN_DISTANCE_FROM_BUILDINGS = 15.0f;
+    private static final int MAX_PLACEMENT_ATTEMPTS = 50;
 
     /**
      * Creates a new world object manager for the specified game world.
@@ -59,7 +71,7 @@ public class WorldObjectManager implements ITickable {
      */
     public void initialize(SimulationEngine engine) {
         // Generate initial natural resources
-        generateInitialTrees();
+        generateInitialTreeClusters();
         generateInitialStones();
 
         // Register with engine
@@ -69,9 +81,10 @@ public class WorldObjectManager implements ITickable {
     }
 
     /**
-     * Generates initial trees in the world.
+     * Generates initial tree clusters in the world.
+     * Creates natural-looking groups of trees rather than randomly distributed individuals.
      */
-    private void generateInitialTrees() {
+    private void generateInitialTreeClusters() {
         // Get world bounds from villages
         float[] bounds = getWorldBounds();
         float worldMinX = bounds[0];
@@ -79,48 +92,173 @@ public class WorldObjectManager implements ITickable {
         float worldMaxX = bounds[2];
         float worldMaxY = bounds[3];
 
-        // Generate trees
-        for (int i = 0; i < INITIAL_TREES; i++) {
-            float x = worldMinX + random.nextFloat() * (worldMaxX - worldMinX);
-            float y = worldMinY + random.nextFloat() * (worldMaxY - worldMinY);
+        // Calculate available area
+        float worldWidth = worldMaxX - worldMinX;
+        float worldHeight = worldMaxY - worldMinY;
 
-            // Create tree with random growth stage
-            Tree.GrowthStage stage;
-            float stageRoll = random.nextFloat();
-            if (stageRoll < 0.1f) {
-                stage = Tree.GrowthStage.SAPLING;
-            } else if (stageRoll < 0.4f) {
-                stage = Tree.GrowthStage.YOUNG;
-            } else if (stageRoll < 0.8f) {
-                stage = Tree.GrowthStage.MATURE;
-            } else {
-                stage = Tree.GrowthStage.OLD;
+        // Determine number of clusters based on world size
+        int numClusters = Math.max(3, Math.min(10, (int)(worldWidth * worldHeight / 250000)));
+
+        // Generate tree clusters
+        for (int c = 0; c < numClusters; c++) {
+            // Pick cluster center (with margin from edges)
+            float margin = 100.0f;
+            float centerX = worldMinX + margin + random.nextFloat() * (worldWidth - 2 * margin);
+            float centerY = worldMinY + margin + random.nextFloat() * (worldHeight - 2 * margin);
+
+            // Ensure cluster center doesn't overlap with buildings
+            if (!isValidLocation(centerX, centerY, 0, 0)) {
+                continue; // Skip this cluster if we can't place its center
             }
 
-            Tree tree = new Tree(x, y, stage);
-            addTree(tree);
+            // Determine cluster size
+            int clusterSize = CLUSTER_MIN_SIZE + random.nextInt(CLUSTER_MAX_SIZE - CLUSTER_MIN_SIZE + 1);
+
+            // Determine cluster radius (smaller clusters are more dense)
+            float clusterRadius = CLUSTER_RADIUS_BASE + random.nextFloat() * CLUSTER_RADIUS_VARIANCE;
+
+            // Generate trees in this cluster
+            for (int i = 0; i < clusterSize; i++) {
+                // Trees are more likely to be near the center than the edges
+                float distanceFactor = (float)Math.pow(random.nextFloat(), 1.5); // Power curve for more central density
+                float distance = distanceFactor * clusterRadius;
+                float angle = random.nextFloat() * (float)Math.PI * 2; // Random direction
+
+                float treeX = centerX + distance * (float)Math.cos(angle);
+                float treeY = centerY + distance * (float)Math.sin(angle);
+
+                // Create tree with random growth stage (weighted toward maturity in clusters)
+                Tree.GrowthStage stage = selectTreeStage(true);
+
+                // Check if position is valid (not overlapping with other objects or buildings)
+                if (isValidTreeLocation(treeX, treeY, stage)) {
+                    Tree tree = new Tree(treeX, treeY, stage);
+                    addTree(tree);
+                }
+            }
+        }
+
+        // Add some individual trees outside of clusters
+        int remainingTrees = Math.max(0, INITIAL_TREES - trees.size());
+        for (int i = 0; i < remainingTrees; i++) {
+            placeIndividualTree();
         }
     }
 
     /**
-     * Generates initial stones in the world.
+     * Selects a tree growth stage based on whether it's in a cluster.
+     *
+     * @param inCluster true if the tree is part of a cluster
+     * @return the selected growth stage
+     */
+    private Tree.GrowthStage selectTreeStage(boolean inCluster) {
+        float stageRoll = random.nextFloat();
+
+        if (inCluster) {
+            // Clusters have more mature trees (established forest areas)
+            if (stageRoll < 0.05f) {
+                return Tree.GrowthStage.SAPLING;
+            } else if (stageRoll < 0.25f) {
+                return Tree.GrowthStage.YOUNG;
+            } else if (stageRoll < 0.85f) {
+                return Tree.GrowthStage.MATURE;
+            } else {
+                return Tree.GrowthStage.OLD;
+            }
+        } else {
+            // Individual trees are more likely to be young or saplings
+            if (stageRoll < 0.25f) {
+                return Tree.GrowthStage.SAPLING;
+            } else if (stageRoll < 0.65f) {
+                return Tree.GrowthStage.YOUNG;
+            } else if (stageRoll < 0.9f) {
+                return Tree.GrowthStage.MATURE;
+            } else {
+                return Tree.GrowthStage.OLD;
+            }
+        }
+    }
+
+    /**
+     * Places an individual tree in a valid location.
+     *
+     * @return true if placement was successful
+     */
+    private boolean placeIndividualTree() {
+        float[] bounds = getWorldBounds();
+
+        // Try multiple times to find a valid position
+        for (int attempt = 0; attempt < MAX_PLACEMENT_ATTEMPTS; attempt++) {
+            float x = bounds[0] + random.nextFloat() * (bounds[2] - bounds[0]);
+            float y = bounds[1] + random.nextFloat() * (bounds[3] - bounds[1]);
+
+            Tree.GrowthStage stage = selectTreeStage(false);
+
+            if (isValidTreeLocation(x, y, stage)) {
+                Tree tree = new Tree(x, y, stage);
+                addTree(tree);
+                return true;
+            }
+        }
+
+        return false; // Failed to place after maximum attempts
+    }
+
+    /**
+     * Generates initial stones in the world with improved placement.
      */
     private void generateInitialStones() {
         // Get world bounds from villages
         float[] bounds = getWorldBounds();
-        float worldMinX = bounds[0];
-        float worldMinY = bounds[1];
-        float worldMaxX = bounds[2];
-        float worldMaxY = bounds[3];
 
         // Generate stones
         for (int i = 0; i < INITIAL_STONES; i++) {
-            float x = worldMinX + random.nextFloat() * (worldMaxX - worldMinX);
-            float y = worldMinY + random.nextFloat() * (worldMaxY - worldMinY);
+            placeStone();
+        }
+    }
+
+    /**
+     * Places a stone in a valid location.
+     *
+     * @return true if placement was successful
+     */
+    private boolean placeStone() {
+        float[] bounds = getWorldBounds();
+
+        // Try multiple times to find a valid position
+        for (int attempt = 0; attempt < MAX_PLACEMENT_ATTEMPTS; attempt++) {
+            float x = bounds[0] + random.nextFloat() * (bounds[2] - bounds[0]);
+            float y = bounds[1] + random.nextFloat() * (bounds[3] - bounds[1]);
 
             // Create stone with random size
-            Stone stone = new Stone(x, y); // Constructor chooses random size
-            addStone(stone);
+            Stone.Size size = getRandomStoneSize();
+
+            if (isValidStoneLocation(x, y, size)) {
+                Stone stone = new Stone(x, y, size);
+                addStone(stone);
+                return true;
+            }
+        }
+
+        return false; // Failed to place after maximum attempts
+    }
+
+    /**
+     * Generates a random stone size with weighted distribution.
+     *
+     * @return the stone size
+     */
+    private Stone.Size getRandomStoneSize() {
+        float roll = random.nextFloat();
+
+        if (roll < 0.4f) {
+            return Stone.Size.SMALL;
+        } else if (roll < 0.7f) {
+            return Stone.Size.MEDIUM;
+        } else if (roll < 0.9f) {
+            return Stone.Size.LARGE;
+        } else {
+            return Stone.Size.BOULDER;
         }
     }
 
@@ -296,7 +434,11 @@ public class WorldObjectManager implements ITickable {
             // Process stone generation
             stoneGenerationCounter++;
 
-
+            // Occasionally generate new stones naturally if below max
+            if (stones.size() < MAX_STONES && stoneGenerationCounter >= NEW_STONE_INTERVAL) {
+                stoneGenerationCounter = 0;
+                generateNewStone();
+            }
 
             // Check for dead trees
             List<Tree> treesCopy = new ArrayList<>(trees);
@@ -367,15 +509,12 @@ public class WorldObjectManager implements ITickable {
 
     /**
      * Generates a new tree in the world naturally.
-     * New trees are typically generated as saplings.
+     * Implements improved placement logic for natural tree spread.
      */
     private void generateNewTree() {
-        // Find a suitable location - prefer near existing mature trees
-        float x, y;
-
-        // 70% chance to spawn near an existing mature tree (seed spreading)
-        if (random.nextFloat() < 0.7f && !trees.isEmpty()) {
-            // Find mature trees
+        // 80% chance to spawn near an existing tree (natural spread)
+        if (random.nextFloat() < 0.8f && !trees.isEmpty()) {
+            // Get a list of mature trees (which can produce seeds)
             List<Tree> matureTrees = new ArrayList<>();
             for (Tree tree : trees) {
                 if (tree.getGrowthStage() == Tree.GrowthStage.MATURE) {
@@ -386,47 +525,179 @@ public class WorldObjectManager implements ITickable {
             // If there are mature trees, spawn near one
             if (!matureTrees.isEmpty()) {
                 Tree parentTree = matureTrees.get(random.nextInt(matureTrees.size()));
-                float spreadDistance = 50.0f + random.nextFloat() * 100.0f;
-                float angle = random.nextFloat() * (float) Math.PI * 2;
 
-                x = parentTree.getX() + (float) Math.cos(angle) * spreadDistance;
-                y = parentTree.getY() + (float) Math.sin(angle) * spreadDistance;
-            } else {
-                // No mature trees, use random location
-                x = getRandomWorldX();
-                y = getRandomWorldY();
+                // Try multiple locations around parent tree
+                for (int attempt = 0; attempt < MAX_PLACEMENT_ATTEMPTS; attempt++) {
+                    // Trees tend to spread in a certain direction (simulated wind direction)
+                    float angleBase = random.nextFloat() * (float)Math.PI * 2;
+                    float angleVariance = (float)Math.PI / 4; // 45 degree variance
+                    float angle = angleBase + (random.nextFloat() * 2 - 1) * angleVariance;
+
+                    // Distance based on seed spread probability (most seeds fall close to parent)
+                    float distanceFactor = (float)Math.pow(random.nextFloat(), 0.5); // Square root makes closer more likely
+                    float spreadDistance = 20.0f + distanceFactor * 80.0f;
+
+                    float x = parentTree.getX() + (float)Math.cos(angle) * spreadDistance;
+                    float y = parentTree.getY() + (float)Math.sin(angle) * spreadDistance;
+
+                    // New trees are always saplings
+                    if (isValidTreeLocation(x, y, Tree.GrowthStage.SAPLING)) {
+                        Tree newTree = new Tree(x, y, Tree.GrowthStage.SAPLING);
+                        addTree(newTree);
+                        System.out.println("A new tree sapling has sprouted near a mature tree at " + x + ", " + y);
+                        return;
+                    }
+                }
             }
-        } else {
-            // Random location
-            x = getRandomWorldX();
-            y = getRandomWorldY();
         }
 
-        // Create new sapling
-        Tree newTree = new Tree(x, y, Tree.GrowthStage.SAPLING);
-        addTree(newTree);
-
-        System.out.println("A new tree sapling has sprouted at " + x + ", " + y);
+        // If we can't spawn near a tree, try a random location
+        if (placeIndividualTree()) {
+            System.out.println("A new tree sapling has sprouted in a random location");
+        }
     }
 
     /**
-     * Gets a random x-coordinate within the world bounds.
-     *
-     * @return a random x-coordinate
+     * Generates a new stone in the world naturally.
+     * Uses improved placement logic to avoid overlaps.
      */
-    private float getRandomWorldX() {
-        float[] bounds = getWorldBounds();
-        return bounds[0] + random.nextFloat() * (bounds[2] - bounds[0]);
+    private void generateNewStone() {
+        if (placeStone()) {
+            System.out.println("A new stone has formed");
+        }
     }
 
     /**
-     * Gets a random y-coordinate within the world bounds.
+     * Checks if a location is valid for object placement.
+     * Checks for overlaps with existing objects and buildings.
      *
-     * @return a random y-coordinate
+     * @param x the x-coordinate
+     * @param y the y-coordinate
+     * @param width the object width
+     * @param height the object height
+     * @return true if the location is valid
      */
-    private float getRandomWorldY() {
-        float[] bounds = getWorldBounds();
-        return bounds[1] + random.nextFloat() * (bounds[3] - bounds[1]);
+    private boolean isValidLocation(float x, float y, float width, float height) {
+        // Check if location overlaps with any building
+        for (Building building : gameWorld.getAllBuildings()) {
+            if (checkOverlap(x, y, width, height,
+                    building.getX(), building.getY(),
+                    building.getWidth(), building.getHeight(),
+                    MIN_DISTANCE_FROM_BUILDINGS)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Checks if a location is valid for tree placement.
+     * Checks for overlaps with existing trees, stones, and buildings.
+     *
+     * @param x the x-coordinate
+     * @param y the y-coordinate
+     * @param stage the tree growth stage
+     * @return true if the location is valid
+     */
+    private boolean isValidTreeLocation(float x, float y, Tree.GrowthStage stage) {
+        float width = Tree.getWidthForStage(stage);
+        float height = Tree.getHeightForStage(stage);
+
+        // Basic location validity check (buildings)
+        if (!isValidLocation(x, y, width, height)) {
+            return false;
+        }
+
+        // Check if location overlaps with any existing tree
+        for (Tree tree : trees) {
+            if (checkOverlap(x, y, width, height,
+                    tree.getX(), tree.getY(),
+                    tree.getWidth(), tree.getHeight(),
+                    MIN_DISTANCE_BETWEEN_OBJECTS)) {
+                return false;
+            }
+        }
+
+        // Check if location overlaps with any stone
+        for (Stone stone : stones) {
+            if (checkOverlap(x, y, width, height,
+                    stone.getX(), stone.getY(),
+                    stone.getWidth(), stone.getHeight(),
+                    MIN_DISTANCE_BETWEEN_OBJECTS)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Checks if a location is valid for stone placement.
+     * Checks for overlaps with existing trees, stones, and buildings.
+     *
+     * @param x the x-coordinate
+     * @param y the y-coordinate
+     * @param size the stone size
+     * @return true if the location is valid
+     */
+    private boolean isValidStoneLocation(float x, float y, Stone.Size size) {
+        float width = Stone.getWidthForSize(size);
+        float height = Stone.getHeightForSize(size);
+
+        // Basic location validity check (buildings)
+        if (!isValidLocation(x, y, width, height)) {
+            return false;
+        }
+
+        // Check if location overlaps with any existing tree
+        for (Tree tree : trees) {
+            if (checkOverlap(x, y, width, height,
+                    tree.getX(), tree.getY(),
+                    tree.getWidth(), tree.getHeight(),
+                    MIN_DISTANCE_BETWEEN_OBJECTS)) {
+                return false;
+            }
+        }
+
+        // Check if location overlaps with any stone
+        for (Stone stone : stones) {
+            if (checkOverlap(x, y, width, height,
+                    stone.getX(), stone.getY(),
+                    stone.getWidth(), stone.getHeight(),
+                    MIN_DISTANCE_BETWEEN_OBJECTS)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Checks if two rectangles overlap, considering a minimum separation distance.
+     *
+     * @param x1 first rectangle x
+     * @param y1 first rectangle y
+     * @param w1 first rectangle width
+     * @param h1 first rectangle height
+     * @param x2 second rectangle x
+     * @param y2 second rectangle y
+     * @param w2 second rectangle width
+     * @param h2 second rectangle height
+     * @param minDistance minimum distance between rectangles
+     * @return true if the rectangles overlap considering the minimum distance
+     */
+    private boolean checkOverlap(float x1, float y1, float w1, float h1,
+                                 float x2, float y2, float w2, float h2,
+                                 float minDistance) {
+        // Expand the second rectangle by the minimum distance in all directions
+        x2 -= minDistance;
+        y2 -= minDistance;
+        w2 += 2 * minDistance;
+        h2 += 2 * minDistance;
+
+        // Check for overlap using standard rectangle intersection
+        return !(x1 + w1 <= x2 || x2 + w2 <= x1 || y1 + h1 <= y2 || y2 + h2 <= y1);
     }
 
     /**

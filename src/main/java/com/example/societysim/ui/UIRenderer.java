@@ -21,7 +21,7 @@ import static org.lwjgl.opengl.GL11.*;
 /**
  * Renders UI elements including tooltips and text.
  * Uses the new batched TextRenderer.
- * Updated to support time control UI elements.
+ * Updated to support time control UI elements and expose the TextRenderer.
  */
 public class UIRenderer {
     // Batched text renderer
@@ -649,7 +649,7 @@ public class UIRenderer {
         // Render stone title
         float textScale = 0.6f;
         textRenderer.renderText(
-                "Stone (" + stone.getSize().toString() + ")",
+                "Stone (" + stone.getSizeEnum().toString() + ")",
                 x + 10.0f,
                 y + 10.0f,
                 textScale,
@@ -679,6 +679,15 @@ public class UIRenderer {
                 textScale * 0.8f,
                 miningColor
         );
+    }
+
+    /**
+     * Gets the text renderer.
+     *
+     * @return the text renderer
+     */
+    public TextRenderer getTextRenderer() {
+        return textRenderer;
     }
 
     public void cleanup() {

@@ -113,7 +113,7 @@ public class Tree extends Building implements ITickable, IRenderable {
      * @param stage the growth stage
      * @return the width for the stage
      */
-    private static float getWidthForStage(GrowthStage stage) {
+    public static float getWidthForStage(GrowthStage stage) {
         switch (stage) {
             case SAPLING: return 10.0f;
             case YOUNG: return 20.0f;
@@ -129,7 +129,7 @@ public class Tree extends Building implements ITickable, IRenderable {
      * @param stage the growth stage
      * @return the height for the stage
      */
-    private static float getHeightForStage(GrowthStage stage) {
+    public static float getHeightForStage(GrowthStage stage) {
         switch (stage) {
             case SAPLING: return 15.0f;
             case YOUNG: return 30.0f;

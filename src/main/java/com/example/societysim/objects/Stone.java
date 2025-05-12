@@ -115,37 +115,6 @@ public class Stone extends Building implements ITickable, IRenderable {
         health = maxHealth;
     }
 
-    /**
-     * Gets the appropriate width for each stone size.
-     *
-     * @param size the stone size
-     * @return the width for the size
-     */
-    private static float getWidthForSize(Size size) {
-        switch (size) {
-            case SMALL: return 15.0f;
-            case MEDIUM: return 25.0f;
-            case LARGE: return 40.0f;
-            case BOULDER: return 60.0f;
-            default: return 15.0f;
-        }
-    }
-
-    /**
-     * Gets the appropriate height for each stone size.
-     *
-     * @param size the stone size
-     * @return the height for the size
-     */
-    private static float getHeightForSize(Size size) {
-        switch (size) {
-            case SMALL: return 12.0f;
-            case MEDIUM: return 20.0f;
-            case LARGE: return 32.0f;
-            case BOULDER: return 48.0f;
-            default: return 12.0f;
-        }
-    }
 
     @Override
     public void tick() {
@@ -521,6 +490,41 @@ public class Stone extends Building implements ITickable, IRenderable {
 
     public boolean isHarvestable() {
         return harvestable;
+    }
+
+
+    /**
+     * Gets the appropriate width for each stone size.
+     * Made public and static to allow external dimension calculation.
+     *
+     * @param size the stone size
+     * @return the width for the size
+     */
+    public static float getWidthForSize(Size size) {
+        switch (size) {
+            case SMALL: return 15.0f;
+            case MEDIUM: return 25.0f;
+            case LARGE: return 40.0f;
+            case BOULDER: return 60.0f;
+            default: return 15.0f;
+        }
+    }
+
+    /**
+     * Gets the appropriate height for each stone size.
+     * Made public and static to allow external dimension calculation.
+     *
+     * @param size the stone size
+     * @return the height for the size
+     */
+    public static float getHeightForSize(Size size) {
+        switch (size) {
+            case SMALL: return 12.0f;
+            case MEDIUM: return 20.0f;
+            case LARGE: return 32.0f;
+            case BOULDER: return 48.0f;
+            default: return 12.0f;
+        }
     }
 
     /**

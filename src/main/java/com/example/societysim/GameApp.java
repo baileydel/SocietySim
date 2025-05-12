@@ -72,6 +72,9 @@ public class GameApp implements GameEngine {
     // UI manager
     private UIManager uiManager;
 
+    // Debug overlay
+    private DebugOverlay debugOverlay;
+
     // Debug flags
     private boolean showProgressBars = true;
     private boolean showPaths = true;
@@ -115,7 +118,7 @@ public class GameApp implements GameEngine {
                 System.out.println("Progress bars " + (showProgressBars ? "enabled" : "disabled"));
 
                 // Update renderer settings
-                //worldRenderer.setShowProgressBars(showProgressBars);
+                worldRenderer.setShowProgressBars(showProgressBars);
             }
 
             // Toggle path rendering with 'T' key (T for Track/Trail)
@@ -124,7 +127,7 @@ public class GameApp implements GameEngine {
                 System.out.println("Path rendering " + (showPaths ? "enabled" : "disabled"));
 
                 // Update renderer settings
-                //worldRenderer.setShowPaths(showPaths);
+                worldRenderer.setShowPaths(showPaths);
             }
 
             // Spacebar toggles pause state
@@ -136,6 +139,24 @@ public class GameApp implements GameEngine {
             if (action == GLFW_PRESS && key >= GLFW_KEY_1 && key <= GLFW_KEY_4) {
                 setSpeedMultiplier(key - GLFW_KEY_0); // Convert key code to 1-4
                 updateSpeedButton();
+            }
+
+            // Toggle debug info with F3 key
+            if (key == GLFW_KEY_F3 && action == GLFW_PRESS) {
+                boolean showingDebug = debugOverlay.toggleDebugInfo();
+                System.out.println("Debug overlay " + (showingDebug ? "enabled" : "disabled"));
+            }
+
+            // Toggle detailed rendering stats with F4 key
+            if (key == GLFW_KEY_F4 && action == GLFW_PRESS) {
+                boolean showingDetails = debugOverlay.toggleRenderingDetails();
+                System.out.println("Detailed rendering stats " + (showingDetails ? "enabled" : "disabled"));
+            }
+
+            // Toggle world stats with F5 key
+            if (key == GLFW_KEY_F5 && action == GLFW_PRESS) {
+                boolean showingWorldStats = debugOverlay.toggleWorldStats();
+                System.out.println("World stats " + (showingWorldStats ? "enabled" : "disabled"));
             }
 
             // Handle other key inputs
@@ -224,6 +245,9 @@ public class GameApp implements GameEngine {
         // Initialize UI manager
         uiManager = new UIManager(width, height, camera, gameWorld);
 
+        // Initialize debug overlay
+        debugOverlay = new DebugOverlay(gameWorld);
+
         // Add additional UI elements
         addUIElements();
 
@@ -234,8 +258,8 @@ public class GameApp implements GameEngine {
         // Initialize unified renderer
         try {
             worldRenderer = new WorldRenderer(camera);
-            //worldRenderer.setShowPaths(showPaths);
-            //worldRenderer.setShowProgressBars(showProgressBars);
+            worldRenderer.setShowPaths(showPaths);
+            worldRenderer.setShowProgressBars(showProgressBars);
         }
         catch (Exception e) {
             e.printStackTrace();
@@ -255,6 +279,9 @@ public class GameApp implements GameEngine {
         System.out.println("Press 'T' to toggle path rendering");
         System.out.println("Press 'Space' to pause/play");
         System.out.println("Press '1', '2', '3', or '4' to set speed (1x, 2x, 4x, 8x)");
+        System.out.println("Press 'F3' to toggle debug overlay");
+        System.out.println("Press 'F4' to toggle detailed rendering stats");
+        System.out.println("Press 'F5' to toggle world stats");
     }
 
     /**
@@ -421,6 +448,7 @@ public class GameApp implements GameEngine {
 
         // Clean up renderers
         worldRenderer.cleanup();
+        RenderUtils.cleanup();
         uiManager.cleanup();
     }
 
@@ -498,6 +526,12 @@ public class GameApp implements GameEngine {
 
         // Render UI elements (tooltips, buttons, etc.)
         uiManager.render(calendar, currentFps, currentTps);
+
+        // Update debug overlay with current rendering statistics
+        debugOverlay.updateStatistics(renderables, worldRenderer.getDrawCallCount());
+
+        // Render debug overlay
+        debugOverlay.render(uiManager.getUIRenderer().getTextRenderer(), width, height, currentFps, currentTps);
     }
 
     // GameEngine interface implementation

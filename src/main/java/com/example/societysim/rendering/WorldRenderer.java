@@ -1,6 +1,7 @@
 package com.example.societysim.rendering;
 
 import com.example.societysim.engine.Camera;
+import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.BufferUtils;
 
@@ -17,6 +18,7 @@ import static org.lwjgl.opengl.GL30.*;
 /**
  * Unified renderer that handles rendering of all game objects.
  * Replaces the separate renderers for different object types.
+ * Updated to track rendering statistics.
  */
 public class WorldRenderer {
     private static final int MAX_BATCH_SIZE = 1000;
@@ -37,6 +39,12 @@ public class WorldRenderer {
     // Toggle for visualization features
     private boolean showPaths = true;
     private boolean showProgressBars = true;
+
+    // Rendering statistics
+    private int drawCallCount = 0;
+    private int vertexCount = 0;
+    private int triangleCount = 0;
+    private Map<IRenderable.RenderableType, Integer> objectCounts = new HashMap<>();
 
     /**
      * Creates a new world renderer.
@@ -170,6 +178,7 @@ public class WorldRenderer {
 
     /**
      * Renders a list of renderable objects.
+     * Also collects rendering statistics.
      *
      * @param renderables the list of objects to render
      */
@@ -177,6 +186,9 @@ public class WorldRenderer {
         if (renderables == null || renderables.isEmpty()) {
             return;
         }
+
+        // Reset stats for this frame
+        resetRenderingStatistics();
 
         // Group renderables by type for batched rendering
         Map<IRenderable.RenderableType, List<IRenderable>> groupedRenderables = new HashMap<>();
@@ -186,6 +198,9 @@ public class WorldRenderer {
                 groupedRenderables.put(type, new ArrayList<>());
             }
             groupedRenderables.get(type).add(renderable);
+
+            // Count objects by type for statistics
+            objectCounts.put(type, objectCounts.getOrDefault(type, 0) + 1);
         }
 
         // Enable appropriate OpenGL states
@@ -202,6 +217,48 @@ public class WorldRenderer {
             boolean isSelected = selectedObjects.contains(renderable);
             renderable.customRender(this, isSelected);
         }
+    }
+
+    /**
+     * Resets rendering statistics for a new frame.
+     */
+    private void resetRenderingStatistics() {
+        drawCallCount = 0;
+        vertexCount = 0;
+        triangleCount = 0;
+        objectCounts.clear();
+    }
+
+    /**
+     * Gets the current rendering statistics.
+     *
+     * @return map of statistics
+     */
+    public Map<String, Object> getRenderingStatistics() {
+        Map<String, Object> stats = new HashMap<>();
+        stats.put("drawCalls", drawCallCount);
+        stats.put("vertices", vertexCount);
+        stats.put("triangles", triangleCount);
+        stats.put("objectCounts", new HashMap<>(objectCounts));
+        return stats;
+    }
+
+    /**
+     * Gets the number of draw calls made in the last frame.
+     *
+     * @return the draw call count
+     */
+    public int getDrawCallCount() {
+        return drawCallCount;
+    }
+
+    /**
+     * Gets the object counts by type.
+     *
+     * @return map of type to count
+     */
+    public Map<IRenderable.RenderableType, Integer> getObjectCounts() {
+        return new HashMap<>(objectCounts);
     }
 
     /**
@@ -230,6 +287,8 @@ public class WorldRenderer {
             IntBuffer indexBuffer = BufferUtils.createIntBuffer(currentBatchSize * 24);
 
             int vertexCount = 0;
+            int batchVertexCount = 0;
+            int batchTriangleCount = 0;
             int batchEnd = batchStart + currentBatchSize;
 
             // Process each object in this batch
@@ -247,6 +306,14 @@ public class WorldRenderer {
                 if (vertices == null || indices == null || vertices.length < 3) {
                     continue;
                 }
+
+                // Collect statistics
+                int objVertexCount = vertices.length / 3;
+                int objTriangleCount = indices.length / 3;
+                this.vertexCount += objVertexCount;
+                this.triangleCount += objTriangleCount;
+                batchVertexCount += objVertexCount;
+                batchTriangleCount += objTriangleCount;
 
                 // Add vertices to buffer with error checking
                 for (int v = 0; v < vertices.length; v += 3) {
@@ -290,6 +357,9 @@ public class WorldRenderer {
 
                 // Submit batch
                 submitBatch(batchData, vertexBuffer, indexBuffer, vertexCount, indexBuffer.limit());
+
+                // Increment draw call count
+                drawCallCount++;
             }
         }
 
