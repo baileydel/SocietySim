@@ -296,11 +296,7 @@ public class WorldObjectManager implements ITickable {
             // Process stone generation
             stoneGenerationCounter++;
 
-            // Occasionally generate new stones naturally if below max
-            if (stones.size() < MAX_STONES && stoneGenerationCounter >= NEW_STONE_INTERVAL) {
-                stoneGenerationCounter = 0;
-                generateNewStone();
-            }
+
 
             // Check for dead trees
             List<Tree> treesCopy = new ArrayList<>(trees);
@@ -411,24 +407,6 @@ public class WorldObjectManager implements ITickable {
         addTree(newTree);
 
         System.out.println("A new tree sapling has sprouted at " + x + ", " + y);
-    }
-
-    /**
-     * Generates a new stone in the world naturally.
-     */
-    private void generateNewStone() {
-        // Stones are not naturally created as frequently as trees
-        // They typically appear in hilly or mountainous areas
-
-        // For now, just place at a random location
-        float x = getRandomWorldX();
-        float y = getRandomWorldY();
-
-        // Create new stone with random size
-        Stone newStone = new Stone(x, y);
-        addStone(newStone);
-
-        System.out.println("A new stone has formed at " + x + ", " + y);
     }
 
     /**

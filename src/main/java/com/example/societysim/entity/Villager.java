@@ -477,22 +477,6 @@ public class Villager extends Entity {
     }
 
     /**
-     * Gets an appropriate color for a stat based on its value.
-     *
-     * @param value the stat value (0-100)
-     * @return the color for the stat
-     */
-    private Vector4f getStatColor(double value) {
-        if (value >= 70) {
-            return STAT_GOOD_COLOR;
-        } else if (value >= 30) {
-            return STAT_WARNING_COLOR;
-        } else {
-            return STAT_DANGER_COLOR;
-        }
-    }
-
-    /**
      * Reduces the villager's hunger by the specified amount.
      *
      * @param amount the amount to reduce hunger by

@@ -421,7 +421,6 @@ public class GameApp implements GameEngine {
 
         // Clean up renderers
         worldRenderer.cleanup();
-        RenderUtils.cleanup();
         uiManager.cleanup();
     }
 

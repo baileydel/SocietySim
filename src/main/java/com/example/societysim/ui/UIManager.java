@@ -78,12 +78,7 @@ public class UIManager {
      * Initialize UI elements like buttons.
      */
     private void initializeUI() {
-        // Add a test button
-        addButton(new Button(
-                windowWidth - 150, 120, 130, 40,
-                "Test Button",
-                () -> System.out.println("Button clicked!")
-        ));
+
     }
 
     /**
