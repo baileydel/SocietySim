@@ -115,7 +115,7 @@ public class GameApp implements GameEngine {
                 System.out.println("Progress bars " + (showProgressBars ? "enabled" : "disabled"));
 
                 // Update renderer settings
-                worldRenderer.setShowProgressBars(showProgressBars);
+                //worldRenderer.setShowProgressBars(showProgressBars);
             }
 
             // Toggle path rendering with 'T' key (T for Track/Trail)
@@ -124,7 +124,7 @@ public class GameApp implements GameEngine {
                 System.out.println("Path rendering " + (showPaths ? "enabled" : "disabled"));
 
                 // Update renderer settings
-                worldRenderer.setShowPaths(showPaths);
+                //worldRenderer.setShowPaths(showPaths);
             }
 
             // Spacebar toggles pause state
@@ -234,8 +234,8 @@ public class GameApp implements GameEngine {
         // Initialize unified renderer
         try {
             worldRenderer = new WorldRenderer(camera);
-            worldRenderer.setShowPaths(showPaths);
-            worldRenderer.setShowProgressBars(showProgressBars);
+            //worldRenderer.setShowPaths(showPaths);
+            //worldRenderer.setShowProgressBars(showProgressBars);
         }
         catch (Exception e) {
             e.printStackTrace();

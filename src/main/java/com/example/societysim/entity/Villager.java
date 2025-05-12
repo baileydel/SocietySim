@@ -1,30 +1,24 @@
 package com.example.societysim.entity;
 
-
 import com.example.societysim.ai.Behavior;
 import com.example.societysim.ai.Brain;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.job.Job;
-import com.example.societysim.rendering.IRenderable;
 import com.example.societysim.rendering.WorldRenderer;
 import com.example.societysim.tasks.LocationalTask;
 import com.example.societysim.tasks.Task;
 import com.example.societysim.ui.Tooltip;
 import com.example.societysim.engine.CalendarSystem;
-import org.joml.Vector2f;
 import org.joml.Vector4f;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Random;
 
 /**
  * Villager entity: represents a person in the simulation.
  * Handles movement, tasks, jobs, and stats tracking.
- * Updated to implement IRenderable for unified rendering.
  */
-public class Villager extends Entity implements IRenderable {
+public class Villager extends Entity {
     // Random number generator for movement
     private final Random random = new Random();
 
@@ -33,7 +27,6 @@ public class Villager extends Entity implements IRenderable {
 
     // Home village & role
     private final Village home;
-
 
     // Job and task management (legacy support)
     private Job currentJob;
@@ -87,7 +80,6 @@ public class Villager extends Entity implements IRenderable {
         pickNewTarget();
     }
 
-
     /**
      * Selects a new random movement target, potentially outside the village.
      */
@@ -130,6 +122,7 @@ public class Villager extends Entity implements IRenderable {
         // Update appearance based on state
         updateAppearance();
 
+        // Update the brain
         brain.update();
 
         // Get the current task from the brain (if any)
@@ -223,15 +216,13 @@ public class Villager extends Entity implements IRenderable {
     }
 
     /**
-     * Modifies the updateStats method to consider time of day and sleeping status.
-     * This should replace or be integrated with the existing updateStats method.
+     * Updates the villager's stats based on time of day and conditions.
      *
      * @param calendar the calendar system for time tracking
      */
     private void updateStats(CalendarSystem calendar) {
         // Increase hunger over time
         hunger = Math.min(100, hunger + 0.01);
-
 
         // Decrease happiness over time, increased when needs are not met
         double happinessDecayRate = 0.005;
@@ -244,7 +235,9 @@ public class Villager extends Entity implements IRenderable {
         health = Math.max(30, health);
     }
 
-
+    /**
+     * Updates basic stats without time considerations.
+     */
     private void updateBasicStats() {
         // Increase hunger over time
         hunger = Math.min(100, hunger + 0.01);
@@ -297,7 +290,6 @@ public class Villager extends Entity implements IRenderable {
 
     /**
      * Updates the villager's appearance based on current state (sleeping, role, etc.)
-     * This should replace or be integrated with the existing updateAppearance method.
      */
     public void updateAppearance() {
         // If sleeping, use a different color
@@ -314,11 +306,9 @@ public class Villager extends Entity implements IRenderable {
         }
     }
 
-    // These methods would be integrated into the Villager class
-
     /**
      * Interrupts the current task if any.
-     * This now correctly handles both brain tasks and legacy tasks.
+     * This handles both brain tasks and legacy tasks.
      */
     public void interruptTask() {
         // Clear brain tasks first
@@ -381,7 +371,6 @@ public class Villager extends Entity implements IRenderable {
         return currentTask;
     }
 
-
     /**
      * Sets the villager's job, updating their role to match.
      *
@@ -394,7 +383,6 @@ public class Villager extends Entity implements IRenderable {
         if (job != null) {
             // Initialize job with this villager
             job.assignTo(this);
-
 
             for (Behavior b : job.getAllBehaviors()) {
                 // Add each behavior to the villager's brain
@@ -419,14 +407,6 @@ public class Villager extends Entity implements IRenderable {
                 y <= building.getY() + building.getHeight();
     }
 
-    /**
-     * Creates a tooltip for this villager with enhanced status information.
-     * Use this to replace the existing createTooltip method.
-     *
-     * @param mouseX the mouse x-coordinate
-     * @param mouseY the mouse y-coordinate
-     * @return a tooltip with villager information
-     */
     @Override
     public Tooltip createTooltip(double mouseX, double mouseY) {
         Tooltip tooltip = new Tooltip((float) mouseX + 10, (float) mouseY);
@@ -496,7 +476,6 @@ public class Villager extends Entity implements IRenderable {
         return distance <= size / 2;
     }
 
-
     /**
      * Gets an appropriate color for a stat based on its value.
      *
@@ -522,15 +501,7 @@ public class Villager extends Entity implements IRenderable {
         hunger = Math.max(0, hunger - amount);
     }
 
-    /**
-     * Gets the brain that controls this villager.
-     *
-     * @return the brain
-     */
-    public Brain getBrain() {
-        return brain;
-    }
-
+    // Override IRenderable methods to provide villager-specific implementations
 
     @Override
     public float[] getVertices() {
@@ -541,15 +512,6 @@ public class Villager extends Entity implements IRenderable {
                 s, 0, 0,           // Top-right
                 s, s, 0,           // Bottom-right
                 0, s, 0            // Bottom-left
-        };
-    }
-
-    @Override
-    public int[] getIndices() {
-        // Two triangles forming a quad
-        return new int[] {
-                0, 1, 2,  // First triangle
-                0, 2, 3   // Second triangle
         };
     }
 
@@ -574,34 +536,20 @@ public class Villager extends Entity implements IRenderable {
     }
 
     @Override
-    public float[] getPosition() {
-        return new float[] {x, y, 0.0f};
-    }
-
-    @Override
     public float[] getSize() {
         return new float[] {size, size, 0.0f};
     }
 
     @Override
-    public RenderableType getType() {
-        return RenderableType.ENTITY;
-    }
-
-    @Override
     public void customRender(WorldRenderer renderer, boolean isSelected) {
+        // Call the base implementation first
+        super.customRender(renderer, isSelected);
+
         // Render movement path if enabled
         renderPath(renderer, isSelected);
 
-
         // Render task progress bar if enabled
         renderTaskProgressBar(renderer, isSelected);
-
-
-        // Selection highlight
-        if (isSelected) {
-            renderer.renderOutline(x, y, size, size, new Vector4f(0.0f, 1.0f, 1.0f, 1.0f), 2.0f);
-        }
     }
 
     /**

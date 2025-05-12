@@ -138,8 +138,8 @@ public class WorldObjectManager implements ITickable {
         for (var village : gameWorld.getVillages()) {
             worldMinX = Math.min(worldMinX, village.getX() - 500);
             worldMinY = Math.min(worldMinY, village.getY() - 500);
-            worldMaxX = Math.max(worldMaxX, village.getX() + village.getSize() + 500);
-            worldMaxY = Math.max(worldMaxY, village.getY() + village.getSize() + 500);
+            worldMaxX = Math.max(worldMaxX, village.getX() + village.getSizeF() + 500);
+            worldMaxY = Math.max(worldMaxY, village.getY() + village.getSizeF() + 500);
         }
 
         // If no villages, use default area

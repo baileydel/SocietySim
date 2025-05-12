@@ -57,7 +57,7 @@ public class MineStoneTask extends LocationalTask {
      * @return the duration in ticks
      */
     private static int calculateDuration(Stone stone) {
-        switch (stone.getSize()) {
+        switch (stone.getSizeEnum()) {
             case SMALL:
                 return MINING_DURATION_BASE / 2;        // 40 ticks
             case MEDIUM:

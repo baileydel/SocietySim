@@ -40,9 +40,9 @@ public class WanderBehavior implements Behavior {
             // Choose whether to stay near village or wander further
             if (random.nextFloat() < 0.7f) {
                 // 70% chance to stay relatively close to home village
-                float explorationRadius = villager.getHome().getSize() * 2;
-                float centerX = villager.getHome().getX() + villager.getHome().getSize() / 2;
-                float centerY = villager.getHome().getY() + villager.getHome().getSize() / 2;
+                float explorationRadius = villager.getHome().getSizeF() * 2;
+                float centerX = villager.getHome().getX() + villager.getHome().getSizeF() / 2;
+                float centerY = villager.getHome().getY() + villager.getHome().getSizeF() / 2;
 
                 // Random angle and distance within radius
                 float angle = random.nextFloat() * (float)Math.PI * 2;

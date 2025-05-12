@@ -34,6 +34,10 @@ public class WorldRenderer {
     // Selected objects
     private Set<IRenderable> selectedObjects = new HashSet<>();
 
+    // Toggle for visualization features
+    private boolean showPaths = true;
+    private boolean showProgressBars = true;
+
     /**
      * Creates a new world renderer.
      *
@@ -129,6 +133,42 @@ public class WorldRenderer {
     }
 
     /**
+     * Sets whether to show path visualization.
+     *
+     * @param showPaths true to show paths, false to hide
+     */
+    public void setShowPaths(boolean showPaths) {
+        this.showPaths = showPaths;
+    }
+
+    /**
+     * Sets whether to show progress bar visualization.
+     *
+     * @param showProgressBars true to show progress bars, false to hide
+     */
+    public void setShowProgressBars(boolean showProgressBars) {
+        this.showProgressBars = showProgressBars;
+    }
+
+    /**
+     * Gets whether path visualization is enabled.
+     *
+     * @return true if paths are shown
+     */
+    public boolean isShowingPaths() {
+        return showPaths;
+    }
+
+    /**
+     * Gets whether progress bar visualization is enabled.
+     *
+     * @return true if progress bars are shown
+     */
+    public boolean isShowingProgressBars() {
+        return showProgressBars;
+    }
+
+    /**
      * Renders a list of renderable objects.
      *
      * @param renderables the list of objects to render
@@ -177,61 +217,79 @@ public class WorldRenderer {
         shader.bind();
         shader.setUniform("transformMatrix", camera.getTransformMatrix());
 
-        // Prepare and submit data
-        FloatBuffer vertexBuffer = BufferUtils.createFloatBuffer(objects.size() * 4 * VERTEX_SIZE); // 4 vertices per quad
-        IntBuffer indexBuffer = BufferUtils.createIntBuffer(objects.size() * 6); // 6 indices per quad (2 triangles)
+        // Process objects in smaller batches to avoid buffer overflow
+        int batchSize = 100; // Reduced batch size to prevent buffer overflows
 
-        int vertexCount = 0;
+        for (int batchStart = 0; batchStart < objects.size(); batchStart += batchSize) {
+            int currentBatchSize = Math.min(batchSize, objects.size() - batchStart);
 
-        // Process each object
-        for (int i = 0; i < objects.size(); i++) {
-            IRenderable obj = objects.get(i);
-            boolean isSelected = selectedObjects.contains(obj);
+            // Create buffers sized appropriately for this batch
+            // We need 4 vertices per quad (standard) and potentially more for complex objects
+            // Using a conservative estimate of 8 vertices per object and 24 indices per object
+            FloatBuffer vertexBuffer = BufferUtils.createFloatBuffer(currentBatchSize * 8 * VERTEX_SIZE);
+            IntBuffer indexBuffer = BufferUtils.createIntBuffer(currentBatchSize * 24);
 
-            // Get object data
-            float[] vertices = obj.getVertices();
-            int[] indices = obj.getIndices();
-            Vector4f color = obj.getColor(isSelected);
-            float[] position = obj.getPosition();
-            float[] size = obj.getSize();
+            int vertexCount = 0;
+            int batchEnd = batchStart + currentBatchSize;
 
-            // Add vertices to buffer
-            for (int v = 0; v < vertices.length; v += 3) {
-                // Position: apply object position and size
-                vertexBuffer.put(vertices[v] + position[0]);
-                vertexBuffer.put(vertices[v + 1] + position[1]);
-                vertexBuffer.put(vertices[v + 2] + position[2]);
+            // Process each object in this batch
+            for (int i = batchStart; i < batchEnd; i++) {
+                IRenderable obj = objects.get(i);
+                boolean isSelected = selectedObjects.contains(obj);
 
-                // Tex coords (simple mapping)
-                vertexBuffer.put((vertices[v] - vertices[0]) / size[0]);
-                vertexBuffer.put((vertices[v + 1] - vertices[1]) / size[1]);
+                // Get object data
+                float[] vertices = obj.getVertices();
+                int[] indices = obj.getIndices();
+                Vector4f color = obj.getColor(isSelected);
+                float[] position = obj.getPosition();
 
-                // Color
-                vertexBuffer.put(color.x).put(color.y).put(color.z).put(color.w);
+                // Skip if object has invalid data
+                if (vertices == null || indices == null || vertices.length < 3) {
+                    continue;
+                }
+
+                // Add vertices to buffer with error checking
+                for (int v = 0; v < vertices.length; v += 3) {
+                    if (vertexBuffer.remaining() < VERTEX_SIZE) {
+                        // Not enough space in buffer - this shouldn't happen with proper sizing
+                        System.err.println("Warning: Vertex buffer too small for batch rendering");
+                        break;
+                    }
+
+                    // Position: apply object position
+                    vertexBuffer.put(vertices[v] + position[0]);
+                    vertexBuffer.put(vertices[v + 1] + position[1]);
+                    vertexBuffer.put(vertices[v + 2] + position[2]);
+
+                    // Tex coords (simple mapping)
+                    vertexBuffer.put((float)v / vertices.length); // Simple UV coordinates
+                    vertexBuffer.put((float)(v+1) / vertices.length);
+
+                    // Color
+                    vertexBuffer.put(color.x).put(color.y).put(color.z).put(color.w);
+                }
+
+                // Add indices to buffer (adjust for batching)
+                int verticesPerObject = vertices.length / 3;
+                for (int idx = 0; idx < indices.length; idx++) {
+                    if (indexBuffer.remaining() < 1) {
+                        // Not enough space in buffer
+                        System.err.println("Warning: Index buffer too small for batch rendering");
+                        break;
+                    }
+                    indexBuffer.put(indices[idx] + vertexCount);
+                }
+
+                vertexCount += verticesPerObject;
             }
 
-            // Add indices to buffer (adjust for batching)
-            int verticesPerObject = vertices.length / 3;
-            for (int idx : indices) {
-                indexBuffer.put(idx + vertexCount);
-            }
-
-            vertexCount += verticesPerObject;
-
-            // If we've hit the batch size limit or this is the last object, submit the batch
-            if (i == objects.size() - 1 || vertexCount >= MAX_BATCH_SIZE) {
+            // Only proceed if we have data to render
+            if (vertexCount > 0) {
                 vertexBuffer.flip();
                 indexBuffer.flip();
 
                 // Submit batch
                 submitBatch(batchData, vertexBuffer, indexBuffer, vertexCount, indexBuffer.limit());
-
-                // Reset for next batch if needed
-                if (i < objects.size() - 1) {
-                    vertexBuffer = BufferUtils.createFloatBuffer((objects.size() - i - 1) * 4 * VERTEX_SIZE);
-                    indexBuffer = BufferUtils.createIntBuffer((objects.size() - i - 1) * 6);
-                    vertexCount = 0;
-                }
             }
         }
 
@@ -251,6 +309,8 @@ public class WorldRenderer {
      * @param lineWidth line width in pixels
      */
     public void renderPath(float startX, float startY, float endX, float endY, Vector4f color, float lineWidth) {
+        if (!showPaths) return;
+
         RenderUtils.renderPath(
                 startX, startY, endX, endY,
                 color, camera.getTransformMatrix(), lineWidth, 10.0f, 5.0f
@@ -380,6 +440,8 @@ public class WorldRenderer {
      */
     public void renderProgressBar(float x, float y, float width, float height,
                                   float progress, Vector4f bgColor, Vector4f fillColor) {
+        if (!showProgressBars) return;
+
         RenderUtils.renderProgressBar(
                 x, y, width, height,
                 progress, bgColor, fillColor,

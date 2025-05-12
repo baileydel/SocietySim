@@ -126,6 +126,8 @@ public class Building implements ITickable, IRenderable {
         return new float[] {width, height, 0.0f};
     }
 
+
+
     @Override
     public RenderableType getType() {
         return RenderableType.BUILDING;

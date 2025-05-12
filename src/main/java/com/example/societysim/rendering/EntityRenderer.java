@@ -167,7 +167,7 @@ public class EntityRenderer {
         for (Villager v : villagers) {
             if (!v.isAlive()) continue;
             float x = v.getX(), y = v.getY();
-            float s = v.getSize();
+            float s = v.getSizeF();
             Vector4f c = (v.equals(selected))
                     ? new Vector4f(0f,1f,1f,1f)
                     : new Vector4f(1f,1f,1f,1f);
@@ -243,7 +243,7 @@ public class EntityRenderer {
         // Position the progress bar above the villager
         float x = villager.getX();
         float y = villager.getY() - PROGRESS_BAR_HEIGHT - PROGRESS_BAR_Y_OFFSET;
-        float width = villager.getSize();
+        float width = villager.getSizeF();
 
         // Get villager's custom progress bar colors if available, otherwise use defaults
         Vector4f bgColor = PROGRESS_BAR_BG_COLOR;
@@ -289,14 +289,14 @@ public class EntityRenderer {
         }
 
         // Calculate current distance to target
-        float startX = villager.getX() + villager.getSize() / 2;
-        float startY = villager.getY() + villager.getSize() / 2;
+        float startX = villager.getX() + villager.getSizeF() / 2;
+        float startY = villager.getY() + villager.getSizeF() / 2;
         float targetX = villager.getTargetX();
         float targetY = villager.getTargetY();
         float distance = (float) Math.hypot(targetX - startX, targetY - startY);
 
         // Only render path if target is far enough away
-        if (distance > villager.getSize() * 2) {
+        if (distance > villager.getSizeF() * 2) {
             // Determine path color - brighter if selected
             Vector4f pathColor = isSelected
                     ? new Vector4f(0.0f, 1.0f, 1.0f, 0.6f)  // Cyan for selected
@@ -340,8 +340,8 @@ public class EntityRenderer {
                 float buildingCenterY = building.getY() + building.getHeight() / 2;
 
                 // Calculate villager center
-                float villagerCenterX = villager.getX() + villager.getSize() / 2;
-                float villagerCenterY = villager.getY() + villager.getSize() / 2;
+                float villagerCenterX = villager.getX() + villager.getSizeF() / 2;
+                float villagerCenterY = villager.getY() + villager.getSizeF() / 2;
 
                 // Determine path color - task paths are yellow/gold
                 Vector4f pathColor = isSelected

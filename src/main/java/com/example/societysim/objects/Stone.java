@@ -279,6 +279,11 @@ public class Stone extends Building implements ITickable, IRenderable {
         return getStoneColor(isSelected);
     }
 
+
+    public Size getSizeEnum() {
+        return size;
+    }
+
     /**
      * Gets the color for this stone, which can vary by size.
      *
@@ -330,9 +335,7 @@ public class Stone extends Building implements ITickable, IRenderable {
 
     // Getters and setters
 
-    public Size getSize() {
-        return size;
-    }
+
 
     public int getHealth() {
         return health;

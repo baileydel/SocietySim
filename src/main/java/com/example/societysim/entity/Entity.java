@@ -19,7 +19,6 @@ import java.util.List;
  * Base game entity. Tracks unique ID, position, inventory, basic movement,
  * path history, and per-tick lifecycle, including predicted future path.
  * Implements ITooltipProvider for consistent tooltip behavior.
- * Updated to implement IRenderable for unified rendering.
  */
 public abstract class Entity implements ITickable, ITooltipProvider, IRenderable {
     private static long nextId = 0;
@@ -58,6 +57,8 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
         this.id = nextId++;
         this.x = (float) x;
         this.y = (float) y;
+        this.targetX = this.x;
+        this.targetY = this.y;
         path.add(new Vector2f(this.x, this.y));
 
         // Initialize brain
@@ -75,7 +76,6 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
 
     /** Current Y coordinate. */
     public float getY() { return y; }
-
 
     /**
      * Gets the target X-coordinate for this entity's movement.
@@ -193,6 +193,7 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
      * @param isSelected whether the entity is selected
      * @return the color as RGBA
      */
+    @Override
     public Vector4f getColor(boolean isSelected) {
         if (isSelected) {
             return selectedColor;
@@ -237,8 +238,10 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
      * @return true if the point is inside the entity
      */
     public boolean isInside(float worldX, float worldY) {
-        // This is a placeholder. Subclasses should override.
-        return false;
+        // Default implementation checks a simple square area around the entity
+        float size = 10.0f; // Default size if not specified by subclass
+        return worldX >= x && worldX <= x + size &&
+                worldY >= y && worldY <= y + size;
     }
 
     /**
@@ -266,6 +269,7 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
      * ITooltipProvider implementation:
      * Default implementation that checks if mouse is over this entity.
      */
+    @Override
     public boolean isMouseOver(double mouseX, double mouseY, Camera camera) {
         float worldX = camera.screenToWorldX((float) mouseX);
         float worldY = camera.screenToWorldY((float) mouseY);
@@ -281,7 +285,7 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
     @Override
     public Tooltip createTooltip(double mouseX, double mouseY) {
         // Create a basic tooltip with entity ID
-        return new Tooltip((float) mouseX - 10, (float) mouseY - 20)
+        return new Tooltip((float) mouseX + 10, (float) mouseY)
                 .addLine("Entity #" + id);
     }
 
@@ -290,7 +294,7 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
     @Override
     public float[] getVertices() {
         // Provide default vertices (simple quad)
-        float size = 10.0f; // Default size for generic entities
+        float size = getSize()[0]; // Use consistent size from getSize
         return new float[] {
                 0, 0, 0,           // Top-left
                 size, 0, 0,        // Top-right
@@ -315,7 +319,7 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
 
     @Override
     public float[] getSize() {
-        // Default size for generic entities
+        // Default size for generic entities - subclasses should override
         float size = 10.0f;
         return new float[] {size, size, 0.0f};
     }

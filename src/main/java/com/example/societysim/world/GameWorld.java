@@ -274,8 +274,8 @@ public class GameWorld {
      */
     public Village findVillageAt(float x, float y) {
         for (Village village : villages) {
-            if (x >= village.getX() && x <= village.getX() + village.getSize() &&
-                    y >= village.getY() && y <= village.getY() + village.getSize()) {
+            if (x >= village.getX() && x <= village.getX() + village.getSizeF() &&
+                    y >= village.getY() && y <= village.getY() + village.getSizeF()) {
                 return village;
             }
         }

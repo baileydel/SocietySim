@@ -480,8 +480,8 @@ public class MouseHandler {
         List<Village> villages = gameWorld.getVillages();
 
         for (Village village : villages) {
-            if (worldX >= village.getX() && worldX <= village.getX() + village.getSize() &&
-                    worldY >= village.getY() && worldY <= village.getY() + village.getSize()) {
+            if (worldX >= village.getX() && worldX <= village.getX() + village.getSizeF() &&
+                    worldY >= village.getY() && worldY <= village.getY() + village.getSizeF()) {
                 return village;
             }
         }
@@ -552,8 +552,8 @@ public class MouseHandler {
         if (currentTooltip == null) {
             List<Village> villages = gameWorld.getVillages();
             for (Village village : villages) {
-                if (worldX >= village.getX() && worldX <= village.getX() + village.getSize() &&
-                        worldY >= village.getY() && worldY <= village.getY() + village.getSize()) {
+                if (worldX >= village.getX() && worldX <= village.getX() + village.getSizeF() &&
+                        worldY >= village.getY() && worldY <= village.getY() + village.getSizeF()) {
                     currentTooltip = village.createTooltip((float) mouseX, (float) mouseY);
                     break;
                 }

@@ -279,7 +279,7 @@ public class BuildingRenderer {
             // Get village properties
             float x = village.getX();
             float y = village.getY();
-            float size = village.getSize();
+            float size = village.getSizeF();
 
             // Determine border color based on selection state
             Vector4f borderColor = (village.equals(selectedVillage))

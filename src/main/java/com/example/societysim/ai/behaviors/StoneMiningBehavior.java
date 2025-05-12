@@ -179,7 +179,7 @@ public class StoneMiningBehavior implements Behavior {
      * @return the size rank
      */
     private int getSizeRank(Stone stone) {
-        switch (stone.getSize()) {
+        switch (stone.getSizeEnum()) {
             case BOULDER: return 4;
             case LARGE: return 3;
             case MEDIUM: return 2;
