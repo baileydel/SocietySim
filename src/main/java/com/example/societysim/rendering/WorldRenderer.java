@@ -18,7 +18,7 @@ import static org.lwjgl.opengl.GL30.*;
 /**
  * Unified renderer that handles rendering of all game objects.
  * Replaces the separate renderers for different object types.
- * Updated to track rendering statistics.
+ * Updated to track rendering statistics and implement frustum culling.
  */
 public class WorldRenderer {
     private static final int MAX_BATCH_SIZE = 1000;
@@ -30,6 +30,9 @@ public class WorldRenderer {
     // Camera for transformations
     private Camera camera;
 
+    // View frustum for culling
+    private Frustum frustum;
+
     // Batch rendering for each object type
     private Map<IRenderable.RenderableType, BatchData> batchDataMap = new HashMap<>();
 
@@ -39,11 +42,14 @@ public class WorldRenderer {
     // Toggle for visualization features
     private boolean showPaths = true;
     private boolean showProgressBars = true;
+    private boolean enableFrustumCulling = true;
 
     // Rendering statistics
     private int drawCallCount = 0;
     private int vertexCount = 0;
     private int triangleCount = 0;
+    private int culledObjectCount = 0;
+    private int totalObjectCount = 0;
     private Map<IRenderable.RenderableType, Integer> objectCounts = new HashMap<>();
 
     /**
@@ -53,6 +59,7 @@ public class WorldRenderer {
      */
     public WorldRenderer(Camera camera) {
         this.camera = camera;
+        this.frustum = new Frustum();
 
         try {
             // Initialize shader
@@ -159,6 +166,24 @@ public class WorldRenderer {
     }
 
     /**
+     * Sets whether to enable frustum culling.
+     *
+     * @param enable true to enable culling, false to disable
+     */
+    public void setFrustumCulling(boolean enable) {
+        this.enableFrustumCulling = enable;
+    }
+
+    /**
+     * Gets whether frustum culling is enabled.
+     *
+     * @return true if frustum culling is enabled
+     */
+    public boolean isFrustumCullingEnabled() {
+        return enableFrustumCulling;
+    }
+
+    /**
      * Gets whether path visualization is enabled.
      *
      * @return true if paths are shown
@@ -189,10 +214,20 @@ public class WorldRenderer {
 
         // Reset stats for this frame
         resetRenderingStatistics();
+        totalObjectCount = renderables.size();
 
-        // Group renderables by type for batched rendering
+        // Update frustum for culling
+        Matrix4f transformMatrix = camera.getTransformMatrix();
+        frustum.update(transformMatrix);
+
+        // Filter objects based on frustum culling
+        List<IRenderable> visibleObjects = enableFrustumCulling
+                ? cullObjects(renderables)
+                : renderables;
+
+        // Group visible objects by type for batched rendering
         Map<IRenderable.RenderableType, List<IRenderable>> groupedRenderables = new HashMap<>();
-        for (IRenderable renderable : renderables) {
+        for (IRenderable renderable : visibleObjects) {
             IRenderable.RenderableType type = renderable.getType();
             if (!groupedRenderables.containsKey(type)) {
                 groupedRenderables.put(type, new ArrayList<>());
@@ -213,10 +248,44 @@ public class WorldRenderer {
         }
 
         // Render any custom renderable objects
-        for (IRenderable renderable : renderables) {
+        for (IRenderable renderable : visibleObjects) {
             boolean isSelected = selectedObjects.contains(renderable);
             renderable.customRender(this, isSelected);
         }
+    }
+
+    /**
+     * Filters objects based on frustum culling.
+     *
+     * @param renderables the list of all objects
+     * @return the list of visible objects
+     */
+    private List<IRenderable> cullObjects(List<IRenderable> renderables) {
+        List<IRenderable> visibleObjects = new ArrayList<>();
+
+        for (IRenderable renderable : renderables) {
+            // Get object position and size
+            float[] position = renderable.getPosition();
+            float[] size = renderable.getSize();
+
+            // Check if this object is inside the frustum
+            boolean isVisible = frustum.rectInFrustum(
+                    position[0], position[1], size[0], size[1]
+            );
+
+            // Special case: always render selected objects
+            if (!isVisible && selectedObjects.contains(renderable)) {
+                isVisible = true;
+            }
+
+            if (isVisible) {
+                visibleObjects.add(renderable);
+            } else {
+                culledObjectCount++;
+            }
+        }
+
+        return visibleObjects;
     }
 
     /**
@@ -226,6 +295,8 @@ public class WorldRenderer {
         drawCallCount = 0;
         vertexCount = 0;
         triangleCount = 0;
+        culledObjectCount = 0;
+        totalObjectCount = 0;
         objectCounts.clear();
     }
 
@@ -239,6 +310,9 @@ public class WorldRenderer {
         stats.put("drawCalls", drawCallCount);
         stats.put("vertices", vertexCount);
         stats.put("triangles", triangleCount);
+        stats.put("culledObjects", culledObjectCount);
+        stats.put("totalObjects", totalObjectCount);
+        stats.put("visibleObjects", totalObjectCount - culledObjectCount);
         stats.put("objectCounts", new HashMap<>(objectCounts));
         return stats;
     }
@@ -250,6 +324,24 @@ public class WorldRenderer {
      */
     public int getDrawCallCount() {
         return drawCallCount;
+    }
+
+    /**
+     * Gets the number of objects culled in the last frame.
+     *
+     * @return the culled object count
+     */
+    public int getCulledObjectCount() {
+        return culledObjectCount;
+    }
+
+    /**
+     * Gets the total number of objects processed in the last frame.
+     *
+     * @return the total object count
+     */
+    public int getTotalObjectCount() {
+        return totalObjectCount;
     }
 
     /**
@@ -524,7 +616,7 @@ public class WorldRenderer {
      *
      * @param centerX center x-coordinate
      * @param centerY center y-coordinate
-     * @param radius radius
+     * @param radius radius of the circle
      * @param segments number of segments
      * @param color circle color
      */

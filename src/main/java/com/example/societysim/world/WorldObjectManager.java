@@ -434,11 +434,6 @@ public class WorldObjectManager implements ITickable {
             // Process stone generation
             stoneGenerationCounter++;
 
-            // Occasionally generate new stones naturally if below max
-            if (stones.size() < MAX_STONES && stoneGenerationCounter >= NEW_STONE_INTERVAL) {
-                stoneGenerationCounter = 0;
-                generateNewStone();
-            }
 
             // Check for dead trees
             List<Tree> treesCopy = new ArrayList<>(trees);

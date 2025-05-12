@@ -27,7 +27,7 @@ import static org.lwjgl.system.MemoryUtil.*;
 
 /**
  * Main application class using LWJGL and OpenGL with enhanced mouse navigation.
- * Updated to use the unified rendering system.
+ * Updated to use the unified rendering system with frustum culling.
  */
 public class GameApp implements GameEngine {
 
@@ -78,6 +78,7 @@ public class GameApp implements GameEngine {
     // Debug flags
     private boolean showProgressBars = true;
     private boolean showPaths = true;
+    private boolean enableFrustumCulling = true; // New flag for frustum culling
 
     public void run() {
         init();
@@ -130,6 +131,15 @@ public class GameApp implements GameEngine {
                 worldRenderer.setShowPaths(showPaths);
             }
 
+            // Toggle frustum culling with 'C' key
+            if (key == GLFW_KEY_C && action == GLFW_PRESS) {
+                enableFrustumCulling = !enableFrustumCulling;
+                System.out.println("Frustum culling " + (enableFrustumCulling ? "enabled" : "disabled"));
+
+                // Update renderer settings
+                worldRenderer.setFrustumCulling(enableFrustumCulling);
+            }
+
             // Spacebar toggles pause state
             if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
                 togglePause();
@@ -157,6 +167,12 @@ public class GameApp implements GameEngine {
             if (key == GLFW_KEY_F5 && action == GLFW_PRESS) {
                 boolean showingWorldStats = debugOverlay.toggleWorldStats();
                 System.out.println("World stats " + (showingWorldStats ? "enabled" : "disabled"));
+            }
+
+            // Toggle culling stats with F6 key
+            if (key == GLFW_KEY_F6 && action == GLFW_PRESS) {
+                boolean showingCullingStats = debugOverlay.toggleCullingStats();
+                System.out.println("Culling stats " + (showingCullingStats ? "enabled" : "disabled"));
             }
 
             // Handle other key inputs
@@ -260,6 +276,7 @@ public class GameApp implements GameEngine {
             worldRenderer = new WorldRenderer(camera);
             worldRenderer.setShowPaths(showPaths);
             worldRenderer.setShowProgressBars(showProgressBars);
+            worldRenderer.setFrustumCulling(enableFrustumCulling); // Set initial frustum culling state
         }
         catch (Exception e) {
             e.printStackTrace();
@@ -277,11 +294,13 @@ public class GameApp implements GameEngine {
         System.out.println("Game initialized with debugging visualizations");
         System.out.println("Press 'P' to toggle progress bars");
         System.out.println("Press 'T' to toggle path rendering");
+        System.out.println("Press 'C' to toggle frustum culling");
         System.out.println("Press 'Space' to pause/play");
         System.out.println("Press '1', '2', '3', or '4' to set speed (1x, 2x, 4x, 8x)");
         System.out.println("Press 'F3' to toggle debug overlay");
         System.out.println("Press 'F4' to toggle detailed rendering stats");
         System.out.println("Press 'F5' to toggle world stats");
+        System.out.println("Press 'F6' to toggle culling stats");
     }
 
     /**
@@ -521,14 +540,20 @@ public class GameApp implements GameEngine {
         // Render all world objects with one call
         worldRenderer.render(renderables);
 
+        // Update debug overlay with current rendering statistics
+        debugOverlay.updateStatistics(renderables, worldRenderer.getDrawCallCount());
+
+        // Update culling statistics
+        debugOverlay.updateCullingStatistics(
+                worldRenderer.getCulledObjectCount(),
+                worldRenderer.getTotalObjectCount()
+        );
+
         // Reset camera for UI rendering
         camera.resetTransform();
 
         // Render UI elements (tooltips, buttons, etc.)
         uiManager.render(calendar, currentFps, currentTps);
-
-        // Update debug overlay with current rendering statistics
-        debugOverlay.updateStatistics(renderables, worldRenderer.getDrawCallCount());
 
         // Render debug overlay
         debugOverlay.render(uiManager.getUIRenderer().getTextRenderer(), width, height, currentFps, currentTps);
@@ -556,6 +581,15 @@ public class GameApp implements GameEngine {
      */
     public boolean shouldShowPaths() {
         return showPaths;
+    }
+
+    /**
+     * Gets whether frustum culling is enabled.
+     *
+     * @return true if frustum culling is enabled
+     */
+    public boolean isFrustumCullingEnabled() {
+        return enableFrustumCulling;
     }
 
     /**
