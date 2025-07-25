@@ -11,7 +11,6 @@ import java.util.List;
 import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.opengl.GL15.*;
 import static org.lwjgl.opengl.GL20.*;
-import static org.lwjgl.opengl.GL30.*;
 
 /**
  * Utility class with static methods for commonly used rendering operations.
@@ -22,13 +21,11 @@ public class RenderUtils {
     private static final int MAX_VERTICES = 1024;
     private static FloatBuffer lineBuffer = BufferUtils.createFloatBuffer(MAX_VERTICES * 7); // x, y, z, r, g, b, a
 
-    // GL objects for line rendering
-    private static int lineVaoId = 0;
+    // GL objects for line rendering (no VAO for OpenGL 2.1 compatibility)
     private static int lineVboId = 0;
     private static ShaderProgram lineShader = null;
 
-    // GL objects for rectangle rendering
-    private static int rectVaoId = 0;
+    // GL objects for rectangle rendering (no VAO for OpenGL 2.1 compatibility)
     private static int rectVboId = 0;
     private static int rectEboId = 0;
     private static ShaderProgram rectShader = null;
@@ -41,7 +38,7 @@ public class RenderUtils {
      * @throws Exception if shader creation fails
      */
     public static void initLineRendering() throws Exception {
-        if (lineVaoId != 0) {
+        if (lineVboId != 0) {
             // Already initialized
             return;
         }
@@ -49,25 +46,11 @@ public class RenderUtils {
         // Create line shader
         lineShader = createLineShader();
 
-        // Create VAO for lines
-        lineVaoId = glGenVertexArrays();
-        glBindVertexArray(lineVaoId);
-
-        // Create VBO for lines
+        // Create VBO for lines (no VAO for OpenGL 2.1 compatibility)
         lineVboId = glGenBuffers();
         glBindBuffer(GL_ARRAY_BUFFER, lineVboId);
         glBufferData(GL_ARRAY_BUFFER, MAX_VERTICES * 7 * Float.BYTES, GL_DYNAMIC_DRAW);
-
-        // Position attribute (x, y, z)
-        glVertexAttribPointer(0, 3, GL_FLOAT, false, 7 * Float.BYTES, 0);
-        glEnableVertexAttribArray(0);
-
-        // Color attribute (r, g, b, a)
-        glVertexAttribPointer(1, 4, GL_FLOAT, false, 7 * Float.BYTES, 3 * Float.BYTES);
-        glEnableVertexAttribArray(1);
-
-        // Unbind VAO
-        glBindVertexArray(0);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
 
         System.out.println("Line rendering system initialized");
     }
@@ -79,7 +62,7 @@ public class RenderUtils {
      * @throws Exception if shader creation fails
      */
     public static void initRectangleRendering() throws Exception {
-        if (rectVaoId != 0) {
+        if (rectVboId != 0) {
             // Already initialized
             return;
         }
@@ -87,26 +70,11 @@ public class RenderUtils {
         // Create rectangle shader
         rectShader = createRectangleShader();
 
-        // Create VAO for rectangles
-        rectVaoId = glGenVertexArrays();
-        glBindVertexArray(rectVaoId);
-
-        // Create VBO for rectangles
+        // Create VBO for rectangles (no VAO for OpenGL 2.1 compatibility)
         rectVboId = glGenBuffers();
         glBindBuffer(GL_ARRAY_BUFFER, rectVboId);
         glBufferData(GL_ARRAY_BUFFER, 4 * 9 * Float.BYTES, GL_DYNAMIC_DRAW);
-
-        // Position attribute (x, y, z)
-        glVertexAttribPointer(0, 3, GL_FLOAT, false, 9 * Float.BYTES, 0);
-        glEnableVertexAttribArray(0);
-
-        // Texture coordinate attribute (u, v)
-        glVertexAttribPointer(1, 2, GL_FLOAT, false, 9 * Float.BYTES, 3 * Float.BYTES);
-        glEnableVertexAttribArray(1);
-
-        // Color attribute (r, g, b, a)
-        glVertexAttribPointer(2, 4, GL_FLOAT, false, 9 * Float.BYTES, 5 * Float.BYTES);
-        glEnableVertexAttribArray(2);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
 
         // Create EBO for rectangle indices
         rectEboId = glGenBuffers();
@@ -115,9 +83,7 @@ public class RenderUtils {
         // Rectangle is drawn using 2 triangles (6 indices)
         int[] indices = {0, 1, 2, 0, 2, 3}; // Clockwise order
         glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices, GL_STATIC_DRAW);
-
-        // Unbind VAO
-        glBindVertexArray(0);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 
         System.out.println("Rectangle rendering system initialized");
     }
@@ -129,12 +95,13 @@ public class RenderUtils {
      * @throws Exception if shader creation fails
      */
     private static ShaderProgram createLineShader() throws Exception {
+        // Use OpenGL 2.1 compatible shaders for macOS compatibility
         String vertexShaderSource =
-                "#version 330 core\n" +
-                        "layout (location = 0) in vec3 position;\n" +
-                        "layout (location = 1) in vec4 color;\n" +
+                "#version 120\n" +
+                        "attribute vec3 position;\n" +
+                        "attribute vec4 color;\n" +
                         "\n" +
-                        "out vec4 fragColor;\n" +
+                        "varying vec4 fragColor;\n" +
                         "\n" +
                         "uniform mat4 transformMatrix;\n" +
                         "\n" +
@@ -144,13 +111,11 @@ public class RenderUtils {
                         "}\n";
 
         String fragmentShaderSource =
-                "#version 330 core\n" +
-                        "in vec4 fragColor;\n" +
-                        "\n" +
-                        "out vec4 outColor;\n" +
+                "#version 120\n" +
+                        "varying vec4 fragColor;\n" +
                         "\n" +
                         "void main() {\n" +
-                        "    outColor = fragColor;\n" +
+                        "    gl_FragColor = fragColor;\n" +
                         "}\n";
 
         return new ShaderProgram(vertexShaderSource, fragmentShaderSource);
@@ -163,14 +128,15 @@ public class RenderUtils {
      * @throws Exception if shader creation fails
      */
     private static ShaderProgram createRectangleShader() throws Exception {
+        // Use OpenGL 2.1 compatible shaders for macOS compatibility
         String vertexShaderSource =
-                "#version 330 core\n" +
-                        "layout (location = 0) in vec3 position;\n" +
-                        "layout (location = 1) in vec2 texCoord;\n" +
-                        "layout (location = 2) in vec4 color;\n" +
+                "#version 120\n" +
+                        "attribute vec3 position;\n" +
+                        "attribute vec2 texCoord;\n" +
+                        "attribute vec4 color;\n" +
                         "\n" +
-                        "out vec2 fragTexCoord;\n" +
-                        "out vec4 fragColor;\n" +
+                        "varying vec2 fragTexCoord;\n" +
+                        "varying vec4 fragColor;\n" +
                         "\n" +
                         "uniform mat4 transformMatrix;\n" +
                         "\n" +
@@ -181,14 +147,12 @@ public class RenderUtils {
                         "}\n";
 
         String fragmentShaderSource =
-                "#version 330 core\n" +
-                        "in vec2 fragTexCoord;\n" +
-                        "in vec4 fragColor;\n" +
-                        "\n" +
-                        "out vec4 outColor;\n" +
+                "#version 120\n" +
+                        "varying vec2 fragTexCoord;\n" +
+                        "varying vec4 fragColor;\n" +
                         "\n" +
                         "void main() {\n" +
-                        "    outColor = fragColor;\n" +
+                        "    gl_FragColor = fragColor;\n" +
                         "}\n";
 
         return new ShaderProgram(vertexShaderSource, fragmentShaderSource);
@@ -233,18 +197,23 @@ public class RenderUtils {
         lineShader.bind();
         lineShader.setUniform("transformMatrix", transformMatrix);
 
-        // Bind VAO
-        glBindVertexArray(lineVaoId);
-
-        // Update buffer data
+        // Update buffer data and set up vertex attributes manually without VAO
         glBindBuffer(GL_ARRAY_BUFFER, lineVboId);
         glBufferSubData(GL_ARRAY_BUFFER, 0, lineBuffer);
+
+        // Set up vertex attributes manually
+        glVertexAttribPointer(0, 3, GL_FLOAT, false, 7 * Float.BYTES, 0);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(2, 4, GL_FLOAT, false, 7 * Float.BYTES, 3 * Float.BYTES);
+        glEnableVertexAttribArray(2);
 
         // Draw line
         glDrawArrays(GL_LINES, 0, 2);
 
-        // Unbind VAO and shader
-        glBindVertexArray(0);
+        // Clean up vertex attributes
+        glDisableVertexAttribArray(0);
+        glDisableVertexAttribArray(2);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
         lineShader.unbind();
 
         // Reset line width
@@ -299,18 +268,30 @@ public class RenderUtils {
             rectShader.bind();
             rectShader.setUniform("transformMatrix", transformMatrix);
 
-            // Bind VAO
-            glBindVertexArray(rectVaoId);
-
-            // Update buffer data
+            // Update buffer data and set up vertex attributes manually without VAO
             glBindBuffer(GL_ARRAY_BUFFER, rectVboId);
             glBufferSubData(GL_ARRAY_BUFFER, 0, rectBuffer);
+
+            // Set up vertex attributes manually
+            glVertexAttribPointer(0, 3, GL_FLOAT, false, 9 * Float.BYTES, 0);
+            glEnableVertexAttribArray(0);
+            glVertexAttribPointer(1, 2, GL_FLOAT, false, 9 * Float.BYTES, 3 * Float.BYTES);
+            glEnableVertexAttribArray(1);
+            glVertexAttribPointer(2, 4, GL_FLOAT, false, 9 * Float.BYTES, 5 * Float.BYTES);
+            glEnableVertexAttribArray(2);
+
+            // Bind EBO for rectangle indices
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, rectEboId);
 
             // Draw rectangle (2 triangles)
             glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
 
-            // Unbind VAO and shader
-            glBindVertexArray(0);
+            // Clean up vertex attributes and buffers
+            glDisableVertexAttribArray(0);
+            glDisableVertexAttribArray(1);
+            glDisableVertexAttribArray(2);
+            glBindBuffer(GL_ARRAY_BUFFER, 0);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
             rectShader.unbind();
         } catch (Exception e) {
             System.err.println("Error rendering rectangle: " + e.getMessage());
@@ -493,18 +474,23 @@ public class RenderUtils {
         lineShader.bind();
         lineShader.setUniform("transformMatrix", transformMatrix);
 
-        // Bind VAO
-        glBindVertexArray(lineVaoId);
-
-        // Update buffer data
+        // Update buffer data and set up vertex attributes manually without VAO
         glBindBuffer(GL_ARRAY_BUFFER, lineVboId);
         glBufferSubData(GL_ARRAY_BUFFER, 0, vertexBuffer);
+
+        // Set up vertex attributes manually
+        glVertexAttribPointer(0, 3, GL_FLOAT, false, 7 * Float.BYTES, 0);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(2, 4, GL_FLOAT, false, 7 * Float.BYTES, 3 * Float.BYTES);
+        glEnableVertexAttribArray(2);
 
         // Draw circle segments
         glDrawArrays(GL_LINES, 0, segments * 2);
 
-        // Unbind VAO and shader
-        glBindVertexArray(0);
+        // Clean up vertex attributes
+        glDisableVertexAttribArray(0);
+        glDisableVertexAttribArray(2);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
         lineShader.unbind();
 
         // Reset line width
@@ -585,18 +571,23 @@ public class RenderUtils {
         lineShader.bind();
         lineShader.setUniform("transformMatrix", transformMatrix);
 
-        // Bind VAO
-        glBindVertexArray(lineVaoId);
-
-        // Update buffer data
+        // Update buffer data and set up vertex attributes manually without VAO
         glBindBuffer(GL_ARRAY_BUFFER, lineVboId);
         glBufferSubData(GL_ARRAY_BUFFER, 0, vertexBuffer);
+
+        // Set up vertex attributes manually
+        glVertexAttribPointer(0, 3, GL_FLOAT, false, 7 * Float.BYTES, 0);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(2, 4, GL_FLOAT, false, 7 * Float.BYTES, 3 * Float.BYTES);
+        glEnableVertexAttribArray(2);
 
         // Draw filled circle
         glDrawArrays(GL_TRIANGLES, 0, segments * 3);
 
-        // Unbind VAO and shader
-        glBindVertexArray(0);
+        // Clean up vertex attributes
+        glDisableVertexAttribArray(0);
+        glDisableVertexAttribArray(2);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
         lineShader.unbind();
     }
 
@@ -636,10 +627,7 @@ public class RenderUtils {
             lineVboId = 0;
         }
 
-        if (lineVaoId != 0) {
-            glDeleteVertexArrays(lineVaoId);
-            lineVaoId = 0;
-        }
+        // No VAO cleanup needed for OpenGL 2.1 compatibility
 
         if (rectShader != null) {
             rectShader.cleanup();
@@ -656,9 +644,6 @@ public class RenderUtils {
             rectEboId = 0;
         }
 
-        if (rectVaoId != 0) {
-            glDeleteVertexArrays(rectVaoId);
-            rectVaoId = 0;
-        }
+        // No VAO cleanup needed for OpenGL 2.1 compatibility
     }
 }

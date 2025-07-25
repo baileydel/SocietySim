@@ -174,6 +174,14 @@ public class GameApp implements GameEngine {
                 boolean showingCullingStats = debugOverlay.toggleCullingStats();
                 System.out.println("Culling stats " + (showingCullingStats ? "enabled" : "disabled"));
             }
+            
+            // Toggle trackpad zoom mode with F7 key (for debugging pinch gestures)
+            if (key == GLFW_KEY_F7 && action == GLFW_PRESS) {
+                boolean currentMode = mouseHandler.isForceTrackpadZoomMode();
+                mouseHandler.setForceTrackpadZoomMode(!currentMode);
+                System.out.println("Press F7 to toggle trackpad zoom mode (currently: " + 
+                                 (mouseHandler.isForceTrackpadZoomMode() ? "FORCED" : "AUTO") + ")");
+            }
 
             // Handle other key inputs
             inputHandler.handleKeyInput(window, key, scancode, action, mods);
@@ -301,6 +309,7 @@ public class GameApp implements GameEngine {
         System.out.println("Press 'F4' to toggle detailed rendering stats");
         System.out.println("Press 'F5' to toggle world stats");
         System.out.println("Press 'F6' to toggle culling stats");
+        System.out.println("Press 'F7' to toggle trackpad zoom mode (for testing pinch gestures)");
     }
 
     /**

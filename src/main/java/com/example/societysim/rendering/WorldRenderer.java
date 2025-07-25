@@ -12,8 +12,8 @@ import java.util.*;
 import static org.lwjgl.opengl.GL11.*;
 import static org.lwjgl.opengl.GL15.*;
 import static org.lwjgl.opengl.GL20.glEnableVertexAttribArray;
+import static org.lwjgl.opengl.GL20.glDisableVertexAttribArray;
 import static org.lwjgl.opengl.GL20.glVertexAttribPointer;
-import static org.lwjgl.opengl.GL30.*;
 
 /**
  * Unified renderer that handles rendering of all game objects.
@@ -87,14 +87,19 @@ public class WorldRenderer {
      * @throws Exception if shader creation fails
      */
     private ShaderProgram createDefaultShader() throws Exception {
+        // Check OpenGL version and use appropriate shader version
+        String glVersion = glGetString(GL_VERSION);
+        System.out.println("OpenGL Version: " + glVersion);
+        
+        // Use OpenGL 2.1 compatible shaders for macOS compatibility
         String vertexShaderSource =
-                "#version 330 core\n" +
-                        "layout (location = 0) in vec3 position;\n" +
-                        "layout (location = 1) in vec2 texCoord;\n" +
-                        "layout (location = 2) in vec4 color;\n" +
+                "#version 120\n" +
+                        "attribute vec3 position;\n" +
+                        "attribute vec2 texCoord;\n" +
+                        "attribute vec4 color;\n" +
                         "\n" +
-                        "out vec2 fragTexCoord;\n" +
-                        "out vec4 fragColor;\n" +
+                        "varying vec2 fragTexCoord;\n" +
+                        "varying vec4 fragColor;\n" +
                         "\n" +
                         "uniform mat4 transformMatrix;\n" +
                         "\n" +
@@ -105,14 +110,12 @@ public class WorldRenderer {
                         "}\n";
 
         String fragmentShaderSource =
-                "#version 330 core\n" +
-                        "in vec2 fragTexCoord;\n" +
-                        "in vec4 fragColor;\n" +
-                        "\n" +
-                        "out vec4 outColor;\n" +
+                "#version 120\n" +
+                        "varying vec2 fragTexCoord;\n" +
+                        "varying vec4 fragColor;\n" +
                         "\n" +
                         "void main() {\n" +
-                        "    outColor = fragColor;\n" +
+                        "    gl_FragColor = fragColor;\n" +
                         "}\n";
 
         return new ShaderProgram(vertexShaderSource, fragmentShaderSource);
@@ -362,6 +365,12 @@ public class WorldRenderer {
     private void renderBatch(IRenderable.RenderableType type, List<IRenderable> objects) {
         BatchData batchData = batchDataMap.get(type);
 
+        // Check if shader is available before binding
+        if (shader == null) {
+            System.err.println("Warning: Shader is null, skipping batch rendering for type: " + type);
+            return;
+        }
+
         // Bind shader and set transform matrix
         shader.bind();
         shader.setUniform("transformMatrix", camera.getTransformMatrix());
@@ -456,7 +465,9 @@ public class WorldRenderer {
         }
 
         // Unbind shader
-        shader.unbind();
+        if (shader != null) {
+            shader.unbind();
+        }
     }
 
     /**
@@ -524,20 +535,17 @@ public class WorldRenderer {
      */
     private void submitBatch(BatchData batchData, FloatBuffer vertexBuffer, IntBuffer indexBuffer,
                              int vertexCount, int indexCount) {
-        // Initialize batch VAO/VBO if needed
-        if (batchData.vaoId == 0) {
-            batchData.vaoId = glGenVertexArrays();
+        // Initialize batch VBO/EBO if needed (no VAO for OpenGL 2.1 compatibility)
+        if (batchData.vboId == 0) {
             batchData.vboId = glGenBuffers();
             batchData.eboId = glGenBuffers();
         }
-
-        // Bind VAO
-        glBindVertexArray(batchData.vaoId);
 
         // Update VBO
         glBindBuffer(GL_ARRAY_BUFFER, batchData.vboId);
         glBufferData(GL_ARRAY_BUFFER, vertexBuffer, GL_DYNAMIC_DRAW);
 
+        // Set up vertex attributes manually without VAO
         // Position attribute (x, y, z)
         glVertexAttribPointer(0, 3, GL_FLOAT, false, VERTEX_SIZE * Float.BYTES, 0);
         glEnableVertexAttribArray(0);
@@ -557,8 +565,12 @@ public class WorldRenderer {
         // Draw elements
         glDrawElements(GL_TRIANGLES, indexCount, GL_UNSIGNED_INT, 0);
 
-        // Unbind VAO
-        glBindVertexArray(0);
+        // Clean up vertex attributes and buffers
+        glDisableVertexAttribArray(0);
+        glDisableVertexAttribArray(1);
+        glDisableVertexAttribArray(2);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
     }
 
     /**
@@ -635,12 +647,11 @@ public class WorldRenderer {
             shader.cleanup();
         }
 
-        // Clean up batch data
+        // Clean up batch data (no VAO cleanup needed for OpenGL 2.1 compatibility)
         for (BatchData batchData : batchDataMap.values()) {
-            if (batchData.vaoId != 0) {
+            if (batchData.vboId != 0) {
                 glDeleteBuffers(batchData.vboId);
                 glDeleteBuffers(batchData.eboId);
-                glDeleteVertexArrays(batchData.vaoId);
             }
         }
 
@@ -651,7 +662,6 @@ public class WorldRenderer {
      * Helper class to store batch rendering data for each object type.
      */
     private static class BatchData {
-        int vaoId = 0;
         int vboId = 0;
         int eboId = 0;
     }

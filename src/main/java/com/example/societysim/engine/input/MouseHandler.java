@@ -53,6 +53,22 @@ public class MouseHandler {
     private static final float ZOOM_SENSITIVITY = 0.5f;
     private static final float DOUBLE_CLICK_TIME = 0.3f; // seconds
     private long lastClickTime = 0;
+    
+    // Trackpad gesture sensitivity settings
+    private float trackpadPanSensitivity = 20.0f;
+    private float trackpadZoomSensitivity = 0.8f;
+    private double gestureThreshold = 2.0; // Threshold for detecting pinch vs scroll
+    
+    // Enhanced pinch detection using momentum and timing (more aggressive for true pinch detection)
+    private long lastScrollTime = 0;
+    private double lastYOffset = 0;
+    private double scrollAccumulator = 0;
+    private int consecutiveVerticalScrolls = 0;
+    private static final long PINCH_DETECTION_WINDOW_MS = 80; // Shorter window for rapid detection
+    private static final double PINCH_ACCELERATION_THRESHOLD = 1.5; // Lower threshold, more sensitive
+    
+    // Alternative: Force all vertical scroll to be treated as pinch zoom (for testing)
+    private boolean forceTrackpadZoomMode = false;
 
     // Click tracking for distinguishing between drag and click
     private double clickStartX = 0;
@@ -209,20 +225,153 @@ public class MouseHandler {
     }
 
     /**
-     * Handles mouse scroll events with enhanced zoom behavior.
+     * Handles mouse scroll events with enhanced trackpad gesture support.
+     * Supports both traditional scroll wheel and macOS trackpad gestures.
      *
-     * @param xoffset horizontal scroll amount (unused)
-     * @param yoffset vertical scroll amount
+     * @param xoffset horizontal scroll amount (trackpad pan or horizontal scroll wheel)
+     * @param yoffset vertical scroll amount (trackpad pan or vertical scroll wheel)
      */
     public void handleScroll(double xoffset, double yoffset) {
-        // Scale yoffset by sensitivity factor for smoother zooming
-        float zoomAmount = (float) yoffset * ZOOM_SENSITIVITY;
+        // Debug logging to understand gesture patterns
+        System.out.printf("Scroll: x=%.3f, y=%.3f, |x|=%.3f, |y|=%.3f%n", 
+                         xoffset, yoffset, Math.abs(xoffset), Math.abs(yoffset));
+        
+        // Detect trackpad gestures vs traditional scroll wheel
+        boolean hasHorizontalMovement = Math.abs(xoffset) > 0.01;
+        boolean hasVerticalMovement = Math.abs(yoffset) > 0.01;
+        
+        // NEW LOGIC: On trackpads, any finger movement (including pure vertical) should be PAN
+        // Only very specific patterns should be treated as ZOOM (pinch gestures)
+        
+        if (forceTrackpadZoomMode) {
+            // Force mode: treat all vertical movement as zoom (for testing)
+            if (hasVerticalMovement) {
+                System.out.println("  -> FORCED: Trackpad PINCH ZOOM");
+                handleTrackpadZoom(yoffset);
+            }
+            resetPinchDetection();
+        }
+        else if (hasHorizontalMovement || hasVerticalMovement) {
+            // Check if this might be a pinch gesture (very aggressive detection required)
+            boolean isPinchGesture = detectPinchGesture(yoffset) && !hasHorizontalMovement;
+            
+            if (isPinchGesture) {
+                System.out.println("  -> Detected as: Trackpad PINCH ZOOM");
+                handleTrackpadZoom(yoffset);
+            } else {
+                // Default: treat ALL trackpad movement as PAN (including pure vertical)
+                System.out.printf("  -> Detected as: Trackpad PAN (x=%.3f, y=%.3f)%n", xoffset, yoffset);
+                handleTrackpadPan(xoffset, yoffset);
+                resetPinchDetection();
+            }
+        } else {
+            // No movement, reset detection state
+            resetPinchDetection();
+        }
 
-        // Control camera zoom with scroll wheel
-        camera.zoom((float) mouseX, (float) mouseY, zoomAmount);
-
-        // Update tooltips after zooming
+        // Update tooltips after any scroll/gesture
         updateTooltip();
+    }
+    
+    /**
+     * Enhanced pinch gesture detection using multiple criteria:
+     * 1. Magnitude threshold
+     * 2. Acceleration/momentum analysis
+     * 3. Timing patterns
+     * 4. Consecutive scroll behavior
+     */
+    private boolean detectPinchGesture(double yoffset) {
+        long currentTime = System.currentTimeMillis();
+        double acceleration = Math.abs(yoffset - lastYOffset);
+        
+        // Criterion 1: Large magnitude (original method)
+        boolean largeMagnitude = Math.abs(yoffset) > gestureThreshold;
+        
+        // Criterion 2: High acceleration (rapid change in scroll speed)
+        boolean highAcceleration = acceleration > PINCH_ACCELERATION_THRESHOLD;
+        
+        // Criterion 3: Rapid consecutive scrolls in same direction
+        boolean sameDirection = (yoffset * lastYOffset) > 0; // Same sign
+        if (sameDirection && (currentTime - lastScrollTime) < PINCH_DETECTION_WINDOW_MS) {
+            consecutiveVerticalScrolls++;
+            scrollAccumulator += Math.abs(yoffset);
+        } else {
+            resetPinchDetection();
+            consecutiveVerticalScrolls = 1;
+            scrollAccumulator = Math.abs(yoffset);
+        }
+        
+        // Criterion 4: Accumulated scroll magnitude in short time (more aggressive)
+        boolean rapidAccumulation = (consecutiveVerticalScrolls >= 2 && scrollAccumulator > 3.0);
+        
+        // Update state for next call
+        lastScrollTime = currentTime;
+        lastYOffset = yoffset;
+        
+        // Debug output
+        System.out.printf("    Pinch analysis: mag=%.3f(>%.1f?%s), acc=%.3f(>%.1f?%s), consec=%d, accum=%.3f%n",
+                Math.abs(yoffset), gestureThreshold, largeMagnitude,
+                acceleration, PINCH_ACCELERATION_THRESHOLD, highAcceleration,
+                consecutiveVerticalScrolls, scrollAccumulator);
+        
+        // Return true if any criteria suggests pinch gesture
+        return largeMagnitude || highAcceleration || rapidAccumulation;
+    }
+    
+    /**
+     * Resets pinch detection state.
+     */
+    private void resetPinchDetection() {
+        consecutiveVerticalScrolls = 0;
+        scrollAccumulator = 0;
+        lastYOffset = 0;
+    }
+    
+    /**
+     * Handles trackpad pan gestures (two-finger drag).
+     * Moves the camera in the opposite direction of finger movement.
+     *
+     * @param xoffset horizontal pan amount
+     * @param yoffset vertical pan amount
+     */
+    private void handleTrackpadPan(double xoffset, double yoffset) {
+        // Move camera in opposite direction of finger movement (natural feel)
+        float deltaX = (float) -xoffset * trackpadPanSensitivity;
+        float deltaY = (float) yoffset * trackpadPanSensitivity; // Flip Y for natural feel
+        
+        // Apply camera movement (handle both x and y, even if one is zero)
+        if (Math.abs(deltaX) > 0.01f || Math.abs(deltaY) > 0.01f) {
+            camera.setOffsetX(camera.getOffsetX() + deltaX);
+            camera.setOffsetY(camera.getOffsetY() + deltaY);
+        }
+    }
+    
+    /**
+     * Handles trackpad pinch zoom gestures.
+     * Provides enhanced zoom sensitivity for pinch gestures.
+     *
+     * @param yoffset the zoom amount from pinch gesture
+     */
+    private void handleTrackpadZoom(double yoffset) {
+        // Use configurable sensitivity for pinch gestures
+        float zoomAmount = (float) yoffset * trackpadZoomSensitivity;
+        
+        // Zoom at mouse position
+        camera.zoom((float) mouseX, (float) mouseY, zoomAmount);
+    }
+    
+    /**
+     * Handles traditional scroll wheel zoom.
+     * Uses standard zoom sensitivity for mouse wheel.
+     *
+     * @param yoffset the scroll wheel amount
+     */
+    private void handleTraditionalZoom(double yoffset) {
+        // Standard sensitivity for scroll wheel
+        float zoomAmount = (float) yoffset * ZOOM_SENSITIVITY;
+        
+        // Zoom at mouse position
+        camera.zoom((float) mouseX, (float) mouseY, zoomAmount);
     }
 
     /**
@@ -607,5 +756,82 @@ public class MouseHandler {
      */
     public boolean isEntityDragging() {
         return isDraggingEntity;
+    }
+    
+    /**
+     * Sets the sensitivity for trackpad pan gestures.
+     * Higher values make panning more responsive.
+     *
+     * @param sensitivity the pan sensitivity (default: 20.0f)
+     */
+    public void setTrackpadPanSensitivity(float sensitivity) {
+        this.trackpadPanSensitivity = sensitivity;
+    }
+    
+    /**
+     * Sets the sensitivity for trackpad pinch zoom gestures.
+     * Higher values make zoom more responsive.
+     *
+     * @param sensitivity the zoom sensitivity (default: 0.8f)
+     */
+    public void setTrackpadZoomSensitivity(float sensitivity) {
+        this.trackpadZoomSensitivity = sensitivity;
+    }
+    
+    /**
+     * Sets the threshold for detecting pinch gestures vs scroll wheel.
+     * Higher values require more aggressive gestures to trigger pinch zoom.
+     *
+     * @param threshold the gesture threshold (default: 2.0)
+     */
+    public void setGestureThreshold(double threshold) {
+        this.gestureThreshold = threshold;
+    }
+    
+    /**
+     * Gets the current trackpad pan sensitivity.
+     *
+     * @return the pan sensitivity
+     */
+    public float getTrackpadPanSensitivity() {
+        return trackpadPanSensitivity;
+    }
+    
+    /**
+     * Gets the current trackpad zoom sensitivity.
+     *
+     * @return the zoom sensitivity
+     */
+    public float getTrackpadZoomSensitivity() {
+        return trackpadZoomSensitivity;
+    }
+    
+    /**
+     * Gets the current gesture threshold.
+     *
+     * @return the gesture threshold
+     */
+    public double getGestureThreshold() {
+        return gestureThreshold;
+    }
+    
+    /**
+     * Forces all vertical scroll events to be treated as trackpad zoom.
+     * Useful for testing when automatic pinch detection isn't working.
+     *
+     * @param force true to force trackpad zoom mode, false for automatic detection
+     */
+    public void setForceTrackpadZoomMode(boolean force) {
+        this.forceTrackpadZoomMode = force;
+        System.out.println("Force trackpad zoom mode: " + force);
+    }
+    
+    /**
+     * Gets whether force trackpad zoom mode is enabled.
+     *
+     * @return true if force mode is enabled
+     */
+    public boolean isForceTrackpadZoomMode() {
+        return forceTrackpadZoomMode;
     }
 }

@@ -85,6 +85,11 @@ public class ShaderProgram {
      * @throws Exception if linking fails
      */
     private void link() throws Exception {
+        // Bind attribute locations before linking (required for OpenGL 2.1 compatibility)
+        glBindAttribLocation(programId, 0, "position");
+        glBindAttribLocation(programId, 1, "texCoord");
+        glBindAttribLocation(programId, 2, "color");
+        
         glLinkProgram(programId);
 
         if (glGetProgrami(programId, GL_LINK_STATUS) == 0) {
@@ -213,15 +218,15 @@ public class ShaderProgram {
      * @throws Exception if shader creation fails
      */
     public static ShaderProgram createDefaultShader() throws Exception {
-        // Vertex shader with position and texture coordinates
+        // Use OpenGL 2.1 compatible shaders for macOS compatibility
         String vertexShaderSource =
-                "#version 330 core\n" +
-                        "layout (location = 0) in vec3 position;\n" +
-                        "layout (location = 1) in vec2 texCoord;\n" +
-                        "layout (location = 2) in vec4 color;\n" +
+                "#version 120\n" +
+                        "attribute vec3 position;\n" +
+                        "attribute vec2 texCoord;\n" +
+                        "attribute vec4 color;\n" +
                         "\n" +
-                        "out vec2 fragTexCoord;\n" +
-                        "out vec4 fragColor;\n" +
+                        "varying vec2 fragTexCoord;\n" +
+                        "varying vec4 fragColor;\n" +
                         "\n" +
                         "uniform mat4 transformMatrix;\n" +
                         "\n" +
@@ -233,20 +238,18 @@ public class ShaderProgram {
 
         // Fragment shader with color and optional texture
         String fragmentShaderSource =
-                "#version 330 core\n" +
-                        "in vec2 fragTexCoord;\n" +
-                        "in vec4 fragColor;\n" +
-                        "\n" +
-                        "out vec4 outColor;\n" +
+                "#version 120\n" +
+                        "varying vec2 fragTexCoord;\n" +
+                        "varying vec4 fragColor;\n" +
                         "\n" +
                         "uniform sampler2D textureSampler;\n" +
                         "uniform bool useTexture;\n" +
                         "\n" +
                         "void main() {\n" +
                         "    if (useTexture) {\n" +
-                        "        outColor = texture(textureSampler, fragTexCoord) * fragColor;\n" +
+                        "        gl_FragColor = texture2D(textureSampler, fragTexCoord) * fragColor;\n" +
                         "    } else {\n" +
-                        "        outColor = fragColor;\n" +
+                        "        gl_FragColor = fragColor;\n" +
                         "    }\n" +
                         "}\n";
 
@@ -260,13 +263,13 @@ public class ShaderProgram {
      * @throws Exception if shader creation fails
      */
     public static ShaderProgram createTextShader() throws Exception {
-        // Vertex shader for text rendering
+        // Use OpenGL 2.1 compatible shaders for macOS compatibility
         String vertexShaderSource =
-                "#version 330 core\n" +
-                        "layout (location = 0) in vec3 position;\n" +
-                        "layout (location = 1) in vec2 texCoord;\n" +
+                "#version 120\n" +
+                        "attribute vec3 position;\n" +
+                        "attribute vec2 texCoord;\n" +
                         "\n" +
-                        "out vec2 fragTexCoord;\n" +
+                        "varying vec2 fragTexCoord;\n" +
                         "\n" +
                         "uniform mat4 transformMatrix;\n" +
                         "\n" +
@@ -277,19 +280,17 @@ public class ShaderProgram {
 
         // Fragment shader with SDF (Signed Distance Field) text rendering
         String fragmentShaderSource =
-                "#version 330 core\n" +
-                        "in vec2 fragTexCoord;\n" +
-                        "\n" +
-                        "out vec4 outColor;\n" +
+                "#version 120\n" +
+                        "varying vec2 fragTexCoord;\n" +
                         "\n" +
                         "uniform sampler2D textureSampler;\n" +
                         "uniform vec4 textColor;\n" +
                         "uniform float smoothing;\n" +
                         "\n" +
                         "void main() {\n" +
-                        "    float distance = texture(textureSampler, fragTexCoord).r;\n" +
+                        "    float distance = texture2D(textureSampler, fragTexCoord).r;\n" +
                         "    float alpha = smoothstep(0.5 - smoothing, 0.5 + smoothing, distance);\n" +
-                        "    outColor = vec4(textColor.rgb, textColor.a * alpha);\n" +
+                        "    gl_FragColor = vec4(textColor.rgb, textColor.a * alpha);\n" +
                         "}\n";
 
         return new ShaderProgram(vertexShaderSource, fragmentShaderSource);

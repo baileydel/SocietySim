@@ -26,7 +26,7 @@ import static org.lwjgl.opengl.GL13.glActiveTexture;
 import static org.lwjgl.opengl.GL15.*;
 import static org.lwjgl.opengl.GL20.glEnableVertexAttribArray;
 import static org.lwjgl.opengl.GL20.glVertexAttribPointer;
-import static org.lwjgl.opengl.GL30.*;
+import static org.lwjgl.opengl.GL20.glDisableVertexAttribArray;
 import static org.lwjgl.stb.STBTruetype.stbtt_BakeFontBitmap;
 import static org.lwjgl.stb.STBTruetype.stbtt_GetBakedQuad;
 
@@ -51,8 +51,7 @@ public class TextRenderer {
     // Maximum glyphs in one batch
     private static final int MAX_GLYPHS = 256;
 
-    // VAO/VBO
-    private int vaoId;
+    // VBO (no VAO for OpenGL 2.1 compatibility)
     private int vboId;
 
     // Init flags
@@ -74,18 +73,19 @@ public class TextRenderer {
         shader = createTextShader();
 
         // 2) Load and bake font into texture atlas
-        loadFont("C:\\Users\\Bailey\\Desktop\\SocietySim\\src\\main\\resources\\Roboto-Black.ttf");
+        loadFont("Roboto-Black.ttf");
 
         // 3) Setup VAO/VBO for batched quads
         setupTextRendering();
     }
 
     private ShaderProgram createTextShader() throws Exception {
+        // Use OpenGL 2.1 compatible shaders for macOS compatibility
         String vs =
-                "#version 330 core\n" +
-                        "layout(location=0) in vec3 position;\n" +
-                        "layout(location=1) in vec2 texCoord;\n" +
-                        "out vec2 fragTexCoord;\n" +
+                "#version 120\n" +
+                        "attribute vec3 position;\n" +
+                        "attribute vec2 texCoord;\n" +
+                        "varying vec2 fragTexCoord;\n" +
                         "uniform mat4 projectionMatrix;\n" +
                         "void main() {\n" +
                         "    gl_Position = projectionMatrix * vec4(position, 1.0);\n" +
@@ -93,14 +93,13 @@ public class TextRenderer {
                         "}\n";
 
         String fs =
-                "#version 330 core\n" +
-                        "in vec2 fragTexCoord;\n" +
-                        "out vec4 outColor;\n" +
+                "#version 120\n" +
+                        "varying vec2 fragTexCoord;\n" +
                         "uniform sampler2D fontTexture;\n" +
                         "uniform vec4 textColor;\n" +
                         "void main() {\n" +
-                        "    float alpha = texture(fontTexture, fragTexCoord).r;\n" +
-                        "    outColor = vec4(textColor.rgb, textColor.a * alpha);\n" +
+                        "    float alpha = texture2D(fontTexture, fragTexCoord).r;\n" +
+                        "    gl_FragColor = vec4(textColor.rgb, textColor.a * alpha);\n" +
                         "}\n";
 
         return new ShaderProgram(vs, fs);
@@ -167,9 +166,7 @@ public class TextRenderer {
     }
 
     private void setupTextRendering() {
-        vaoId = glGenVertexArrays();
-        glBindVertexArray(vaoId);
-
+        // Only use VBO for OpenGL 2.1 compatibility, avoid VAOs
         vboId = glGenBuffers();
         glBindBuffer(GL_ARRAY_BUFFER, vboId);
 
@@ -179,14 +176,7 @@ public class TextRenderer {
                 GL_DYNAMIC_DRAW
         );
 
-        // position: vec3 (x,y,0), texCoord: vec2
-        glVertexAttribPointer(0, 3, GL_FLOAT, false, 5 * Float.BYTES, 0);
-        glEnableVertexAttribArray(0);
-
-        glVertexAttribPointer(1, 2, GL_FLOAT, false, 5 * Float.BYTES, 3 * Float.BYTES);
-        glEnableVertexAttribArray(1);
-
-        glBindVertexArray(0);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
     }
 
     /**
@@ -273,7 +263,7 @@ public class TextRenderer {
         }
         buf.flip();
 
-        // ——— upload & draw ———
+        // ——— upload & draw (OpenGL 2.1 compatible without VAOs) ———
         shader.bind();
         shader.setUniform("projectionMatrix", projectionMatrix);
         shader.setUniform("fontTexture", 0);
@@ -282,7 +272,6 @@ public class TextRenderer {
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, fontTextureId);
 
-        glBindVertexArray(vaoId);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
@@ -290,10 +279,18 @@ public class TextRenderer {
         glBufferData(GL_ARRAY_BUFFER, buf.capacity() * Float.BYTES, GL_DYNAMIC_DRAW);
         glBufferSubData(GL_ARRAY_BUFFER, 0, buf);
 
+        // Set up vertex attributes manually without VAO
+        glVertexAttribPointer(0, 3, GL_FLOAT, false, 5 * Float.BYTES, 0);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(1, 2, GL_FLOAT, false, 5 * Float.BYTES, 3 * Float.BYTES);
+        glEnableVertexAttribArray(1);
+
         glDrawArrays(GL_TRIANGLES, 0, buf.limit() / 5);
 
         // cleanup
-        glBindVertexArray(0);
+        glDisableVertexAttribArray(0);
+        glDisableVertexAttribArray(1);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
         shader.unbind();
         glBindTexture(GL_TEXTURE_2D, 0);
     }
@@ -304,7 +301,7 @@ public class TextRenderer {
         if (!initialized) return;
         glDeleteTextures(fontTextureId);
         glDeleteBuffers(vboId);
-        glDeleteVertexArrays(vaoId);
+        // No VAO cleanup needed for OpenGL 2.1 compatibility
         shader.cleanup();
         charData.free();
     }
