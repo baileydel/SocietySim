@@ -90,6 +90,9 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
         this.targetY = this.y;
         path.add(new Vector2f(this.x, this.y));
 
+        // Initialize pathfinding variables
+        this.lastPosition = new Vector2f(this.x, this.y);
+
         // Initialize brain
         this.brain = new Brain(this);
 
@@ -261,6 +264,9 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
             currentPath = newPath;
             currentWaypointIndex = 0;
             isStuck = false; // Reset stuck state when we find a path
+            System.out.println("Entity " + id + " calculated new path with " + newPath.size() + " waypoints");
+        } else {
+            System.out.println("Entity " + id + " found no path from (" + x + "," + y + ") to (" + targetX + "," + targetY + ")");
         }
         
         lastPathCalculation = System.currentTimeMillis();

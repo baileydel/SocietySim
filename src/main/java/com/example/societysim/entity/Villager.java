@@ -566,8 +566,6 @@ public class Villager extends Entity {
         // Skip path rendering if dead
         if (!alive) return;
 
-        // Old path rendering removed - now using pathfinding routes
-
         // Render task progress bar if enabled
         renderTaskProgressBar(renderer, isSelected);
         
@@ -577,47 +575,6 @@ public class Villager extends Entity {
         }
     }
 
-    /**
-     * Renders the path from a villager to its current movement target.
-     *
-     * @param renderer the renderer
-     * @param isSelected whether the villager is selected
-     */
-    private void renderPath(WorldRenderer renderer, boolean isSelected) {
-        // Only render movement path if villager is moving
-        Task currentTask = getBrain().getCurrentTask();
-        if (currentTask == null) {
-            currentTask = getTask();
-        }
-
-        // Skip if there's a locational task (that path takes precedence)
-        if (currentTask != null && currentTask.hasRequiredLocation() && !currentTask.isAtRequiredLocation(this)) {
-            renderTaskLocationPath(renderer, currentTask, isSelected);
-            return;
-        }
-
-        // Calculate current distance to target
-        float startX = x + size / 2;
-        float startY = y + size / 2;
-        float targetX = this.targetX;
-        float targetY = this.targetY;
-        float distance = (float) Math.hypot(targetX - startX, targetY - startY);
-
-        // Only render path if target is far enough away
-        if (distance > size * 2) {
-            // Determine path color - brighter if selected
-            Vector4f pathColor = isSelected
-                    ? new Vector4f(0.0f, 1.0f, 1.0f, 0.6f)  // Cyan for selected
-                    : new Vector4f(0.6f, 0.6f, 0.6f, 0.4f); // Light gray for others
-
-            // Helper methods for paths now in renderer
-            renderer.renderPath(startX, startY, targetX, targetY, pathColor, 1.5f);
-
-            // Draw filled circle at destination
-            float circleRadius = isSelected ? 6.0f : 4.0f;
-            renderer.renderFilledCircle(targetX, targetY, circleRadius, 12, pathColor);
-        }
-    }
 
     /**
      * Renders the path from a villager to its required task location.
