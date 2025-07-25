@@ -20,6 +20,7 @@ import java.util.Random;
  * Represents a tree in the game world that can be harvested for wood, apples, and sticks.
  * Trees grow over time and can be in different growth stages.
  * Updated to implement IRenderable for unified rendering and to visually reflect growth stages.
+ * MODIFIED: Added fruitBearing flag to make fruit trees rare.
  */
 public class Tree extends Building implements ITickable, IRenderable {
     // Growth stages
@@ -35,6 +36,10 @@ public class Tree extends Building implements ITickable, IRenderable {
     private static final Vector4f YOUNG_COLOR = new Vector4f(0.2f, 0.6f, 0.1f, 1.0f);    // Medium green
     private static final Vector4f MATURE_COLOR = new Vector4f(0.1f, 0.5f, 0.0f, 1.0f);   // Dark green
     private static final Vector4f OLD_COLOR = new Vector4f(0.15f, 0.4f, 0.05f, 1.0f);    // Darker green
+
+    // MODIFIED: Added color for fruit-bearing trees to make them visually distinct
+    private static final Vector4f FRUIT_TREE_COLOR = new Vector4f(0.2f, 0.5f, 0.1f, 1.0f); // Slightly different shade
+
     private static final Vector4f TRUNK_COLOR = new Vector4f(0.55f, 0.27f, 0.07f, 1.0f); // Brown
     private static final Vector4f SELECTED_COLOR = new Vector4f(0.3f, 0.7f, 0.3f, 1.0f); // Highlighted green
 
@@ -46,8 +51,17 @@ public class Tree extends Building implements ITickable, IRenderable {
     private boolean harvestable;
     private int fruitGrowthProgress = 0;
     private int fruitCount = 0;
-    private static final int MAX_FRUITS = 5;
-    private static final int FRUIT_GROWTH_TIME = 1200; // Ticks to grow a fruit
+
+    // MODIFIED: Add a flag to determine if this tree can bear fruit
+    // Only a small percentage of trees will be able to bear fruit
+    private boolean fruitBearing = false;
+
+    // MODIFIED: Reduced max fruits per tree
+    private static final int MAX_FRUITS = 3; // Reduced from 5
+
+    // MODIFIED: Increased time to grow fruit
+    private static final int FRUIT_GROWTH_TIME = 2400; // Doubled from 1200 ticks to grow a fruit
+
     private static final int GROWTH_TIME_SAPLING = 6000; // Ticks to grow from sapling to young
     private static final int GROWTH_TIME_YOUNG = 12000;  // Ticks to grow from young to mature
     private static final int GROWTH_TIME_MATURE = 24000; // Ticks to grow from mature to old
@@ -64,6 +78,10 @@ public class Tree extends Building implements ITickable, IRenderable {
     public Tree(double x, double y, GrowthStage stage) {
         super("Tree", x, y, getWidthForStage(stage), getHeightForStage(stage));
         this.growthStage = stage;
+
+        // MODIFIED: Determine if this tree can bear fruit (only 15% chance)
+        this.fruitBearing = random.nextFloat() < 0.15f;
+
         initializeForStage();
     }
 
@@ -75,6 +93,22 @@ public class Tree extends Building implements ITickable, IRenderable {
      */
     public Tree(double x, double y) {
         this(x, y, GrowthStage.SAPLING);
+    }
+
+    /**
+     * MODIFIED: Creates a new tree with specified fruit-bearing capability.
+     * This allows for explicit control over which trees can bear fruit.
+     *
+     * @param x the x-coordinate
+     * @param y the y-coordinate
+     * @param stage the growth stage
+     * @param canBearFruit whether this tree can bear fruit
+     */
+    public Tree(double x, double y, GrowthStage stage, boolean canBearFruit) {
+        super("Tree", x, y, getWidthForStage(stage), getHeightForStage(stage));
+        this.growthStage = stage;
+        this.fruitBearing = canBearFruit;
+        initializeForStage();
     }
 
     /**
@@ -95,12 +129,24 @@ public class Tree extends Building implements ITickable, IRenderable {
             case MATURE:
                 maxHealth = 100;
                 harvestable = true;
-                setColor(MATURE_COLOR);
+
+                // MODIFIED: Use a different color for fruit-bearing trees when mature
+                if (fruitBearing) {
+                    setColor(FRUIT_TREE_COLOR);
+                } else {
+                    setColor(MATURE_COLOR);
+                }
                 break;
             case OLD:
                 maxHealth = 80;
                 harvestable = true;
-                setColor(OLD_COLOR);
+
+                // MODIFIED: Use a different color for fruit-bearing trees when old
+                if (fruitBearing) {
+                    setColor(FRUIT_TREE_COLOR);
+                } else {
+                    setColor(OLD_COLOR);
+                }
                 break;
         }
         // Set initial health to max
@@ -147,8 +193,10 @@ public class Tree extends Building implements ITickable, IRenderable {
         // Grow tree to next stage if it's time
         checkGrowthStageProgress();
 
-        // Grow fruits
-        growFruits();
+        // Grow fruits, but only for fruit-bearing trees that are mature or old
+        if (fruitBearing && (growthStage == GrowthStage.MATURE || growthStage == GrowthStage.OLD)) {
+            growFruits();
+        }
     }
 
     /**
@@ -266,15 +314,32 @@ public class Tree extends Building implements ITickable, IRenderable {
         }
     }
 
+    /**
+     * Grows fruits on the tree.
+     * MODIFIED: Only grows fruits for fruit-bearing trees and at a slower rate.
+     */
     private void growFruits() {
+        // Only fruit-bearing trees can grow fruits
+        if (!fruitBearing) return;
+
         // Only mature and old trees can grow fruits
         if (growthStage == GrowthStage.MATURE || growthStage == GrowthStage.OLD) {
             if (fruitCount < MAX_FRUITS) {
                 fruitGrowthProgress++;
 
+                // MODIFIED: Added a random check to make fruit growth even less predictable
+                // Only 75% chance to progress fruit growth each tick
+                if (random.nextFloat() < 0.75f) {
+                    fruitGrowthProgress++;
+                }
+
                 if (fruitGrowthProgress >= FRUIT_GROWTH_TIME) {
                     fruitCount++;
                     fruitGrowthProgress = 0;
+
+                    // Log when a fruit grows
+                    System.out.println("A fruit has grown on a tree at " + getX() + ", " + getY() +
+                            " (Fruit count: " + fruitCount + ")");
                 }
             }
         }
@@ -304,8 +369,8 @@ public class Tree extends Building implements ITickable, IRenderable {
             harvested.add(new ItemStack(new Wood(), woodAmount));
         }
 
-        // Get apples based on fruit count
-        if (fruitCount > 0) {
+        // Get apples based on fruit count, but only from fruit-bearing trees
+        if (fruitBearing && fruitCount > 0) {
             int applesToHarvest = Math.min(fruitCount, 2 + random.nextInt(fruitCount));
             harvested.add(new ItemStack(new Apple(), applesToHarvest));
             fruitCount -= applesToHarvest;
@@ -361,11 +426,14 @@ public class Tree extends Building implements ITickable, IRenderable {
     public Tooltip createTooltip(float mouseX, float mouseY) {
         Tooltip tooltip = new Tooltip(mouseX + 10, mouseY);
 
-        // Add tree information
-        tooltip.addLine("Tree (" + growthStage.toString() + ")");
+        // MODIFIED: Include fruit-bearing information in tooltip
+        String treeType = fruitBearing ? "Fruit Tree" : "Tree";
+        tooltip.addLine(treeType + " (" + growthStage.toString() + ")");
+
         tooltip.addLine(String.format("Health: %d/%d", health, maxHealth));
 
-        if (fruitCount > 0) {
+        // Show fruit count only for fruit-bearing trees
+        if (fruitBearing && fruitCount > 0) {
             tooltip.addLine("Fruits: " + fruitCount);
         }
 
@@ -382,6 +450,11 @@ public class Tree extends Building implements ITickable, IRenderable {
             case OLD:
                 tooltip.addLine("Old tree (may yield more wood)");
                 break;
+        }
+
+        // MODIFIED: Add special note for fruit-bearing trees
+        if (fruitBearing) {
+            tooltip.addLine("This tree can bear fruit!");
         }
 
         return tooltip;
@@ -525,12 +598,23 @@ public class Tree extends Building implements ITickable, IRenderable {
             return SELECTED_COLOR;
         }
 
-        switch (growthStage) {
-            case SAPLING: return SAPLING_COLOR;
-            case YOUNG: return YOUNG_COLOR;
-            case MATURE: return MATURE_COLOR;
-            case OLD: return OLD_COLOR;
-            default: return MATURE_COLOR;
+        // MODIFIED: Use slightly different colors for fruit-bearing trees
+        if (fruitBearing) {
+            switch (growthStage) {
+                case SAPLING: return SAPLING_COLOR; // Saplings look the same
+                case YOUNG: return new Vector4f(0.25f, 0.65f, 0.15f, 1.0f); // Slightly different
+                case MATURE:
+                case OLD: return FRUIT_TREE_COLOR;
+                default: return FRUIT_TREE_COLOR;
+            }
+        } else {
+            switch (growthStage) {
+                case SAPLING: return SAPLING_COLOR;
+                case YOUNG: return YOUNG_COLOR;
+                case MATURE: return MATURE_COLOR;
+                case OLD: return OLD_COLOR;
+                default: return MATURE_COLOR;
+            }
         }
     }
 
@@ -557,7 +641,7 @@ public class Tree extends Building implements ITickable, IRenderable {
         }
 
         // Add custom rendering for fruits if needed
-        if ((growthStage == GrowthStage.MATURE || growthStage == GrowthStage.OLD) && fruitCount > 0) {
+        if (fruitBearing && (growthStage == GrowthStage.MATURE || growthStage == GrowthStage.OLD) && fruitCount > 0) {
             renderFruits(renderer, isSelected);
         }
 
@@ -625,5 +709,14 @@ public class Tree extends Building implements ITickable, IRenderable {
 
     public int getFruitCount() {
         return fruitCount;
+    }
+
+    /**
+     * MODIFIED: Check if this tree can bear fruit.
+     *
+     * @return true if this tree can bear fruit
+     */
+    public boolean isFruitBearing() {
+        return fruitBearing;
     }
 }

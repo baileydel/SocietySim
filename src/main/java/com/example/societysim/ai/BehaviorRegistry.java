@@ -4,6 +4,7 @@ import com.example.societysim.ai.behaviors.*;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
 import com.example.societysim.engine.CalendarSystem;
+import com.example.societysim.tasks.EatTask;
 
 /**
  * Factory class that registers standard behaviors to different entity types.
@@ -61,12 +62,10 @@ public class BehaviorRegistry {
      * @param brain the brain to register behaviors to
      */
     private static void registerVillagerBehaviors(Villager villager, Brain brain) {
-        // Ensure we have a calendar for time-dependent behaviors
         if (calendar == null) {
             System.err.println("Warning: Calendar not set in BehaviorRegistry. Time-dependent behaviors will not work correctly.");
             return;
         }
-
 
         brain.addBehavior(new TreeHarvestingBehavior());
         brain.addBehavior(new StoneMiningBehavior());

@@ -297,26 +297,7 @@ public class TextRenderer {
         shader.unbind();
         glBindTexture(GL_TEXTURE_2D, 0);
     }
-
-    /**
-     * Renders a string aligned to the right side of the screen.
-     *
-     * @param text the text to render
-     * @param rightMargin the margin from the right edge of the screen
-     * @param y the y-coordinate for the text
-     * @param scale the text scale
-     * @param color the text color
-     */
-    public void renderTextRight(String text, float rightMargin, float y, float scale, Vector4f color) {
-        if (!initialized || text == null || text.isEmpty()) return;
-
-        // Calculate text width to determine the starting X position
-        float textWidth = calculateTextWidth(text, scale);
-        float x = projectionMatrix.m00() - textWidth - rightMargin;
-
-        // Render the text at the calculated position
-        renderText(text, x, y, scale, color);
-    }
+    
 
     /** Frees all GL resources. */
     public void cleanup() {

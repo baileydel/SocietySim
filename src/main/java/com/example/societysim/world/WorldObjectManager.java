@@ -15,6 +15,7 @@ import java.util.Random;
  * Manages world objects like trees, stones, and other environmental features.
  * Handles spawning, updating, and removing these objects with improved placement logic.
  * Trees are generated in more realistic clusters, and all objects avoid overlapping.
+ * MODIFIED: Updated to support rare fruit-bearing trees and removed stone respawning.
  */
 public class WorldObjectManager implements ITickable {
     // Collections for objects
@@ -34,8 +35,12 @@ public class WorldObjectManager implements ITickable {
     // Tree generation settings
     private static final int INITIAL_TREES = 20;
     private static final int MAX_TREES = 100;
-    private static final int NEW_TREE_INTERVAL = 2000; // Ticks between natural tree generation
+    private static final int NEW_TREE_INTERVAL = 12000; // Ticks between natural tree generation
     private int treeGenerationCounter = 0;
+
+    // MODIFIED: Added constants for fruit-bearing tree generation
+    private static final float FRUIT_TREE_CHANCE_IN_CLUSTER = 0.15f; // 15% chance in clusters
+    private static final float FRUIT_TREE_CHANCE_INDIVIDUAL = 0.05f; // Only 5% chance for individual trees
 
     // Tree clustering settings
     private static final int CLUSTER_MIN_SIZE = 3;
@@ -43,11 +48,11 @@ public class WorldObjectManager implements ITickable {
     private static final float CLUSTER_RADIUS_BASE = 50.0f;
     private static final float CLUSTER_RADIUS_VARIANCE = 30.0f;
 
-    // Stone generation settings
+    // Stone generation settings - only used for initial generation
     private static final int INITIAL_STONES = 15;
     private static final int MAX_STONES = 50;
-    private static final int NEW_STONE_INTERVAL = 3000; // Ticks between natural stone generation
-    private int stoneGenerationCounter = 0;
+
+    // MODIFIED: Removed stone generation interval and counter
 
     // Object placement settings
     private static final float MIN_DISTANCE_BETWEEN_OBJECTS = 20.0f;
@@ -83,6 +88,7 @@ public class WorldObjectManager implements ITickable {
     /**
      * Generates initial tree clusters in the world.
      * Creates natural-looking groups of trees rather than randomly distributed individuals.
+     * MODIFIED: Now controls fruit-bearing trees as a rare feature.
      */
     private void generateInitialTreeClusters() {
         // Get world bounds from villages
@@ -130,10 +136,19 @@ public class WorldObjectManager implements ITickable {
                 // Create tree with random growth stage (weighted toward maturity in clusters)
                 Tree.GrowthStage stage = selectTreeStage(true);
 
+                // MODIFIED: Determine if this tree can bear fruit (rare)
+                boolean canBearFruit = random.nextFloat() < FRUIT_TREE_CHANCE_IN_CLUSTER;
+
                 // Check if position is valid (not overlapping with other objects or buildings)
                 if (isValidTreeLocation(treeX, treeY, stage)) {
-                    Tree tree = new Tree(treeX, treeY, stage);
+                    // MODIFIED: Create tree with explicit fruit-bearing status
+                    Tree tree = new Tree(treeX, treeY, stage, canBearFruit);
                     addTree(tree);
+
+                    // Log fruit-bearing trees for debugging
+                    if (canBearFruit) {
+                        System.out.println("Created a fruit-bearing tree in cluster at " + treeX + ", " + treeY);
+                    }
                 }
             }
         }
@@ -181,11 +196,15 @@ public class WorldObjectManager implements ITickable {
 
     /**
      * Places an individual tree in a valid location.
+     * MODIFIED: Now controls fruit-bearing trees as a rare feature.
      *
      * @return true if placement was successful
      */
     private boolean placeIndividualTree() {
         float[] bounds = getWorldBounds();
+
+        // MODIFIED: Determine if this individual tree can bear fruit (very rare)
+        boolean canBearFruit = random.nextFloat() < FRUIT_TREE_CHANCE_INDIVIDUAL;
 
         // Try multiple times to find a valid position
         for (int attempt = 0; attempt < MAX_PLACEMENT_ATTEMPTS; attempt++) {
@@ -195,8 +214,15 @@ public class WorldObjectManager implements ITickable {
             Tree.GrowthStage stage = selectTreeStage(false);
 
             if (isValidTreeLocation(x, y, stage)) {
-                Tree tree = new Tree(x, y, stage);
+                // MODIFIED: Create tree with explicit fruit-bearing status
+                Tree tree = new Tree(x, y, stage, canBearFruit);
                 addTree(tree);
+
+                // Log fruit-bearing trees for debugging
+                if (canBearFruit) {
+                    System.out.println("Created a fruit-bearing individual tree at " + x + ", " + y);
+                }
+
                 return true;
             }
         }
@@ -206,6 +232,7 @@ public class WorldObjectManager implements ITickable {
 
     /**
      * Generates initial stones in the world with improved placement.
+     * These are the only stones that will exist in the game - no respawning.
      */
     private void generateInitialStones() {
         // Get world bounds from villages
@@ -219,6 +246,7 @@ public class WorldObjectManager implements ITickable {
 
     /**
      * Places a stone in a valid location.
+     * Only used for initial world generation, not for respawning.
      *
      * @return true if placement was successful
      */
@@ -375,6 +403,21 @@ public class WorldObjectManager implements ITickable {
     }
 
     /**
+     * MODIFIED: Gets all fruit-bearing trees in the world.
+     *
+     * @return a list of all fruit-bearing trees
+     */
+    public List<Tree> getFruitBearingTrees() {
+        List<Tree> fruitTrees = new ArrayList<>();
+        for (Tree tree : trees) {
+            if (tree.isFruitBearing()) {
+                fruitTrees.add(tree);
+            }
+        }
+        return fruitTrees;
+    }
+
+    /**
      * Gets all stones in the world.
      *
      * @return a list of all stones
@@ -425,15 +468,19 @@ public class WorldObjectManager implements ITickable {
             // Process natural tree growth and generation
             treeGenerationCounter++;
 
-            // Occasionally generate new trees naturally if below max
+            // Only try to generate a tree if counter threshold is met AND a probability check passes
             if (trees.size() < MAX_TREES && treeGenerationCounter >= NEW_TREE_INTERVAL) {
                 treeGenerationCounter = 0;
-                generateNewTree();
+
+                // Added probability check - only 25% chance to attempt tree generation
+                // This further slows down the tree respawn rate
+                if (random.nextFloat() < 0.25f) {
+                    generateNewTree();
+                }
             }
 
-            // Process stone generation
-            stoneGenerationCounter++;
-
+            // MODIFIED: Removed stone generation logic entirely
+            // Stones no longer respawn in the game world
 
             // Check for dead trees
             List<Tree> treesCopy = new ArrayList<>(trees);
@@ -444,7 +491,7 @@ public class WorldObjectManager implements ITickable {
                 }
             }
 
-            // Check for depleted stones
+            // Check for depleted stones - these will be removed but not replaced
             List<Stone> stonesCopy = new ArrayList<>(stones);
             for (Stone stone : stonesCopy) {
                 if (!stone.isHarvestable() && stone.getHealth() <= 0) {
@@ -480,7 +527,7 @@ public class WorldObjectManager implements ITickable {
             }
         }
 
-        // Process stones
+        // Process stones - stones will be removed but no new ones will be added
         for (Stone stone : pendingStoneRemovals) {
             stones.remove(stone);
             if (gameWorld.getSimulationEngine() != null) {
@@ -505,10 +552,12 @@ public class WorldObjectManager implements ITickable {
     /**
      * Generates a new tree in the world naturally.
      * Implements improved placement logic for natural tree spread.
+     * MODIFIED: Now controls fruit-bearing trees as a rare feature.
      */
     private void generateNewTree() {
-        // 80% chance to spawn near an existing tree (natural spread)
-        if (random.nextFloat() < 0.8f && !trees.isEmpty()) {
+        // Increased threshold for spawning near existing trees
+        // Now 90% chance (up from 80%) to prefer natural spread from existing trees
+        if (random.nextFloat() < 0.9f && !trees.isEmpty()) {
             // Get a list of mature trees (which can produce seeds)
             List<Tree> matureTrees = new ArrayList<>();
             for (Tree tree : trees) {
@@ -521,8 +570,14 @@ public class WorldObjectManager implements ITickable {
             if (!matureTrees.isEmpty()) {
                 Tree parentTree = matureTrees.get(random.nextInt(matureTrees.size()));
 
-                // Try multiple locations around parent tree
-                for (int attempt = 0; attempt < MAX_PLACEMENT_ATTEMPTS; attempt++) {
+                // MODIFIED: Children of fruit trees are more likely to be fruit trees (genetic inheritance)
+                boolean parentIsFruitTree = parentTree.isFruitBearing();
+                float fruitTreeChance = parentIsFruitTree ? 0.3f : FRUIT_TREE_CHANCE_IN_CLUSTER;
+                boolean canBearFruit = random.nextFloat() < fruitTreeChance;
+
+                // Reduced number of placement attempts to make successful placement less likely
+                // Try only a few locations around parent tree
+                for (int attempt = 0; attempt < 5; attempt++) { // Reduced from MAX_PLACEMENT_ATTEMPTS to 5
                     // Trees tend to spread in a certain direction (simulated wind direction)
                     float angleBase = random.nextFloat() * (float)Math.PI * 2;
                     float angleVariance = (float)Math.PI / 4; // 45 degree variance
@@ -537,30 +592,39 @@ public class WorldObjectManager implements ITickable {
 
                     // New trees are always saplings
                     if (isValidTreeLocation(x, y, Tree.GrowthStage.SAPLING)) {
-                        Tree newTree = new Tree(x, y, Tree.GrowthStage.SAPLING);
+                        // MODIFIED: Create tree with explicit fruit-bearing status
+                        Tree newTree = new Tree(x, y, Tree.GrowthStage.SAPLING, canBearFruit);
                         addTree(newTree);
-                        System.out.println("A new tree sapling has sprouted near a mature tree at " + x + ", " + y);
+
+                        // Log fruit-bearing tree creation
+                        if (canBearFruit) {
+                            System.out.println("A new fruit-bearing sapling has sprouted" +
+                                    (parentIsFruitTree ? " from a fruit-bearing parent" : "") +
+                                    " at " + x + ", " + y);
+                        } else {
+                            System.out.println("A new tree sapling has sprouted near a mature tree at " + x + ", " + y);
+                        }
+
                         return;
                     }
                 }
             }
         }
 
-        // If we can't spawn near a tree, try a random location
-        if (placeIndividualTree()) {
-            System.out.println("A new tree sapling has sprouted in a random location");
+        // Reduced chance of random tree placement
+        // If we can't spawn near a tree, try a random location with only 10% chance
+        if (random.nextFloat() < 0.1f) {
+            // MODIFIED: Very low chance for random fruit tree (wilderness apple tree)
+            boolean canBearFruit = random.nextFloat() < FRUIT_TREE_CHANCE_INDIVIDUAL;
+
+            // Try to place an individual tree
+            if (placeIndividualTree()) {
+                System.out.println("A new tree sapling has sprouted in a random location");
+            }
         }
     }
 
-    /**
-     * Generates a new stone in the world naturally.
-     * Uses improved placement logic to avoid overlaps.
-     */
-    private void generateNewStone() {
-        if (placeStone()) {
-            System.out.println("A new stone has formed");
-        }
-    }
+    // MODIFIED: Removed generateNewStone() method since stones no longer respawn
 
     /**
      * Checks if a location is valid for object placement.
@@ -630,6 +694,7 @@ public class WorldObjectManager implements ITickable {
     /**
      * Checks if a location is valid for stone placement.
      * Checks for overlaps with existing trees, stones, and buildings.
+     * Used only for initial world generation.
      *
      * @param x the x-coordinate
      * @param y the y-coordinate
@@ -705,6 +770,21 @@ public class WorldObjectManager implements ITickable {
     }
 
     /**
+     * MODIFIED: Gets the count of fruit-bearing trees in the world.
+     *
+     * @return the number of fruit-bearing trees
+     */
+    public int getFruitTreeCount() {
+        int count = 0;
+        for (Tree tree : trees) {
+            if (tree.isFruitBearing()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
      * Gets the count of stones in the world.
      *
      * @return the number of stones
@@ -722,7 +802,14 @@ public class WorldObjectManager implements ITickable {
         StringBuilder stats = new StringBuilder();
         stats.append("World Resources:\n");
         stats.append("  Trees: ").append(trees.size()).append("/").append(MAX_TREES).append("\n");
+
+        // MODIFIED: Add fruit tree statistics
+        stats.append("  Fruit Trees: ").append(getFruitTreeCount()).append(" (")
+                .append(String.format("%.1f%%", (float)getFruitTreeCount() / Math.max(1, trees.size()) * 100))
+                .append(")\n");
+
         stats.append("  Stones: ").append(stones.size()).append("/").append(MAX_STONES);
+        stats.append(" (non-renewable)");
         return stats.toString();
     }
 }

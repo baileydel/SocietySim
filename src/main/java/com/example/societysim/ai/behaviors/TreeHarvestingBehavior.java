@@ -9,15 +9,13 @@ import com.example.societysim.tasks.TaskWithPriority;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 
 /**
  * A behavior that makes villagers harvest trees when they are ready.
  * This is a medium-priority behavior.
  */
 public class TreeHarvestingBehavior implements Behavior {
-    private static final int HARVEST_PRIORITY = 65; // Medium-high priority
-    private final Random random = new Random();
+    private static final int HARVEST_PRIORITY = 65;
 
     @Override
     public boolean shouldExecute(Entity entity) {

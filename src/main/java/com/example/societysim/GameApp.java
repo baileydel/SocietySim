@@ -565,60 +565,6 @@ public class GameApp implements GameEngine {
         return uiManager;
     }
 
-    /**
-     * Gets whether progress bars should be displayed.
-     *
-     * @return true if progress bars should be shown
-     */
-    public boolean shouldShowProgressBars() {
-        return showProgressBars;
-    }
-
-    /**
-     * Gets whether path rendering should be displayed.
-     *
-     * @return true if paths should be shown
-     */
-    public boolean shouldShowPaths() {
-        return showPaths;
-    }
-
-    /**
-     * Gets whether frustum culling is enabled.
-     *
-     * @return true if frustum culling is enabled
-     */
-    public boolean isFrustumCullingEnabled() {
-        return enableFrustumCulling;
-    }
-
-    /**
-     * Checks if the game is currently paused.
-     *
-     * @return true if game is paused
-     */
-    public boolean isPaused() {
-        return isPaused;
-    }
-
-    /**
-     * Gets the current speed multiplier (1-4).
-     *
-     * @return the speed multiplier
-     */
-    public int getSpeedMultiplier() {
-        return speedMultiplier;
-    }
-
-    /**
-     * Gets the actual speed factor based on the current multiplier.
-     *
-     * @return the actual speed factor (1, 2, 4, or 8)
-     */
-    public int getActualSpeedFactor() {
-        return SPEED_FACTORS[speedMultiplier - 1];
-    }
-
     // Main program entry point
     public static void main(String[] args) {
         new GameApp().run();

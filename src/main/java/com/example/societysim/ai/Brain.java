@@ -32,8 +32,6 @@ public class Brain {
 
     private final Set<Integer> hashSet = new HashSet<>();
 
-
-
     /**
      * Creates a new brain for the specified entity.
      *

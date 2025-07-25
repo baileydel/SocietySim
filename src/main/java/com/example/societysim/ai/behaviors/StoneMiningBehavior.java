@@ -16,8 +16,7 @@ import java.util.Random;
  * This is a medium-priority behavior.
  */
 public class StoneMiningBehavior implements Behavior {
-    private static final int MINING_PRIORITY = 90; // Medium priority
-    private final Random random = new Random();
+    private static final int MINING_PRIORITY = 80;
 
     @Override
     public boolean shouldExecute(Entity entity) {

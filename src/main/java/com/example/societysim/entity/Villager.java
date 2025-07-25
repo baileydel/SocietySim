@@ -17,6 +17,7 @@ import java.util.Random;
 /**
  * Villager entity: represents a person in the simulation.
  * Handles movement, tasks, jobs, and stats tracking.
+ * Updated to support hunger-based death.
  */
 public class Villager extends Entity {
     // Random number generator for movement
@@ -33,11 +34,12 @@ public class Villager extends Entity {
     private Task currentTask;
 
     // Stats tracking
-    private boolean alive = true;
     private int age = 0;
-    private double health = 100;
-    private double hunger = 0;
     private double happiness = 100;
+
+    // Hunger constants
+    private static final double VILLAGER_HUNGER_INCREASE_RATE = 0.02; // Villagers get hungry faster
+    private static final Vector4f DEAD_COLOR = new Vector4f(0.5f, 0.5f, 0.5f, 0.5f); // Gray color for dead villagers
 
     // Rendering properties
     private Vector4f progressBarBgColor = new Vector4f(0.5f, 0.5f, 0.5f, 0.8f); // Gray
@@ -118,6 +120,20 @@ public class Villager extends Entity {
 
         // Age the villager
         age++;
+
+        // Use villager-specific hunger rate instead of the base entity rate
+        increaseHunger(VILLAGER_HUNGER_INCREASE_RATE);
+
+        // Check for death by hunger - call the parent method to handle death
+        if (hunger >= 100) {
+            decreaseHappiness(1);
+            decreaseHealth(1);
+        }
+
+        if (health <= 0) {
+            die();
+            return;
+        }
 
         // Update appearance based on state
         updateAppearance();
@@ -221,33 +237,19 @@ public class Villager extends Entity {
      * @param calendar the calendar system for time tracking
      */
     private void updateStats(CalendarSystem calendar) {
-        // Increase hunger over time
-        hunger = Math.min(100, hunger + 0.01);
-
         // Decrease happiness over time, increased when needs are not met
         double happinessDecayRate = 0.005;
         if (hunger > 70) happinessDecayRate *= 1.5; // Hungrier = less happy
 
         happiness = Math.max(0, happiness - happinessDecayRate);
-
-        // Check for death conditions (not implemented)
-        // For now, just set a minimum health value
-        health = Math.max(30, health);
     }
 
     /**
      * Updates basic stats without time considerations.
      */
     private void updateBasicStats() {
-        // Increase hunger over time
-        hunger = Math.min(100, hunger + 0.01);
-
         // Decrease happiness over time
         happiness = Math.max(0, happiness - 0.005);
-
-        // Check for death conditions (not implemented)
-        // For now, just set a minimum health value
-        health = Math.max(30, health);
     }
 
     /**
@@ -292,6 +294,12 @@ public class Villager extends Entity {
      * Updates the villager's appearance based on current state (sleeping, role, etc.)
      */
     public void updateAppearance() {
+        // If dead, use a gray color
+        if (!alive) {
+            setColor(DEAD_COLOR);
+            return;
+        }
+
         // If sleeping, use a different color
         if (isSleeping()) {
             setColor(new Vector4f(0.5f, 0.5f, 0.7f, 1.0f)); // Blue-ish for sleeping
@@ -407,6 +415,27 @@ public class Villager extends Entity {
                 y <= building.getY() + building.getHeight();
     }
 
+    /**
+     * Make the villager die from hunger.
+     * Override the default die method to add villager-specific death logic.
+     */
+    @Override
+    public void die() {
+        if (!alive) return; // Already dead
+
+        alive = false;
+
+        // Cancel all tasks and behaviors
+        interruptTask();
+
+        // Log the death
+        System.out.println("Villager " + (currentJob != null ? getRole() : "")
+                + " died from hunger at age " + getAgeYears() + " years");
+
+        // Update appearance to show death
+        updateAppearance();
+    }
+
     @Override
     public Tooltip createTooltip(double mouseX, double mouseY) {
         Tooltip tooltip = new Tooltip((float) mouseX + 10, (float) mouseY);
@@ -414,6 +443,13 @@ public class Villager extends Entity {
         // Basic info
         tooltip.addLine("Villager");
         tooltip.addLine("Role: " + getRole());
+
+        // Show death status if applicable
+        if (!alive) {
+            tooltip.addLine("Status: Dead (Starved)");
+            tooltip.addLine(String.format("Age at death: %.1f years", getAgeYears()));
+            return tooltip;
+        }
 
         // Get current task (prioritizing brain task over legacy task)
         Task currentTask = brain.getCurrentTask();
@@ -476,15 +512,6 @@ public class Villager extends Entity {
         return distance <= size / 2;
     }
 
-    /**
-     * Reduces the villager's hunger by the specified amount.
-     *
-     * @param amount the amount to reduce hunger by
-     */
-    public void reduceHunger(double amount) {
-        hunger = Math.max(0, hunger - amount);
-    }
-
     // Override IRenderable methods to provide villager-specific implementations
 
     @Override
@@ -501,6 +528,10 @@ public class Villager extends Entity {
 
     @Override
     public Vector4f getColor(boolean isSelected) {
+        if (!alive) {
+            return DEAD_COLOR; // Always show dead color if not alive
+        }
+
         if (isSelected) {
             return new Vector4f(0.0f, 1.0f, 1.0f, 1.0f); // Cyan for selection
         }
@@ -528,6 +559,9 @@ public class Villager extends Entity {
     public void customRender(WorldRenderer renderer, boolean isSelected) {
         // Call the base implementation first
         super.customRender(renderer, isSelected);
+
+        // Skip path rendering if dead
+        if (!alive) return;
 
         // Render movement path if enabled
         renderPath(renderer, isSelected);
@@ -688,17 +722,6 @@ public class Villager extends Entity {
         return age / 525600.0; // Minutes in a year (365 days * 24 hours * 60 minutes)
     }
 
-    public boolean isAlive() {
-        return alive;
-    }
-
-    public double getHealth() {
-        return health;
-    }
-
-    public double getHunger() {
-        return hunger;
-    }
 
     public double getHappiness() {
         return happiness;

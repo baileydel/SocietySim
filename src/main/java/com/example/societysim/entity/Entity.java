@@ -35,6 +35,21 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
     // AI brain
     protected Brain brain;
 
+    // Health and hunger management
+    protected boolean alive = true;
+    protected double health = 100.0;      // Health (0-100)
+    protected double hunger = 0.0;        // 0-100, higher = more hungry
+
+    // Constants for health and hunger
+    protected static final double MAX_HEALTH = 100.0;
+    protected static final double MAX_HUNGER = 100.0;
+    protected static final double HUNGER_INCREASE_RATE = 0.01;   // Base hunger increase per tick
+
+    // Hunger thresholds for health effects
+    protected static final double HUNGER_HEALTH_THRESHOLD = 70.0;  // Hunger level where health starts to decline
+    protected static final double HEALTH_DECLINE_RATE = 0.01;     // How quickly health declines due to hunger
+    protected static final double DEATH_HEALTH_THRESHOLD = 0.0;   // Health level where entity dies
+
     // History of past positions for rendering
     private final List<Vector2f> path = new ArrayList<>();
     private static final int MAX_PATH_POINTS = 100; // Limit path length for rendering efficiency
@@ -259,10 +274,83 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
      */
     @Override
     public void tick() {
+        // Don't process anything if not alive
+        if (!alive) return;
         // Update the brain first
         if (brain != null) {
             brain.update();
         }
+    }
+
+    /**
+     * Increases the entity's hunger by the specified amount.
+     *
+     * @param amount the amount to increase hunger by
+     */
+    public void increaseHunger(double amount) {
+        hunger = Math.min(MAX_HUNGER, hunger + amount);
+    }
+
+    /**
+     * Reduces the entity's hunger by the specified amount.
+     *
+     * @param amount the amount to reduce hunger by
+     */
+    public void reduceHunger(double amount) {
+        hunger = Math.max(0, hunger - amount);
+    }
+
+    /**
+     * Increases the entity's health by the specified amount.
+     *
+     * @param amount the amount to increase health by
+     */
+    public void increaseHealth(double amount) {
+        health = Math.min(MAX_HEALTH, health + amount);
+    }
+
+    /**
+     * Decreases the entity's health by the specified amount.
+     *
+     * @param amount the amount to decrease health by
+     */
+    public void decreaseHealth(double amount) {
+        health -= amount;
+    }
+
+    /**
+     * Makes the entity die.
+     */
+    public void die() {
+        alive = false;
+        System.out.println("Entity #" + id + " died from starvation!");
+    }
+
+    /**
+     * Checks if this entity is alive.
+     *
+     * @return true if the entity is alive, false if dead
+     */
+    public boolean isAlive() {
+        return alive;
+    }
+
+    /**
+     * Gets the current hunger level of this entity.
+     *
+     * @return the hunger level (0-100)
+     */
+    public double getHunger() {
+        return hunger;
+    }
+
+    /**
+     * Gets the current health level of this entity.
+     *
+     * @return the health level (0-100)
+     */
+    public double getHealth() {
+        return health;
     }
 
     /**
@@ -285,8 +373,19 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
     @Override
     public Tooltip createTooltip(double mouseX, double mouseY) {
         // Create a basic tooltip with entity ID
-        return new Tooltip((float) mouseX + 10, (float) mouseY)
+        Tooltip tooltip = new Tooltip((float) mouseX + 10, (float) mouseY)
                 .addLine("Entity #" + id);
+
+        // Add alive/dead status
+        if (!alive) {
+            tooltip.addLine("Status: Dead");
+        } else {
+            tooltip.addLine("Status: Alive");
+            tooltip.addLine(String.format("Health: %.0f%%", health));
+            tooltip.addLine(String.format("Hunger: %.0f%%", hunger));
+        }
+
+        return tooltip;
     }
 
     // IRenderable implementation

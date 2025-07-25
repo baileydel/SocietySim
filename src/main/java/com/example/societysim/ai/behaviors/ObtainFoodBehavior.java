@@ -20,8 +20,8 @@ import java.util.List;
  * and if that’s not possible, fall back to eating available food.
  */
 public class ObtainFoodBehavior implements Behavior {
-    private static final double HUNGER_THRESHOLD = 50.0;  // start seeking food at 50% hunger
-    private static final int    FOOD_PRIORITY    = 95;    // above sleeping (90) and other tasks
+    private static final double HUNGER_THRESHOLD = 50.0;
+    private static final int    FOOD_PRIORITY    = 95;
 
     @Override
     public boolean shouldExecute(Entity entity) {
@@ -34,7 +34,6 @@ public class ObtainFoodBehavior implements Behavior {
 
         Villager v = (Villager) entity;
         List<TaskWithPriority> tasks = new ArrayList<>();
-
 
         //Search for fooditem in inventory
         for (ItemStack stack : v.getInventory().getStacks()) {
