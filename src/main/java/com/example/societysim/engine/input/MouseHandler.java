@@ -2,6 +2,7 @@ package com.example.societysim.engine.input;
 
 import com.example.societysim.objects.Stone;
 import com.example.societysim.objects.Tree;
+import com.example.societysim.objects.Wall;
 import com.example.societysim.tasks.HarvestTreeTask;
 import com.example.societysim.tasks.MineStoneTask;
 import com.example.societysim.tasks.Task;
@@ -69,6 +70,9 @@ public class MouseHandler {
     
     // Alternative: Force all vertical scroll to be treated as pinch zoom (for testing)
     private boolean forceTrackpadZoomMode = false;
+    
+    // Wall placement mode
+    private boolean wallPlacementMode = false;
 
     // Click tracking for distinguishing between drag and click
     private double clickStartX = 0;
@@ -191,9 +195,13 @@ public class MouseHandler {
                 leftMousePressed = false;
 
                 // If this was a potential drag that never started actual dragging,
-                // it's a click - handle selection
+                // it's a click - handle selection or wall placement
                 if (potentialDrag && !cameraDragging) {
-                    handleLeftClick();
+                    if (wallPlacementMode) {
+                        handleWallPlacement();
+                    } else {
+                        handleLeftClick();
+                    }
                 }
 
                 // Reset drag state
@@ -450,6 +458,13 @@ public class MouseHandler {
             return;
         }
 
+        // Check for wall selection
+        Wall selectedWall = checkWallSelection(worldX, worldY);
+        if (selectedWall != null) {
+            uiManager.selectWall(selectedWall);
+            return;
+        }
+
         // Check for building selection
         Building selectedBuilding = checkBuildingSelection(worldX, worldY);
         if (selectedBuilding != null) {
@@ -619,6 +634,75 @@ public class MouseHandler {
     }
 
     /**
+     * Checks for wall selection at the given world coordinates.
+     *
+     * @param worldX the x-coordinate in world space
+     * @param worldY the y-coordinate in world space
+     * @return the selected wall, or null if none
+     */
+    private Wall checkWallSelection(float worldX, float worldY) {
+        return gameWorld.findWallAt(worldX, worldY);
+    }
+
+    /**
+     * Handles wall placement when in wall placement mode.
+     */
+    private void handleWallPlacement() {
+        // Convert screen coordinates to world coordinates
+        float worldX = camera.screenToWorldX((float) mouseX);
+        float worldY = camera.screenToWorldY((float) mouseY);
+
+        // Check if there's already something at this location
+        if (gameWorld.findWallAt(worldX, worldY) != null) {
+            System.out.println("Cannot place wall: another wall already exists at this location");
+            return;
+        }
+
+        // Snap to grid for better placement (optional)
+        float gridSize = 10.0f;
+        worldX = Math.round(worldX / gridSize) * gridSize;
+        worldY = Math.round(worldY / gridSize) * gridSize;
+
+        // Create and add new wall
+        Wall newWall = new Wall(worldX, worldY);
+        gameWorld.addWall(newWall);
+        
+        System.out.println("Wall placed at (" + worldX + ", " + worldY + ")");
+    }
+
+    /**
+     * Toggles wall placement mode.
+     */
+    public void toggleWallPlacementMode() {
+        wallPlacementMode = !wallPlacementMode;
+        System.out.println("Wall placement mode: " + (wallPlacementMode ? "ON" : "OFF"));
+        
+        // Reset selection when entering wall placement mode
+        if (wallPlacementMode) {
+            uiManager.resetSelection();
+        }
+    }
+
+    /**
+     * Gets whether wall placement mode is active.
+     *
+     * @return true if wall placement mode is active
+     */
+    public boolean isWallPlacementMode() {
+        return wallPlacementMode;
+    }
+
+    /**
+     * Sets wall placement mode.
+     *
+     * @param enabled true to enable wall placement mode
+     */
+    public void setWallPlacementMode(boolean enabled) {
+        wallPlacementMode = enabled;
+        System.out.println("Wall placement mode: " + (wallPlacementMode ? "ON" : "OFF"));
+    }
+
+    /**
      * Checks for village selection at the given world coordinates.
      *
      * @param worldX the x-coordinate in world space
@@ -680,6 +764,14 @@ public class MouseHandler {
             Stone stone = gameWorld.findStoneAt(worldX, worldY);
             if (stone != null) {
                 currentTooltip = stone.createTooltip((float) mouseX, (float) mouseY);
+            }
+        }
+
+        // Check for tooltips on walls if no other tooltip
+        if (currentTooltip == null) {
+            Wall wall = gameWorld.findWallAt(worldX, worldY);
+            if (wall != null) {
+                currentTooltip = wall.createTooltip((float) mouseX, (float) mouseY);
             }
         }
 

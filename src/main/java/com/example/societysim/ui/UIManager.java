@@ -3,6 +3,7 @@ package com.example.societysim.ui;
 import com.example.societysim.engine.CalendarSystem;
 import com.example.societysim.objects.Stone;
 import com.example.societysim.objects.Tree;
+import com.example.societysim.objects.Wall;
 import com.example.societysim.rendering.RenderUtils;
 import com.example.societysim.ui.components.Button;
 import com.example.societysim.world.GameWorld;
@@ -36,6 +37,7 @@ public class UIManager {
     private Building selectedBuilding = null;
     private Tree selectedTree = null;       // Added for tree selection
     private Stone selectedStone = null;     // Added for stone selection
+    private Wall selectedWall = null;       // Added for wall selection
 
     // Current tooltip
     private Tooltip currentTooltip = null;
@@ -245,6 +247,7 @@ public class UIManager {
         selectedVillage = null;
         selectedTree = null;     // Add tree reset
         selectedStone = null;    // Add stone reset
+        selectedWall = null;     // Add wall reset
     }
 
     /**
@@ -258,6 +261,7 @@ public class UIManager {
         selectedVillage = null;
         selectedTree = null;
         selectedStone = null;
+        selectedWall = null;
     }
 
     /**
@@ -271,6 +275,7 @@ public class UIManager {
         selectedVillage = null;
         selectedTree = null;
         selectedStone = null;
+        selectedWall = null;
     }
 
     /**
@@ -284,6 +289,7 @@ public class UIManager {
         selectedBuilding = null;
         selectedTree = null;
         selectedStone = null;
+        selectedWall = null;
     }
 
     /**
@@ -297,6 +303,7 @@ public class UIManager {
         selectedBuilding = null;
         selectedVillage = null;
         selectedStone = null;
+        selectedWall = null;
     }
 
     /**
@@ -310,6 +317,16 @@ public class UIManager {
         selectedBuilding = null;
         selectedVillage = null;
         selectedTree = null;
+        selectedWall = null;
+    }
+
+    public void selectWall(Wall wall) {
+        selectedWall = wall;
+        selectedVillager = null;
+        selectedBuilding = null;
+        selectedVillage = null;
+        selectedTree = null;
+        selectedStone = null;
     }
 
     // Getters
@@ -332,6 +349,10 @@ public class UIManager {
 
     public Stone getSelectedStone() {
         return selectedStone;
+    }
+
+    public Wall getSelectedWall() {
+        return selectedWall;
     }
 
     public boolean hasSelectedFarm() {

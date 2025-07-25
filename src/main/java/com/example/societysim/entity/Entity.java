@@ -11,6 +11,7 @@ import com.example.societysim.ui.Tooltip;
 import com.example.societysim.engine.Camera;
 import org.joml.Vector2f;
 import org.joml.Vector4f;
+import com.example.societysim.world.GameWorld;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +29,19 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
     // Basic movement
     protected float speed = 1.0f;
     protected float targetX, targetY;
+    
+    // Pathfinding
+    protected List<Vector2f> currentPath = new ArrayList<>();
+    protected int currentWaypointIndex = 0;
+    protected long lastPathCalculation = 0;
+    protected static final long PATH_RECALCULATION_INTERVAL = 2000; // 2 seconds
+    
+    // Stuck detection
+    protected Vector2f lastPosition = new Vector2f();
+    protected float stuckDistance = 2.0f; // Distance threshold for being considered stuck
+    protected long stuckStartTime = 0;
+    protected static final long STUCK_TIME_THRESHOLD = 3000; // 3 seconds
+    protected boolean isStuck = false;
 
     // Shared inventory for all entities
     protected final Inventory inventory = new Inventory();
@@ -141,6 +155,11 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
     public void moveTo(double tx, double ty) {
         this.targetX = (float) tx;
         this.targetY = (float) ty;
+        
+        // Clear current path and calculate new one
+        currentPath.clear();
+        currentWaypointIndex = 0;
+        calculatePath();
     }
 
     /** Configure movement speed per tick. */
@@ -150,21 +169,201 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
     public float getSpeed() { return speed; }
 
     /**
-     * Apply one tick of default movement toward target and record new position.
-     * Subclasses should call this within tick() to enable basic movement.
+     * Apply one tick of pathfinding-based movement toward target.
+     * Uses A* pathfinding to navigate around obstacles and includes stuck detection.
      */
     public void applyMovement() {
+        // Update stuck detection
+        updateStuckDetection();
+        
+        // Check if we need to recalculate path due to being stuck or time passing
+        if (shouldRecalculatePath()) {
+            calculatePath();
+        }
+        
+        // Follow the current path
+        if (!currentPath.isEmpty() && currentWaypointIndex < currentPath.size()) {
+            Vector2f currentWaypoint = currentPath.get(currentWaypointIndex);
+            moveTowardsWaypoint(currentWaypoint);
+        } else if (isNearTarget()) {
+            // We're close enough to the target, move directly
+            moveDirectlyToTarget();
+        } else {
+            // No path and not near target, try to calculate a new path
+            calculatePath();
+        }
+    }
+    
+    /**
+     * Moves towards a specific waypoint.
+     *
+     * @param waypoint the waypoint to move towards
+     */
+    private void moveTowardsWaypoint(Vector2f waypoint) {
+        float dx = waypoint.x - x;
+        float dy = waypoint.y - y;
+        float dist = (float) Math.hypot(dx, dy);
+        
+        if (dist <= speed * 1.5f) {
+            // Close enough to waypoint, move to next one
+            currentWaypointIndex++;
+            setPosition(waypoint.x, waypoint.y);
+        } else {
+            // Move towards waypoint
+            float newX = x + speed * dx / dist;
+            float newY = y + speed * dy / dist;
+            
+            // Use simple collision detection for waypoint movement
+            if (!hasWallCollision(newX, newY)) {
+                setPosition(newX, newY);
+            } else {
+                // If we hit an obstacle while following path, recalculate
+                markForPathRecalculation();
+            }
+        }
+    }
+    
+    /**
+     * Moves directly towards the target (used when very close or no path available).
+     */
+    private void moveDirectlyToTarget() {
         float dx = targetX - x;
         float dy = targetY - y;
         float dist = (float) Math.hypot(dx, dy);
-
+        
         if (dist <= speed) {
             setPosition(targetX, targetY);
         } else {
             float newX = x + speed * dx / dist;
             float newY = y + speed * dy / dist;
-            setPosition(newX, newY);
+            
+            if (!hasWallCollision(newX, newY)) {
+                setPosition(newX, newY);
+            } else {
+                // Hit obstacle, need to recalculate path
+                calculatePath();
+            }
         }
+    }
+    
+    /**
+     * Calculates a new path to the target using pathfinding.
+     * Subclasses should override getGameWorld() to provide access to pathfinding.
+     */
+    protected void calculatePath() {
+        GameWorld world = getGameWorld();
+        if (world == null) {
+            return; // No world access, fall back to direct movement
+        }
+        
+        List<Vector2f> newPath = world.findPath(x, y, targetX, targetY);
+        if (!newPath.isEmpty()) {
+            currentPath = newPath;
+            currentWaypointIndex = 0;
+            isStuck = false; // Reset stuck state when we find a path
+        }
+        
+        lastPathCalculation = System.currentTimeMillis();
+    }
+    
+    /**
+     * Updates stuck detection by checking if the entity has moved recently.
+     */
+    private void updateStuckDetection() {
+        float distanceMoved = (float) Math.hypot(x - lastPosition.x, y - lastPosition.y);
+        
+        if (distanceMoved < stuckDistance) {
+            if (stuckStartTime == 0) {
+                stuckStartTime = System.currentTimeMillis();
+            } else if (System.currentTimeMillis() - stuckStartTime > STUCK_TIME_THRESHOLD) {
+                isStuck = true;
+            }
+        } else {
+            // Entity moved, reset stuck detection
+            stuckStartTime = 0;
+            isStuck = false;
+            lastPosition.set(x, y);
+        }
+    }
+    
+    /**
+     * Checks if the path should be recalculated.
+     *
+     * @return true if path should be recalculated
+     */
+    private boolean shouldRecalculatePath() {
+        long currentTime = System.currentTimeMillis();
+        return isStuck || 
+               currentPath.isEmpty() || 
+               (currentTime - lastPathCalculation > PATH_RECALCULATION_INTERVAL);
+    }
+    
+    /**
+     * Marks the entity for path recalculation on the next movement update.
+     */
+    private void markForPathRecalculation() {
+        lastPathCalculation = 0; // Force recalculation
+    }
+    
+    /**
+     * Checks if the entity is near enough to the target to use direct movement.
+     *
+     * @return true if near the target
+     */
+    private boolean isNearTarget() {
+        float distanceToTarget = (float) Math.hypot(targetX - x, targetY - y);
+        return distanceToTarget <= speed * 3; // Within 3 movement steps
+    }
+    
+    /**
+     * Gets the game world for pathfinding access.
+     * Subclasses should override this to provide access to the game world.
+     *
+     * @return the game world, or null if not available
+     */
+    protected GameWorld getGameWorld() {
+        return null; // Default implementation - subclasses should override
+    }
+    
+    /**
+     * Gets the current pathfinding path for debugging/visualization.
+     *
+     * @return the current path as a list of waypoints
+     */
+    public List<Vector2f> getCurrentPath() {
+        return new ArrayList<>(currentPath);
+    }
+    
+    /**
+     * Gets the current waypoint index.
+     *
+     * @return the current waypoint index
+     */
+    public int getCurrentWaypointIndex() {
+        return currentWaypointIndex;
+    }
+    
+    /**
+     * Checks if the entity is currently stuck.
+     *
+     * @return true if the entity is stuck
+     */
+    public boolean isStuck() {
+        return isStuck;
+    }
+    
+    /**
+     * Checks if moving to the specified position would cause a wall collision.
+     * Subclasses should override this to provide access to the game world.
+     *
+     * @param newX the new x-coordinate
+     * @param newY the new y-coordinate
+     * @return true if there would be a collision
+     */
+    protected boolean hasWallCollision(float newX, float newY) {
+        // Default implementation: no collision detection
+        // Subclasses should override this
+        return false;
     }
 
     /**

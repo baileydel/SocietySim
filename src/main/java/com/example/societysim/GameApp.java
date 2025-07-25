@@ -183,6 +183,19 @@ public class GameApp implements GameEngine {
                                  (mouseHandler.isForceTrackpadZoomMode() ? "FORCED" : "AUTO") + ")");
             }
 
+            // Toggle wall placement mode with W key
+            if (key == GLFW_KEY_W && action == GLFW_PRESS && (mods & GLFW_MOD_SHIFT) != 0) {
+                mouseHandler.toggleWallPlacementMode();
+            }
+
+            // Show pathfinding statistics with F8 key
+            if (key == GLFW_KEY_F8 && action == GLFW_PRESS) {
+                if (gameWorld.getPathfindingService() != null) {
+                    System.out.println(gameWorld.getPathfindingService().getGridStatistics());
+                    gameWorld.getPathfindingService().forceGridUpdate();
+                }
+            }
+
             // Handle other key inputs
             inputHandler.handleKeyInput(window, key, scancode, action, mods);
         });
@@ -310,6 +323,8 @@ public class GameApp implements GameEngine {
         System.out.println("Press 'F5' to toggle world stats");
         System.out.println("Press 'F6' to toggle culling stats");
         System.out.println("Press 'F7' to toggle trackpad zoom mode (for testing pinch gestures)");
+        System.out.println("Press 'Shift+W' to toggle wall placement mode");
+        System.out.println("Press 'F8' to show pathfinding statistics and update grid");
     }
 
     /**
@@ -513,6 +528,9 @@ public class GameApp implements GameEngine {
         // Collect stones
         renderables.addAll(gameWorld.getStones());
 
+        // Collect walls
+        renderables.addAll(gameWorld.getWalls());
+
         // Collect buildings
         renderables.addAll(gameWorld.getAllBuildings());
 
@@ -540,6 +558,10 @@ public class GameApp implements GameEngine {
 
         if (uiManager.getSelectedStone() != null) {
             worldRenderer.selectObject(uiManager.getSelectedStone());
+        }
+
+        if (uiManager.getSelectedWall() != null) {
+            worldRenderer.selectObject(uiManager.getSelectedWall());
         }
 
         if (uiManager.getSelectedVillage() != null) {

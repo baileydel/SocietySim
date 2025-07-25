@@ -5,6 +5,9 @@ import com.example.societysim.ai.Brain;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.job.Job;
+import com.example.societysim.world.GameWorld;
+import org.joml.Vector2f;
+import java.util.List;
 import com.example.societysim.rendering.WorldRenderer;
 import com.example.societysim.tasks.LocationalTask;
 import com.example.societysim.tasks.Task;
@@ -563,11 +566,15 @@ public class Villager extends Entity {
         // Skip path rendering if dead
         if (!alive) return;
 
-        // Render movement path if enabled
-        renderPath(renderer, isSelected);
+        // Old path rendering removed - now using pathfinding routes
 
         // Render task progress bar if enabled
         renderTaskProgressBar(renderer, isSelected);
+        
+        // Render pathfinding route if selected
+        if (isSelected) {
+            renderPathfindingRoute(renderer);
+        }
     }
 
     /**
@@ -710,6 +717,22 @@ public class Villager extends Entity {
         return home;
     }
 
+    @Override
+    protected boolean hasWallCollision(float newX, float newY) {
+        // Get game world through home village
+        if (home != null && home.getGameWorld() != null) {
+            // Check collision with a small buffer around the villager
+            float size = 8.0f; // Villager collision size
+            return home.getGameWorld().hasWallCollision(newX - size/2, newY - size/2, size, size);
+        }
+        return false; // No collision if no world access
+    }
+
+    @Override
+    protected GameWorld getGameWorld() {
+        return (home != null) ? home.getGameWorld() : null;
+    }
+
     public float getSizeF() {
         return size;
     }
@@ -733,5 +756,54 @@ public class Villager extends Entity {
 
     public Vector4f getProgressBarFillColor() {
         return progressBarFillColor;
+    }
+    
+    /**
+     * Renders the current pathfinding route for debugging.
+     *
+     * @param renderer the world renderer
+     */
+    private void renderPathfindingRoute(WorldRenderer renderer) {
+        List<Vector2f> path = getCurrentPath();
+        if (path.isEmpty()) {
+            return;
+        }
+        
+        // Color for pathfinding route (different from regular path)
+        Vector4f pathColor = isStuck() ? 
+            new Vector4f(1.0f, 0.0f, 0.0f, 0.8f) : // Red if stuck
+            new Vector4f(0.0f, 1.0f, 1.0f, 0.8f);  // Cyan for normal path
+        
+        // Draw lines between waypoints
+        Vector2f lastPoint = new Vector2f(x + size/2, y + size/2);
+        for (int i = getCurrentWaypointIndex(); i < path.size(); i++) {
+            Vector2f waypoint = path.get(i);
+            
+            // Draw line to this waypoint
+            renderer.renderLine(lastPoint.x, lastPoint.y, waypoint.x, waypoint.y, pathColor, 2.0f);
+            
+            // Draw small circle at waypoint
+            Vector4f waypointColor = (i == getCurrentWaypointIndex()) ?
+                new Vector4f(0.0f, 1.0f, 0.0f, 1.0f) : // Green for current waypoint
+                new Vector4f(1.0f, 1.0f, 0.0f, 1.0f);  // Yellow for future waypoints
+            
+            renderer.renderFilledCircle(waypoint.x, waypoint.y, 2.0f, 8, waypointColor);
+            
+            lastPoint = waypoint;
+        }
+        
+        // Draw final line to target if different from last waypoint
+        if (!path.isEmpty()) {
+            Vector2f lastWaypoint = path.get(path.size() - 1);
+            float distToTarget = (float) Math.hypot(targetX - lastWaypoint.x, targetY - lastWaypoint.y);
+            if (distToTarget > 5.0f) {
+                Vector4f targetColor = new Vector4f(1.0f, 0.5f, 0.0f, 0.8f); // Orange
+                renderer.renderLine(lastWaypoint.x, lastWaypoint.y, targetX, targetY, targetColor, 1.0f);
+            }
+        }
+        
+        // Draw target marker
+        Vector4f targetColor = new Vector4f(1.0f, 0.0f, 1.0f, 1.0f); // Magenta
+        renderer.renderFilledCircle(targetX, targetY, 4.0f, 12, targetColor);
     }
 }

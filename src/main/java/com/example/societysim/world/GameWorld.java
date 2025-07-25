@@ -11,6 +11,9 @@ import com.example.societysim.entity.Villager;
 import com.example.societysim.job.FarmerJob;
 import com.example.societysim.objects.Stone;
 import com.example.societysim.objects.Tree;
+import com.example.societysim.objects.Wall;
+import com.example.societysim.pathfinding.PathfindingService;
+import org.joml.Vector2f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,6 +27,7 @@ import java.util.stream.Collectors;
 public class GameWorld {
     private final List<Village> villages = new ArrayList<>();
     private final List<Villager> villagers = new ArrayList<>();
+    private final List<Wall> walls = new ArrayList<>();
     private SimulationEngine engine;
     private final Random random = new Random();
 
@@ -31,6 +35,9 @@ public class GameWorld {
 
     // Add WorldObjectManager for trees, stones, and other natural resources
     private WorldObjectManager worldObjectManager;
+    
+    // Pathfinding service for entity navigation
+    private PathfindingService pathfindingService;
 
     /**
      * Creates a new, empty game world.
@@ -63,6 +70,10 @@ public class GameWorld {
         // Initialize the world object manager
         worldObjectManager = new WorldObjectManager(this);
         worldObjectManager.initialize(engine);
+        
+        // Initialize pathfinding service
+        pathfindingService = new PathfindingService(this);
+        System.out.println("Pathfinding service initialized");
     }
 
     /**
@@ -280,5 +291,162 @@ public class GameWorld {
             }
         }
         return null;
+    }
+
+    /**
+     * Adds a wall to the game world.
+     *
+     * @param wall the wall to add
+     */
+    public void addWall(Wall wall) {
+        walls.add(wall);
+        // Update pathfinding grid when walls are added
+        if (pathfindingService != null) {
+            pathfindingService.forceGridUpdate();
+        }
+    }
+
+    /**
+     * Removes a wall from the game world.
+     *
+     * @param wall the wall to remove
+     */
+    public void removeWall(Wall wall) {
+        walls.remove(wall);
+        // Update pathfinding grid when walls are removed
+        if (pathfindingService != null) {
+            pathfindingService.forceGridUpdate();
+        }
+    }
+
+    /**
+     * Gets all walls in the world.
+     *
+     * @return a list of all walls in the world
+     */
+    public List<Wall> getWalls() {
+        return new ArrayList<>(walls);
+    }
+
+    /**
+     * Finds a wall at the specified position.
+     *
+     * @param x the x-coordinate
+     * @param y the y-coordinate
+     * @return the wall at the specified position, or null if none
+     */
+    public Wall findWallAt(float x, float y) {
+        for (Wall wall : walls) {
+            if (wall.isInside(x, y)) {
+                return wall;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Checks if there's a wall collision at the specified rectangle.
+     * Used for entity movement collision detection.
+     *
+     * @param x the x-coordinate
+     * @param y the y-coordinate
+     * @param width the width
+     * @param height the height
+     * @return true if there's a collision with any wall
+     */
+    public boolean hasWallCollision(float x, float y, float width, float height) {
+        for (Wall wall : walls) {
+            if (wall.intersects(x, y, width, height)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Gets the wall that collides with the specified rectangle.
+     *
+     * @param x the x-coordinate
+     * @param y the y-coordinate
+     * @param width the width
+     * @param height the height
+     * @return the colliding wall, or null if none
+     */
+    public Wall getCollidingWall(float x, float y, float width, float height) {
+        for (Wall wall : walls) {
+            if (wall.intersects(x, y, width, height)) {
+                return wall;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Finds a path from start to end coordinates using A* pathfinding.
+     *
+     * @param startX start world x-coordinate
+     * @param startY start world y-coordinate
+     * @param endX end world x-coordinate
+     * @param endY end world y-coordinate
+     * @return list of waypoints representing the path, or empty list if no path found
+     */
+    public List<Vector2f> findPath(float startX, float startY, float endX, float endY) {
+        if (pathfindingService != null) {
+            return pathfindingService.findPath(startX, startY, endX, endY);
+        }
+        return new ArrayList<>();
+    }
+
+    /**
+     * Checks if there's a direct path between two points (no obstacles).
+     *
+     * @param startX start world x-coordinate
+     * @param startY start world y-coordinate
+     * @param endX end world x-coordinate
+     * @param endY end world y-coordinate
+     * @return true if a direct path exists
+     */
+    public boolean hasDirectPath(float startX, float startY, float endX, float endY) {
+        if (pathfindingService != null) {
+            return pathfindingService.hasDirectPath(startX, startY, endX, endY);
+        }
+        return true; // Assume clear path if no pathfinding service
+    }
+
+    /**
+     * Checks if a world position is walkable according to pathfinding.
+     *
+     * @param worldX the world x-coordinate
+     * @param worldY the world y-coordinate
+     * @return true if the position is walkable
+     */
+    public boolean isPositionWalkable(float worldX, float worldY) {
+        if (pathfindingService != null) {
+            return pathfindingService.isWalkable(worldX, worldY);
+        }
+        return !hasWallCollision(worldX, worldY, 1, 1); // Fallback to wall collision check
+    }
+
+    /**
+     * Finds the nearest walkable position to the given coordinates.
+     *
+     * @param worldX the world x-coordinate
+     * @param worldY the world y-coordinate
+     * @return the nearest walkable position, or null if none found nearby
+     */
+    public Vector2f findNearestWalkablePosition(float worldX, float worldY) {
+        if (pathfindingService != null) {
+            return pathfindingService.findNearestWalkablePosition(worldX, worldY);
+        }
+        return new Vector2f(worldX, worldY); // Fallback to original position
+    }
+
+    /**
+     * Gets the pathfinding service for advanced pathfinding operations.
+     *
+     * @return the pathfinding service, or null if not initialized
+     */
+    public PathfindingService getPathfindingService() {
+        return pathfindingService;
     }
 }
