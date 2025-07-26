@@ -38,6 +38,7 @@ public class FarmingBehavior implements Behavior {
         if (!(entity instanceof Villager)) return tasks;
         Villager villager = (Villager) entity;
 
+        /*
         // Aggressive: first harvest any ready crops
         for (Building b : villager.getHome().getBuildings()) {
             if (b instanceof Farm) {
@@ -51,6 +52,7 @@ public class FarmingBehavior implements Behavior {
                 }
             }
         }
+
 
         // Aggressive: then plant if possible
         for (Building b : villager.getHome().getBuildings()) {
@@ -69,6 +71,7 @@ public class FarmingBehavior implements Behavior {
                 }
             }
         }
+
 
         // Normal: harvest all ready crops
         for (Building b : villager.getHome().getBuildings()) {
@@ -95,7 +98,7 @@ public class FarmingBehavior implements Behavior {
                 }
             }
         }
-
+     */
         return tasks;
     }
 

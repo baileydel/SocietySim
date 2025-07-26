@@ -59,6 +59,7 @@ public class ObtainFoodBehavior implements Behavior {
         // if they have ≥3 wheat, try to cook (reuse CookingTask logic)
         int wheatCount = v.getInventory().getCount(new WheatPlantable().getProduceItem());
         if (wheatCount >= 3) {
+                 /*
             for (Building b : v.getHome().getBuildings()) {
                 if (!(b instanceof Farm)) {
                     try {
@@ -68,6 +69,7 @@ public class ObtainFoodBehavior implements Behavior {
                     } catch (Exception ignored) { }
                 }
             }
+                 */
         }
 
         return tasks;

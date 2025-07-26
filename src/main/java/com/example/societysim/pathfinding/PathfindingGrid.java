@@ -76,11 +76,8 @@ public class PathfindingGrid {
             markAreaAsNonWalkable(wall.getX(), wall.getY(), wall.getWidth(), wall.getHeight());
         });
         
-        // Mark cells occupied by buildings as non-walkable
-        gameWorld.getAllBuildings().forEach(building -> {
-            markAreaAsNonWalkable(building.getX(), building.getY(), 
-                                building.getWidth(), building.getHeight());
-        });
+        // Buildings are now walkable - villagers can enter houses, villages, etc.
+        // Only walls block movement
     }
     
     /**
@@ -186,18 +183,7 @@ public class PathfindingGrid {
         return neighbors;
     }
     
-    /**
-     * Checks if a world position is walkable.
-     *
-     * @param worldX the world x-coordinate
-     * @param worldY the world y-coordinate
-     * @return true if the position is walkable
-     */
-    public boolean isWalkable(float worldX, float worldY) {
-        PathNode node = getNode(worldToGridX(worldX), worldToGridY(worldY));
-        return node != null && node.walkable;
-    }
-    
+
     /**
      * Finds the nearest walkable node to the given world coordinates.
      *
@@ -234,6 +220,36 @@ public class PathfindingGrid {
         }
         
         return null; // No walkable node found
+    }
+    
+    /**
+     * Checks if the given grid coordinates are valid (within grid bounds).
+     *
+     * @param gridX the grid x-coordinate
+     * @param gridY the grid y-coordinate
+     * @return true if the coordinates are valid
+     */
+    public boolean isValidGridCoordinate(int gridX, int gridY) {
+        return gridX >= 0 && gridX < gridWidth && gridY >= 0 && gridY < gridHeight;
+    }
+    
+    /**
+     * Checks if a world position is walkable.
+     *
+     * @param worldX the world x-coordinate
+     * @param worldY the world y-coordinate
+     * @return true if the position is walkable
+     */
+    public boolean isWalkable(float worldX, float worldY) {
+        int gridX = worldToGridX(worldX);
+        int gridY = worldToGridY(worldY);
+
+        if (!isValidGridCoordinate(gridX, gridY)) {
+            return false; // Out of bounds positions are not walkable
+        }
+
+        PathNode node = getNode(gridX, gridY);
+        return node != null && node.walkable;
     }
     
     // Getters

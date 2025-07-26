@@ -44,40 +44,61 @@ public class AStarPathfinder {
      * @return list of world coordinates representing the path, or empty list if no path found
      */
     public List<Vector2f> findPath(int startGridX, int startGridY, int endGridX, int endGridY) {
+        // Check if coordinates are within grid bounds
+        if (!grid.isValidGridCoordinate(startGridX, startGridY) || 
+            !grid.isValidGridCoordinate(endGridX, endGridY)) {
+            System.out.println("A* pathfinding: Invalid grid coordinates - start(" + startGridX + "," + startGridY + 
+                             ") end(" + endGridX + "," + endGridY + ") grid bounds(" + 
+                             grid.getGridWidth() + "x" + grid.getGridHeight() + ")");
+            return new ArrayList<>();
+        }
+        
         PathNode startNode = grid.getNode(startGridX, startGridY);
         PathNode endNode = grid.getNode(endGridX, endGridY);
         
-        // Check if start and end nodes are valid and walkable
+        // Check if start and end nodes are valid
         if (startNode == null || endNode == null) {
+            System.out.println("A* pathfinding: Null nodes - start: " + (startNode != null) + ", end: " + (endNode != null));
             return new ArrayList<>(); // Invalid coordinates
         }
         
         // If start is not walkable, try to find a nearby walkable node
         if (!startNode.walkable) {
+            PathNode originalStart = startNode;
             startNode = grid.findNearestWalkableNode(
                 grid.gridToWorldX(startGridX), 
                 grid.gridToWorldY(startGridY), 
                 5
             );
             if (startNode == null) {
+                System.out.println("A* pathfinding: No walkable start node found near (" + 
+                                 grid.gridToWorldX(originalStart.x) + "," + grid.gridToWorldY(originalStart.y) + ")");
                 return new ArrayList<>(); // No walkable start found
             }
+            System.out.println("A* pathfinding: Using alternative start node at (" + 
+                             grid.gridToWorldX(startNode.x) + "," + grid.gridToWorldY(startNode.y) + ")");
         }
         
         // If end is not walkable, try to find a nearby walkable node
         if (!endNode.walkable) {
+            PathNode originalEnd = endNode;
             endNode = grid.findNearestWalkableNode(
                 grid.gridToWorldX(endGridX), 
                 grid.gridToWorldY(endGridY), 
                 5
             );
             if (endNode == null) {
+                System.out.println("A* pathfinding: No walkable end node found near (" + 
+                                 grid.gridToWorldX(originalEnd.x) + "," + grid.gridToWorldY(originalEnd.y) + ")");
                 return new ArrayList<>(); // No walkable end found
             }
+            System.out.println("A* pathfinding: Using alternative end node at (" + 
+                             grid.gridToWorldX(endNode.x) + "," + grid.gridToWorldY(endNode.y) + ")");
         }
         
         // If start and end are the same, return empty path
         if (startNode.equals(endNode)) {
+            System.out.println("A* pathfinding: Start and end nodes are the same");
             return new ArrayList<>();
         }
         
@@ -260,6 +281,19 @@ public class AStarPathfinder {
     }
     
     /**
+     * Checks if there's a direct path between two points (no obstacles).
+     *
+     * @param startX start world x-coordinate
+     * @param startY start world y-coordinate
+     * @param endX end world x-coordinate
+     * @param endY end world y-coordinate
+     * @return true if a direct path exists
+     */
+    public boolean hasDirectPath(float startX, float startY, float endX, float endY) {
+        return hasLineOfSight(new Vector2f(startX, startY), new Vector2f(endX, endY));
+    }
+    
+    /**
      * Resets all nodes in the grid for a new search.
      */
     private void resetAllNodes() {
@@ -272,18 +306,5 @@ public class AStarPathfinder {
             }
         }
     }
-    
-    /**
-     * Checks if a direct path exists between two world coordinates.
-     * Useful for simple movement validation.
-     *
-     * @param startX start world x-coordinate
-     * @param startY start world y-coordinate
-     * @param endX end world x-coordinate
-     * @param endY end world y-coordinate
-     * @return true if a direct path exists
-     */
-    public boolean hasDirectPath(float startX, float startY, float endX, float endY) {
-        return hasLineOfSight(new Vector2f(startX, startY), new Vector2f(endX, endY));
-    }
+
 }

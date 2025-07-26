@@ -1,16 +1,20 @@
 package com.example.societysim.buildings;
 
+import com.example.societysim.engine.ITickable;
 import com.example.societysim.items.IPlantable;
 import com.example.societysim.items.ItemStack;
+import com.example.societysim.rendering.IRenderable;
+import com.example.societysim.rendering.WorldRenderer;
 import com.example.societysim.ui.Tooltip;
+import com.example.societysim.world.Area;
 import org.joml.Vector4f;
 
 /**
  * A farm where you must plant seeds; seedlings take GROW_DURATION
  * ticks to mature into produce, which you then harvest.
- * Updated for OpenGL rendering compatibility.
+ * Now extends Area to allow containing other buildings.
  */
-public class Farm extends Building {
+public class Farm extends Area implements ITickable, IRenderable {
     private final IPlantable cropType;
     private int plantedBatches = 0;
     private int growProgress = 0;
@@ -41,7 +45,7 @@ public class Farm extends Building {
      * @param cropType the type of crop to grow
      */
     public Farm(double x, double y, double width, double height, IPlantable cropType) {
-        super("Farm", x, y, width, height);
+        super("Farm", (float) x, (float) y, (float) width, (float) height);
         this.cropType = cropType;
 
         // Set initial color based on farm state
@@ -50,15 +54,11 @@ public class Farm extends Building {
 
     /**
      * Updates the farm's color based on its current state.
+     * Color is now handled in getColor() method for rendering.
      */
     private void updateColor() {
-        if (hasProduceReady()) {
-            setColor(readyToHarvestColor);
-        } else if (isGrowing()) {
-            setColor(growingColor);
-        } else {
-            setColor(readyToPlantColor);
-        }
+        // Color is now dynamically determined in getColor() method
+        // This method kept for compatibility but no longer needed
     }
 
     public IPlantable getCropType() {
@@ -110,7 +110,6 @@ public class Farm extends Building {
         return true;
     }
 
-    @Override
     public Tooltip createTooltip(float mouseX, float mouseY) {
         Tooltip tooltip = new Tooltip(mouseX + 10, mouseY);
 
@@ -270,5 +269,78 @@ public class Farm extends Building {
      */
     public int[] getLastHarvestInfo() {
         return new int[] { lastHarvestAmount, lastHarvestTick };
+    }
+
+    // IRenderable implementation
+
+    @Override
+    public float[] getVertices() {
+        // Simple quad vertices (relative to origin)
+        return new float[] {
+                0, 0, 0,                    // Top-left
+                getWidth(), 0, 0,           // Top-right
+                getWidth(), getHeight(), 0, // Bottom-right
+                0, getHeight(), 0           // Bottom-left
+        };
+    }
+
+    @Override
+    public int[] getIndices() {
+        // Two triangles forming a quad
+        return new int[] {
+                0, 1, 2,  // First triangle
+                0, 2, 3   // Second triangle
+        };
+    }
+
+    @Override
+    public Vector4f getColor(boolean isSelected) {
+        if (isSelected) {
+            return new Vector4f(0.0f, 1.0f, 1.0f, 1.0f); // Cyan for selected
+        }
+        
+        // Return current state color
+        if (hasProduceReady()) {
+            return readyToHarvestColor;
+        } else if (isGrowing()) {
+            return growingColor;
+        } else {
+            return readyToPlantColor;
+        }
+    }
+
+    @Override
+    public float[] getPosition() {
+        return new float[] {getX(), getY(), 0.0f};
+    }
+
+    @Override
+    public float[] getSize() {
+        return new float[] {getWidth(), getHeight(), 0.0f};
+    }
+
+    @Override
+    public RenderableType getType() {
+        return RenderableType.BUILDING;
+    }
+
+    @Override
+    public void customRender(WorldRenderer renderer, boolean isSelected) {
+        // Add a border for selected farms
+        if (isSelected) {
+            Vector4f borderColor = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f); // White
+            renderer.renderOutline(getX(), getY(), getWidth(), getHeight(), borderColor, 2.0f);
+        }
+    }
+
+    /**
+     * Checks if a point is inside this farm (for compatibility).
+     *
+     * @param worldX the x-coordinate in world space
+     * @param worldY the y-coordinate in world space
+     * @return true if the point is inside the farm
+     */
+    public boolean isInside(float worldX, float worldY) {
+        return contains(worldX, worldY);
     }
 }

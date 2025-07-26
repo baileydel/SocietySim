@@ -424,8 +424,8 @@ public class RenderUtils {
             return;
         }
 
-        // We need at least 3 segments
-        segments = Math.max(3, segments);
+        // We need at least 8 segments for a proper circle
+        segments = Math.max(8, segments);
 
         // Calculate vertices for a circle
         float[] vertices = new float[segments * 2 * 7]; // x,y,z,r,g,b,a per vertex, 2 vertices per segment
@@ -514,8 +514,8 @@ public class RenderUtils {
             return;
         }
 
-        // We need at least 3 segments
-        segments = Math.max(3, segments);
+        // We need at least 8 segments for a proper circle
+        segments = Math.max(8, segments);
 
         // Calculate vertices for a filled circle (triangle fan)
         float[] vertices = new float[segments * 3 * 7]; // x,y,z,r,g,b,a per vertex, 3 vertices per triangle

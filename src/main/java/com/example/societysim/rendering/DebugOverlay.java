@@ -1,11 +1,15 @@
 package com.example.societysim.rendering;
 
+import com.example.societysim.pathfinding.PathfindingGrid;
 import com.example.societysim.world.GameWorld;
 import org.joml.Vector4f;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.List;
+
+import static com.example.societysim.entity.Villager.STAT_DANGER_COLOR;
+import static com.example.societysim.entity.Villager.STAT_GOOD_COLOR;
 
 /**
  * Displays debug information as an overlay.
@@ -106,6 +110,16 @@ public class DebugOverlay {
      * @param fps current frames per second
      * @param tps current ticks per second
      */
+    
+    /**
+     * Renders the debug overlay with performance and system information.
+     *
+     * @param textRenderer text renderer for drawing text
+     * @param windowWidth window width for positioning
+     * @param windowHeight window height for positioning
+     * @param fps current frames per second
+     * @param tps current ticks per second
+     */
     public void render(TextRenderer textRenderer, int windowWidth, int windowHeight, double fps, double tps) {
         if (!showDebugInfo) return;
 
@@ -132,6 +146,7 @@ public class DebugOverlay {
         if (showWorldStats) {
             y = renderWorldStats(textRenderer, LEFT_MARGIN, y + LINE_HEIGHT * 2);
         }
+        
     }
 
     /**
@@ -250,6 +265,7 @@ public class DebugOverlay {
 
         return y;
     }
+    
 
     /**
      * Formats type names for display.
@@ -299,39 +315,4 @@ public class DebugOverlay {
         return showCullingStats;
     }
 
-    /**
-     * Gets whether debug info is currently displayed.
-     *
-     * @return true if debug info is showing
-     */
-    public boolean isShowingDebugInfo() {
-        return showDebugInfo;
-    }
-
-    /**
-     * Gets whether detailed rendering stats are shown.
-     *
-     * @return true if detailed rendering stats are showing
-     */
-    public boolean isShowingRenderingDetails() {
-        return showRenderingDetails;
-    }
-
-    /**
-     * Gets whether world stats are shown.
-     *
-     * @return true if world stats are showing
-     */
-    public boolean isShowingWorldStats() {
-        return showWorldStats;
-    }
-
-    /**
-     * Gets whether culling stats are shown.
-     *
-     * @return true if culling stats are showing
-     */
-    public boolean isShowingCullingStats() {
-        return showCullingStats;
-    }
 }

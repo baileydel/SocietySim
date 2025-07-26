@@ -19,6 +19,7 @@ import com.example.societysim.ui.UIManager;
 import java.util.List;
 
 import static org.lwjgl.glfw.GLFW.*;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * Handles mouse input for the game with improved navigation controls.
@@ -91,7 +92,39 @@ public class MouseHandler {
         this.camera = camera;
         this.gameEngine = gameEngine;
         this.gameWorld = gameWorld;
-        this.uiManager = gameEngine.getUIManager();
+        this.uiManager = gameEngine.getUIManager(); // May be null initially
+    }
+    
+    /**
+     * Sets the UI manager after it's been created.
+     * 
+     * @param uiManager the UI manager to set
+     */
+    public void setUIManager(UIManager uiManager) {
+        this.uiManager = uiManager;
+    }
+
+    /**
+     * Sets up GLFW mouse callbacks for the specified window.
+     * This method should be called during window initialization.
+     *
+     * @param window the GLFW window handle
+     */
+    public void setupMouseCallbacks(long window) {
+        // Setup cursor position callback
+        glfwSetCursorPosCallback(window, (windowHandle, xpos, ypos) -> {
+            handleMouseMove(xpos, ypos);
+        });
+
+        // Setup mouse button callback
+        glfwSetMouseButtonCallback(window, (windowHandle, button, action, mods) -> {
+            handleMouseButton(button, action, mods);
+        });
+
+        // Setup scroll callback
+        glfwSetScrollCallback(window, (windowHandle, xoffset, yoffset) -> {
+            handleScroll(xoffset, yoffset);
+        });
     }
 
     /**
@@ -233,47 +266,53 @@ public class MouseHandler {
     }
 
     /**
-     * Handles mouse scroll events with enhanced trackpad gesture support.
-     * Supports both traditional scroll wheel and macOS trackpad gestures.
+     * Handles mouse scroll events with platform-specific behavior.
+     * - Mouse wheel on Windows/Linux: zoom in/out
+     * - Trackpad on macOS: pan up/down unless pinch gesture detected
      *
      * @param xoffset horizontal scroll amount (trackpad pan or horizontal scroll wheel)
      * @param yoffset vertical scroll amount (trackpad pan or vertical scroll wheel)
      */
     public void handleScroll(double xoffset, double yoffset) {
-        // Debug logging to understand gesture patterns
-        System.out.printf("Scroll: x=%.3f, y=%.3f, |x|=%.3f, |y|=%.3f%n", 
-                         xoffset, yoffset, Math.abs(xoffset), Math.abs(yoffset));
-        
-        // Detect trackpad gestures vs traditional scroll wheel
         boolean hasHorizontalMovement = Math.abs(xoffset) > 0.01;
         boolean hasVerticalMovement = Math.abs(yoffset) > 0.01;
-        
-        // NEW LOGIC: On trackpads, any finger movement (including pure vertical) should be PAN
-        // Only very specific patterns should be treated as ZOOM (pinch gestures)
-        
+
+        // Detect if we're on macOS by checking system property
+        String osName = System.getProperty("os.name").toLowerCase();
+        boolean isMacOS = osName.contains("mac") || osName.contains("darwin");
+
         if (forceTrackpadZoomMode) {
             // Force mode: treat all vertical movement as zoom (for testing)
             if (hasVerticalMovement) {
-                System.out.println("  -> FORCED: Trackpad PINCH ZOOM");
-                handleTrackpadZoom(yoffset);
+                handleTraditionalZoom(yoffset);
             }
             resetPinchDetection();
         }
-        else if (hasHorizontalMovement || hasVerticalMovement) {
-            // Check if this might be a pinch gesture (very aggressive detection required)
-            boolean isPinchGesture = detectPinchGesture(yoffset) && !hasHorizontalMovement;
-            
-            if (isPinchGesture) {
-                System.out.println("  -> Detected as: Trackpad PINCH ZOOM");
-                handleTrackpadZoom(yoffset);
+        else if (isMacOS) {
+            // macOS: Check for pinch gesture, otherwise treat as pan
+            if (hasHorizontalMovement || hasVerticalMovement) {
+                boolean isPinchGesture = detectPinchGesture(yoffset) && !hasHorizontalMovement;
+
+                if (isPinchGesture) {
+                    handleTrackpadZoom(yoffset);
+                } else {
+                    // Default on macOS: treat as pan (including pure vertical)
+                    handleTrackpadPan(xoffset, yoffset);
+                    resetPinchDetection();
+                }
             } else {
-                // Default: treat ALL trackpad movement as PAN (including pure vertical)
-                System.out.printf("  -> Detected as: Trackpad PAN (x=%.3f, y=%.3f)%n", xoffset, yoffset);
-                handleTrackpadPan(xoffset, yoffset);
                 resetPinchDetection();
             }
-        } else {
-            // No movement, reset detection state
+        }
+        else {
+            // Windows/Linux: Mouse wheel should zoom
+            if (hasVerticalMovement) {
+                handleTraditionalZoom(yoffset);
+            }
+            // Horizontal scroll can still pan on some mice
+            if (hasHorizontalMovement) {
+                handleTrackpadPan(xoffset, 0);
+            }
             resetPinchDetection();
         }
 
@@ -390,6 +429,9 @@ public class MouseHandler {
         selectionDragging = false;
         isDraggingEntity = false;
         camera.startDrag((float) mouseX, (float) mouseY);
+        
+        // Break away from villager following when user drags camera
+        uiManager.stopFollowing();
     }
 
     /**
@@ -470,12 +512,7 @@ public class MouseHandler {
         if (selectedBuilding != null) {
             uiManager.selectBuilding(selectedBuilding);
 
-            // If the building is a farm, assign farmers to work there
-            if (selectedBuilding instanceof Farm) {
-                // Farm-specific logic...
-            } else {
-                // Other building logic...
-            }
+
             return;
         }
 
@@ -508,9 +545,7 @@ public class MouseHandler {
 
         // Right-click on a selected farm toggles farm task mode
         Building selectedBuilding = uiManager.getSelectedBuilding();
-        if (selectedBuilding instanceof Farm) {
-            // Farm-specific logic...
-        }
+
 
         // Right-click on a selected tree could initiate a harvest task
         Tree selectedTree = uiManager.getSelectedTree();
@@ -801,8 +836,10 @@ public class MouseHandler {
             }
         }
 
-        // Update UI manager with new tooltip
-        uiManager.setCurrentTooltip(currentTooltip);
+        // Update UI manager with new tooltip (if UI manager exists)
+        if (uiManager != null) {
+            uiManager.setCurrentTooltip(currentTooltip);
+        }
     }
 
     /**

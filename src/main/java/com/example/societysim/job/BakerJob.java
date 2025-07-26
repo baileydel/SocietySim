@@ -11,6 +11,7 @@ import com.example.societysim.tasks.Task;
 import org.joml.Vector4f;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
@@ -68,19 +69,7 @@ public class BakerJob extends Job {
         
         // Find buildings suitable for baking (non-farm buildings)
         for (Building building : village.getBuildings()) {
-            if (!(building instanceof com.example.societysim.buildings.Farm)) {
-                // Check if villager has enough wheat for baking
-                Item wheat = new WheatPlantable().getProduceItem();
-                if (assignedVillager.getInventory().getCount(wheat) >= 3) {
-                    // Try to create a cooking task
-                    try {
-                        CookingTask cookingTask = new CookingTask(assignedVillager, building);
-                        tasks.add(cookingTask);
-                    } catch (Exception e) {
-                        // Can't create cooking task, skip
-                    }
-                }
-            }
+
         }
         
         return tasks;
@@ -133,9 +122,7 @@ public class BakerJob extends Job {
             // Find a non-farm building to visit
             List<Building> buildings = new ArrayList<>();
             for (Building building : village.getBuildings()) {
-                if (!(building instanceof com.example.societysim.buildings.Farm)) {
-                    buildings.add(building);
-                }
+
             }
             
             if (!buildings.isEmpty()) {
@@ -157,20 +144,10 @@ public class BakerJob extends Job {
 
     // Additional getters for baker-specific bonuses
     
-    public double getBakingSpeedBonus() {
-        return bakingSpeedBonus;
-    }
-    
-    public double getWheatEfficiencyBonus() {
-        return wheatEfficiencyBonus;
-    }
-    
-    public double getBreadQualityBonus() {
-        return breadQualityBonus;
-    }
+
 
     @Override
     public List<Behavior> getAllBehaviors() {
-        return List.of(new CookingBehavior());
+        return Arrays.asList(new CookingBehavior());
     }
 }

@@ -1,25 +1,26 @@
 package com.example.societysim.tasks;
 
-import com.example.societysim.buildings.Building;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
+import com.example.societysim.world.Area;
 
 /**
- * A Task that must be carried out inside a particular Building.
+ * A Task that must be carried out inside a particular Area.
  * Updated to work with any Entity type, not just Villager.
+ * Now uses Area instead of Building for more flexible location requirements.
  */
 public abstract class LocationalTask extends Task {
-    private final Building requiredAt;
+    private final Area requiredAt;
 
     /**
      * @param name       human‐readable name of task
      * @param duration   ticks required
-     * @param requiredAt the Building where this task runs (must be non‐null)
+     * @param requiredAt the Area where this task runs (must be non‐null)
      */
-    public LocationalTask(String name, int duration, Building requiredAt) {
+    public LocationalTask(String name, int duration, Area requiredAt) {
         super(name, duration);
         if (requiredAt == null) {
-            throw new IllegalArgumentException("LocationalTask requires a non‐null Building");
+            throw new IllegalArgumentException("LocationalTask requires a non‐null Area");
         }
         this.requiredAt = requiredAt;
     }
@@ -31,11 +32,9 @@ public abstract class LocationalTask extends Task {
 
     @Override
     public boolean isAtRequiredLocation(Entity entity) {
-        double x = entity.getX(), y = entity.getY();
-        return x >= requiredAt.getX()
-                && x <= requiredAt.getX() + requiredAt.getWidth()
-                && y >= requiredAt.getY()
-                && y <= requiredAt.getY() + requiredAt.getHeight();
+        float x = (float) entity.getX();
+        float y = (float) entity.getY();
+        return requiredAt.contains(x, y);
     }
 
     @Override
@@ -47,9 +46,9 @@ public abstract class LocationalTask extends Task {
             // If entity has movement capabilities, try to move toward the required location
             if (entity instanceof Villager) {
                 Villager villager = (Villager) entity;
-                // Move toward the center of the building
-                double targetX = requiredAt.getX() + requiredAt.getWidth() / 2;
-                double targetY = requiredAt.getY() + requiredAt.getHeight() / 2;
+                // Move toward the center of the area
+                double targetX = requiredAt.getX() + requiredAt.getWidth() / 2.0;
+                double targetY = requiredAt.getY() + requiredAt.getHeight() / 2.0;
                 villager.moveTo(targetX, targetY);
 
                 villager.applyMovement();
@@ -58,11 +57,21 @@ public abstract class LocationalTask extends Task {
     }
 
     /**
-     * Gets the building where this task must be performed.
+     * Gets the area where this task must be performed.
      *
-     * @return the required building
+     * @return the required area
      */
-    public Building getRequiredBuilding() {
+    public Area getRequiredArea() {
+        return requiredAt;
+    }
+
+    /**
+     * Gets the building where this task must be performed.
+     * @deprecated Use getRequiredArea() instead for more flexible area types
+     * @return the required area (may not be a Building)
+     */
+    @Deprecated
+    public Area getRequiredBuilding() {
         return requiredAt;
     }
 }

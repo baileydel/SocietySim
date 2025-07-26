@@ -1,20 +1,24 @@
 package com.example.societysim.entity;
 
 import com.example.societysim.ai.Behavior;
-import com.example.societysim.ai.Brain;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Village;
+import com.example.societysim.engine.CalendarSystem;
 import com.example.societysim.job.Job;
-import com.example.societysim.world.GameWorld;
-import org.joml.Vector2f;
-import java.util.List;
+import com.example.societysim.rendering.Texture;
+import com.example.societysim.rendering.TextureManager;
 import com.example.societysim.rendering.WorldRenderer;
 import com.example.societysim.tasks.LocationalTask;
 import com.example.societysim.tasks.Task;
+import com.example.societysim.tasks.WanderTask;
 import com.example.societysim.ui.Tooltip;
-import com.example.societysim.engine.CalendarSystem;
+import com.example.societysim.ui.components.ProgressBar;
+import com.example.societysim.world.Area;
+import com.example.societysim.world.GameWorld;
+import org.joml.Vector2f;
 import org.joml.Vector4f;
 
+import java.util.List;
 import java.util.Random;
 
 /**
@@ -47,10 +51,16 @@ public class Villager extends Entity {
     // Rendering properties
     private Vector4f progressBarBgColor = new Vector4f(0.5f, 0.5f, 0.5f, 0.8f); // Gray
     private Vector4f progressBarFillColor = new Vector4f(0.0f, 0.8f, 0.0f, 0.8f); // Green
+    private ProgressBar taskProgressBar;
 
-    private static final Vector4f STAT_GOOD_COLOR = new Vector4f(0.0f, 0.8f, 0.0f, 1.0f);
-    private static final Vector4f STAT_WARNING_COLOR = new Vector4f(0.8f, 0.8f, 0.0f, 1.0f);
-    private static final Vector4f STAT_DANGER_COLOR = new Vector4f(0.8f, 0.0f, 0.0f, 1.0f);
+    public static final Vector4f STAT_GOOD_COLOR = new Vector4f(0.0f, 0.8f, 0.0f, 1.0f);
+    public static final Vector4f STAT_WARNING_COLOR = new Vector4f(0.8f, 0.8f, 0.0f, 1.0f);
+    public static final Vector4f STAT_DANGER_COLOR = new Vector4f(0.8f, 0.0f, 0.0f, 1.0f);
+    
+    // Texture support
+    private static Texture villagerTexture = null;
+    private static final String VILLAGER_TEXTURE_PATH = "src/main/resources/textures/villager.png";
+    private boolean useTexture = true;
 
     /**
      * Creates a new villager in the specified village.
@@ -73,6 +83,38 @@ public class Villager extends Entity {
 
         // Set default appearance based on role
         updateAppearance();
+        
+        // Note: Villager texture is loaded during rendering system initialization
+        // to ensure OpenGL context exists when creating textures
+        
+        // Initialize progress bar
+        initializeProgressBar();
+    }
+    
+    /**
+     * Initializes the task progress bar component.
+     */
+    private void initializeProgressBar() {
+        taskProgressBar = new ProgressBar(
+            x, y - 5.0f, 
+            size, 3.0f,
+            progressBarBgColor, progressBarFillColor
+        );
+    }
+    
+    /**
+     * Loads the villager texture (shared among all villagers).
+     * Should be called during initialization, not during rendering.
+     */
+    public static void loadVillagerTexture() {
+        if (villagerTexture == null) {
+            villagerTexture = TextureManager.getInstance().loadTexture(VILLAGER_TEXTURE_PATH);
+            if (villagerTexture != null) {
+                System.out.println("Loaded villager texture: " + VILLAGER_TEXTURE_PATH);
+            } else {
+                System.out.println("Failed to load villager texture: " + VILLAGER_TEXTURE_PATH + " - using colored rendering");
+            }
+        }
     }
 
     /**
@@ -164,17 +206,13 @@ public class Villager extends Entity {
         else if (brainTask == null && currentTask == null) {
             // Continue movement to target if we're not there yet
             float distance = (float) Math.hypot(targetX - x, targetY - y);
-            if (distance > 0.1f) {
+            if (distance > 0.01f) {
                 applyMovement();
             }
-            // If we've reached our target and have no task, the brain will eventually
-            // generate a new WanderTask through the WanderBehavior
+
         }
 
-        // Process current job (legacy support)
-        if (currentJob != null) {
-            currentJob.tick();
-        }
+
 
         // Get the calendar from the village
         CalendarSystem calendar = null;
@@ -464,12 +502,25 @@ public class Villager extends Entity {
             tooltip.addLine("Task: " + currentTask.getName());
             tooltip.addLine(String.format("Progress: %.1f%%", currentTask.getProgressFraction() * 100));
 
-            // Location task status
+            // Location task status with destination info
             if (currentTask.hasRequiredLocation()) {
                 if (currentTask.isAtRequiredLocation(this)) {
                     tooltip.addLine("At required location");
                 } else {
                     tooltip.addLine("Moving to required location");
+                    
+                    // Show destination details
+                    if (currentTask instanceof LocationalTask) {
+                        LocationalTask locTask = (LocationalTask) currentTask;
+                        Area building = locTask.getRequiredBuilding();
+                        if (building != null) {
+                            String buildingType = building.getClass().getSimpleName();
+                            tooltip.addLine(String.format("Destination: %s at (%.0f, %.0f)", 
+                                buildingType, targetX, targetY));
+                        }
+                    } else {
+                        tooltip.addLine(String.format("Destination: (%.0f, %.0f)", targetX, targetY));
+                    }
                 }
             }
         }
@@ -519,14 +570,14 @@ public class Villager extends Entity {
 
     @Override
     public float[] getVertices() {
-        // Simple quad for villager
-        float s = size; // The villager's size
-        return new float[] {
-                0, 0, 0,           // Top-left
-                s, 0, 0,           // Top-right
-                s, s, 0,           // Bottom-right
-                0, s, 0            // Bottom-left
-        };
+        // Return empty vertices to prevent batch rendering - villagers use custom texture rendering
+        return new float[0];
+    }
+
+    @Override
+    public int[] getIndices() {
+        // Return empty indices to prevent batch rendering - villagers use custom texture rendering
+        return new int[0];
     }
 
     @Override
@@ -560,7 +611,10 @@ public class Villager extends Entity {
 
     @Override
     public void customRender(WorldRenderer renderer, boolean isSelected) {
-        // Call the base implementation first
+        // Render textured villager sprite if texture is available
+        renderVillagerSprite(renderer, isSelected);
+        
+        // Call the base implementation for selection outline
         super.customRender(renderer, isSelected);
 
         // Skip path rendering if dead
@@ -574,51 +628,33 @@ public class Villager extends Entity {
             renderPathfindingRoute(renderer);
         }
     }
-
-
+    
     /**
-     * Renders the path from a villager to its required task location.
-     *
-     * @param renderer the renderer
-     * @param task the task with a required location
+     * Renders the villager sprite using texture if available, otherwise colored rectangle.
+     * 
+     * @param renderer the world renderer
      * @param isSelected whether the villager is selected
      */
-    private void renderTaskLocationPath(WorldRenderer renderer, Task task, boolean isSelected) {
-        if (task.hasRequiredLocation() && !task.isAtRequiredLocation(this)) {
-            // Get the position of the required building from the task
-            if (task instanceof LocationalTask) {
-                LocationalTask locTask = (LocationalTask) task;
-
-                // Get building location
-                Building building = locTask.getRequiredBuilding();
-
-                // Calculate building center
-                float buildingCenterX = building.getX() + building.getWidth() / 2;
-                float buildingCenterY = building.getY() + building.getHeight() / 2;
-
-                // Calculate villager center
-                float villagerCenterX = x + size / 2;
-                float villagerCenterY = y + size / 2;
-
-                // Determine path color - task paths are yellow/gold
-                Vector4f pathColor = isSelected
-                        ? new Vector4f(1.0f, 0.84f, 0.0f, 0.8f)  // Gold for selected
-                        : new Vector4f(1.0f, 0.84f, 0.0f, 0.5f); // Lighter gold for others
-
-                // Draw dashed path line
-                renderer.renderPath(
-                        villagerCenterX, villagerCenterY,
-                        buildingCenterX, buildingCenterY,
-                        pathColor, 2.0f
-                );
-
-                // Draw filled circle at destination (larger for task paths)
-                float circleRadius = isSelected ? 8.0f : 6.0f;
-                renderer.renderFilledCircle(
-                        buildingCenterX, buildingCenterY, circleRadius, 12,
-                        pathColor
-                );
+    private void renderVillagerSprite(WorldRenderer renderer, boolean isSelected) {
+        Vector4f renderColor = getColor(isSelected);
+        
+        if (villagerTexture != null && villagerTexture.isLoaded() && useTexture) {
+            // Enable texture for rendering
+            renderer.setTexture(villagerTexture);
+            
+            // Use white color to show pure texture without color tinting
+            Vector4f whiteColor = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f);
+            if (isSelected) {
+                // Slight cyan tint for selection
+                whiteColor = new Vector4f(0.8f, 1.0f, 1.0f, 1.0f);
             }
+            renderer.renderTexturedRectangle(x, y, size, size, whiteColor);
+            
+            // Disable texture after rendering
+            renderer.disableTexture();
+        } else {
+            // Fallback to colored rectangle rendering
+            renderer.renderRectangle(x, y, size, size, renderColor);
         }
     }
 
@@ -635,31 +671,53 @@ public class Villager extends Entity {
             currentTask = getTask();
         }
 
-        // Only render if there's an active task
-        if (currentTask != null && !currentTask.isComplete()) {
+        // Only render if there's an active task that should show progress
+        if (currentTask != null && !currentTask.isComplete() && shouldShowProgressBar(currentTask)) {
             float progress = (float) currentTask.getProgressFraction();
 
-            // Position the progress bar above the villager
-            float barX = x;
-            float barY = y - 5.0f;
-            float barWidth = size;
-            float barHeight = 3.0f;
-
-            // Get villager's custom progress bar colors if available, otherwise use defaults
-            Vector4f bgColor = progressBarBgColor;
-            Vector4f fillColor = progressBarFillColor;
+            // Update progress bar position and progress
+            taskProgressBar.setPosition(x, y - 5.0f);
+            taskProgressBar.setProgress(progress);
 
             // Make progress bar stand out more if selected
             if (isSelected) {
-                fillColor = new Vector4f(0.0f, 1.0f, 1.0f, 0.9f); // Cyan
+                taskProgressBar.setFillColor(new Vector4f(0.0f, 1.0f, 1.0f, 0.9f)); // Cyan
+            } else {
+                taskProgressBar.setFillColor(progressBarFillColor); // Reset to default
             }
 
-            // Render the progress bar
-            renderer.renderProgressBar(
-                    barX, barY, barWidth, barHeight,
-                    progress, bgColor, fillColor
-            );
+            // Render the progress bar using the camera transform
+            taskProgressBar.render(renderer.getCamera().getTransformMatrix());
         }
+    }
+    
+    /**
+     * Determines if a task should show a progress bar.
+     * Movement tasks and instant tasks don't need progress bars.
+     * 
+     * @param task the task to check
+     * @return true if the task should show a progress bar
+     */
+    private boolean shouldShowProgressBar(Task task) {
+        if (task == null) return false;
+        
+        // Don't show progress bar for movement/wandering tasks
+        if (task instanceof WanderTask) {
+            return false;
+        }
+        
+        // Don't show progress bar for tasks that use time-based completion 
+        // but progress fraction isn't meaningful (like pathfinding to location)
+        String taskName = task.getName().toLowerCase();
+        if (taskName.contains("wander") || 
+            taskName.contains("move") || 
+            taskName.contains("walk") ||
+            taskName.contains("travel")) {
+            return false;
+        }
+        
+        // Show progress bar for timed work tasks (cooking, harvesting, sleeping, etc.)
+        return true;
     }
 
     public Job getCurrentJob() {
@@ -716,6 +774,14 @@ public class Villager extends Entity {
     }
     
     /**
+     * Gets the task progress bar component.
+     * @return the progress bar component
+     */
+    public ProgressBar getTaskProgressBar() {
+        return taskProgressBar;
+    }
+    
+    /**
      * Renders the current pathfinding route for debugging.
      *
      * @param renderer the world renderer
@@ -759,8 +825,46 @@ public class Villager extends Entity {
             }
         }
         
-        // Draw target marker
+        // Draw target marker with enhanced destination visualization
         Vector4f targetColor = new Vector4f(1.0f, 0.0f, 1.0f, 1.0f); // Magenta
-        renderer.renderFilledCircle(targetX, targetY, 4.0f, 12, targetColor);
+        
+        // Get task-specific information for enhanced visualization
+        Task currentTask = getBrain().getCurrentTask();
+        String destinationType = "Unknown";
+        Vector4f destinationColor = targetColor;
+        
+        if (currentTask != null) {
+            if (currentTask instanceof LocationalTask) {
+                LocationalTask locTask = (LocationalTask) currentTask;
+                Area building = locTask.getRequiredBuilding();
+                if (building != null) {
+                    destinationType = building.getClass().getSimpleName();
+                    // Use different colors for different building types
+                    if (destinationType.contains("Farm")) {
+                        destinationColor = new Vector4f(0.0f, 0.8f, 0.0f, 1.0f); // Green for farms
+                    } else if (destinationType.contains("House")) {
+                        destinationColor = new Vector4f(0.8f, 0.4f, 0.0f, 1.0f); // Brown for houses
+                    } else if (destinationType.contains("Mine")) {
+                        destinationColor = new Vector4f(0.5f, 0.5f, 0.5f, 1.0f); // Gray for mines
+                    } else {
+                        destinationColor = new Vector4f(0.0f, 0.5f, 1.0f, 1.0f); // Blue for other buildings
+                    }
+                }
+            } else {
+                // Different color for general tasks
+                destinationColor = new Vector4f(1.0f, 0.8f, 0.0f, 1.0f); // Gold for general tasks
+            }
+        }
+        
+        // Draw the target marker with task-specific color
+        renderer.renderFilledCircle(targetX, targetY, 6.0f, 16, destinationColor);
+        
+        // Draw an outer ring to make it more visible
+        renderer.renderCircle(targetX, targetY, 8.0f, 16, destinationColor, 2.0f);
+        
+        // Draw a pulsing effect by adding a larger, semi-transparent circle
+        float pulseRadius = 12.0f + (float)(Math.sin(System.currentTimeMillis() * 0.005) * 3.0f);
+        Vector4f pulseColor = new Vector4f(destinationColor.x, destinationColor.y, destinationColor.z, 0.3f);
+        renderer.renderCircle(targetX, targetY, pulseRadius, 20, pulseColor, 1.0f);
     }
 }

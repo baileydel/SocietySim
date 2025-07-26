@@ -9,6 +9,12 @@ public class SimulationEngine {
     private final List<ITickable> pendingAdditions = new ArrayList<>();
     private final List<ITickable> pendingRemovals = new ArrayList<>();
     private boolean isUpdating = false;
+    
+    // Speed control
+    private boolean isPaused = false;
+    private int speedMultiplier = 1; // 1 = normal speed, 2 = 2x, 3 = 4x, 4 = 8x
+    private static final int[] SPEED_FACTORS = {1, 2, 4, 8}; // Mapping from speedMultiplier to actual speed factor
+    private static final String[] SPEED_LABELS = {"1x", "2x", "4x", "8x"}; // Labels for speed display
 
     public SimulationEngine(Duration tickDuration) {
         // tickDuration reserved for future use
@@ -52,8 +58,13 @@ public class SimulationEngine {
 
     /**
      * Updates all registered systems once.
+     * Respects pause state and speed multiplier.
      */
     public void tick() {
+        if (isPaused) {
+            return; // Skip ticking when paused
+        }
+        
         isUpdating = true;
 
         try {
@@ -73,5 +84,76 @@ public class SimulationEngine {
             pendingRemovals.clear();
             pendingAdditions.clear();
         }
+    }
+    
+    /**
+     * Gets the current speed factor for timing calculations.
+     * @return the actual speed multiplier (1, 2, 4, or 8)
+     */
+    public int getSpeedFactor() {
+        return SPEED_FACTORS[speedMultiplier - 1];
+    }
+    
+    /**
+     * Gets the current speed label.
+     * @return the speed label (e.g., "2x")
+     */
+    public String getSpeedLabel() {
+        return SPEED_LABELS[speedMultiplier - 1];
+    }
+    
+    /**
+     * Toggles between paused and running state.
+     * @return true if now paused, false if now running
+     */
+    public boolean togglePause() {
+        isPaused = !isPaused;
+        return isPaused;
+    }
+    
+    /**
+     * Sets the pause state directly.
+     * @param paused true to pause, false to resume
+     */
+    public void setPaused(boolean paused) {
+        this.isPaused = paused;
+    }
+    
+    /**
+     * Gets the current pause state.
+     * @return true if paused, false if running
+     */
+    public boolean isPaused() {
+        return isPaused;
+    }
+    
+    /**
+     * Cycles through speed multipliers (1x -> 2x -> 4x -> 8x -> 1x).
+     * @return the new speed label
+     */
+    public String cycleSpeed() {
+        speedMultiplier = (speedMultiplier % 4) + 1;
+        return getSpeedLabel();
+    }
+    
+    /**
+     * Sets the speed multiplier directly.
+     * @param multiplier the speed multiplier index (1-4)
+     * @return the new speed label, or null if invalid multiplier
+     */
+    public String setSpeedMultiplier(int multiplier) {
+        if (multiplier >= 1 && multiplier <= 4) {
+            speedMultiplier = multiplier;
+            return getSpeedLabel();
+        }
+        return null;
+    }
+    
+    /**
+     * Gets the current speed multiplier index.
+     * @return the speed multiplier index (1-4)
+     */
+    public int getSpeedMultiplier() {
+        return speedMultiplier;
     }
 }

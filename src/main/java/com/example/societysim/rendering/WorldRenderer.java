@@ -10,6 +10,8 @@ import java.nio.IntBuffer;
 import java.util.*;
 
 import static org.lwjgl.opengl.GL11.*;
+import static org.lwjgl.opengl.GL13.GL_TEXTURE0;
+import static org.lwjgl.opengl.GL13.glActiveTexture;
 import static org.lwjgl.opengl.GL15.*;
 import static org.lwjgl.opengl.GL20.glEnableVertexAttribArray;
 import static org.lwjgl.opengl.GL20.glDisableVertexAttribArray;
@@ -114,8 +116,16 @@ public class WorldRenderer {
                         "varying vec2 fragTexCoord;\n" +
                         "varying vec4 fragColor;\n" +
                         "\n" +
+                        "uniform sampler2D textureSampler;\n" +
+                        "uniform int useTexture;\n" +
+                        "\n" +
                         "void main() {\n" +
-                        "    gl_FragColor = fragColor;\n" +
+                        "    if (useTexture == 1) {\n" +
+                        "        vec4 texColor = texture2D(textureSampler, fragTexCoord);\n" +
+                        "        gl_FragColor = texColor * fragColor;\n" +
+                        "    } else {\n" +
+                        "        gl_FragColor = fragColor;\n" +
+                        "    }\n" +
                         "}\n";
 
         return new ShaderProgram(vertexShaderSource, fragmentShaderSource);
@@ -508,7 +518,7 @@ public class WorldRenderer {
     }
 
     /**
-     * Helper method to render a rectangle.
+     * Helper method to render a rectangle using RenderUtils (no texture support).
      *
      * @param x left x-coordinate
      * @param y top y-coordinate
@@ -521,6 +531,102 @@ public class WorldRenderer {
                 x, y, width, height,
                 color, camera.getTransformMatrix()
         );
+    }
+    
+    /**
+     * Renders a textured rectangle using the main shader (supports textures).
+     *
+     * @param x left x-coordinate
+     * @param y top y-coordinate
+     * @param width width of the rectangle
+     * @param height height of the rectangle
+     * @param color rectangle color (used as tint)
+     */
+    public void renderTexturedRectangle(float x, float y, float width, float height, Vector4f color) {
+        if (shader == null) {
+            System.err.println("Warning: Main shader is null, cannot render textured rectangle");
+            return;
+        }
+        
+        // Shader is already bound with uniforms set in setTexture()
+        // Only set the transform matrix
+        shader.setUniform("transformMatrix", camera.getTransformMatrix());
+        
+        // Create vertex data for a textured quad
+        FloatBuffer vertexBuffer = BufferUtils.createFloatBuffer(4 * VERTEX_SIZE);
+        
+        // Top-left
+        vertexBuffer.put(x).put(y).put(0.0f);                    // Position
+        vertexBuffer.put(0.0f).put(0.0f);                        // Texture coordinates
+        vertexBuffer.put(color.x).put(color.y).put(color.z).put(color.w); // Color
+        
+        // Top-right
+        vertexBuffer.put(x + width).put(y).put(0.0f);
+        vertexBuffer.put(1.0f).put(0.0f);
+        vertexBuffer.put(color.x).put(color.y).put(color.z).put(color.w);
+        
+        // Bottom-right
+        vertexBuffer.put(x + width).put(y + height).put(0.0f);
+        vertexBuffer.put(1.0f).put(1.0f);
+        vertexBuffer.put(color.x).put(color.y).put(color.z).put(color.w);
+        
+        // Bottom-left
+        vertexBuffer.put(x).put(y + height).put(0.0f);
+        vertexBuffer.put(0.0f).put(1.0f);
+        vertexBuffer.put(color.x).put(color.y).put(color.z).put(color.w);
+        
+        vertexBuffer.flip();
+        
+        // Create index buffer for two triangles
+        IntBuffer indexBuffer = BufferUtils.createIntBuffer(6);
+        indexBuffer.put(new int[]{0, 1, 2, 0, 2, 3});
+        indexBuffer.flip();
+        
+        // Get or create temporary VBO/EBO for this operation
+        BatchData tempBatch = batchDataMap.get(IRenderable.RenderableType.ENTITY);
+        if (tempBatch == null) {
+            tempBatch = new BatchData();
+            batchDataMap.put(IRenderable.RenderableType.ENTITY, tempBatch);
+        }
+        
+        // Direct rendering instead of using submitBatch to avoid interference
+        int tempVbo = glGenBuffers();
+        int tempEbo = glGenBuffers();
+        
+        // Upload vertex data
+        glBindBuffer(GL_ARRAY_BUFFER, tempVbo);
+        glBufferData(GL_ARRAY_BUFFER, vertexBuffer, GL_DYNAMIC_DRAW);
+        
+        // Set up vertex attributes manually
+        glVertexAttribPointer(0, 3, GL_FLOAT, false, VERTEX_SIZE * Float.BYTES, 0); // Position
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(1, 2, GL_FLOAT, false, VERTEX_SIZE * Float.BYTES, 3 * Float.BYTES); // Tex coords
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(2, 4, GL_FLOAT, false, VERTEX_SIZE * Float.BYTES, 5 * Float.BYTES); // Color
+        glEnableVertexAttribArray(2);
+        
+        // Upload index data
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, tempEbo);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, indexBuffer, GL_DYNAMIC_DRAW);
+        
+        // Draw
+        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
+        
+        // Cleanup
+        glDisableVertexAttribArray(0);
+        glDisableVertexAttribArray(1);
+        glDisableVertexAttribArray(2);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+        
+        // Delete temporary buffers
+        glDeleteBuffers(tempVbo);
+        glDeleteBuffers(tempEbo);
+        
+        // Reset texture state for other objects
+        shader.setUniform("useTexture", 0);
+        
+        shader.unbind();
     }
 
 
@@ -638,6 +744,40 @@ public class WorldRenderer {
                 color, camera.getTransformMatrix()
         );
     }
+    
+    /**
+     * Enables texture rendering for the current shader.
+     *
+     * @param texture the texture to bind, or null to disable texturing
+     */
+    public void setTexture(Texture texture) {
+        if (shader == null) return;
+        
+        // Bind shader before setting uniforms
+        shader.bind();
+        
+        if (texture != null && texture.isLoaded()) {
+            // Ensure we're using texture unit 0
+            glActiveTexture(GL_TEXTURE0);
+            texture.bind();
+            
+            shader.setUniform("useTexture", 1);
+            shader.setUniform("textureSampler", 0); // Use texture unit 0
+        } else {
+            Texture.unbind();
+            shader.setUniform("useTexture", 0);
+        }
+    }
+    
+    /**
+     * Disables texture rendering.
+     */
+    public void disableTexture() {
+        if (shader == null) return;
+        
+        Texture.unbind();
+        shader.setUniform("useTexture", 0);
+    }
 
     /**
      * Cleans up OpenGL resources.
@@ -656,6 +796,14 @@ public class WorldRenderer {
         }
 
         RenderUtils.cleanup();
+    }
+
+    /**
+     * Gets the camera instance for external access to transform matrix.
+     * @return the camera
+     */
+    public Camera getCamera() {
+        return camera;
     }
 
     /**

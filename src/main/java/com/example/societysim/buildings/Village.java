@@ -1,36 +1,31 @@
 package com.example.societysim.buildings;
 
+import com.example.societysim.engine.Camera;
+import com.example.societysim.engine.ITickable;
+import com.example.societysim.entity.Villager;
+import com.example.societysim.job.JobManager;
+import com.example.societysim.rendering.IRenderable;
+import com.example.societysim.rendering.WorldRenderer;
+import com.example.societysim.ui.Tooltip;
+import com.example.societysim.world.Area;
+import com.example.societysim.world.GameWorld;
+import org.joml.Vector4f;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import com.example.societysim.engine.CalendarSystem;
-import com.example.societysim.rendering.IRenderable;
-import com.example.societysim.rendering.WorldRenderer;
-import com.example.societysim.world.GameWorld;
-import com.example.societysim.engine.ITickable;
-import com.example.societysim.entity.Villager;
-import com.example.societysim.job.JobManager;
-import com.example.societysim.engine.Camera;
-import com.example.societysim.ui.Tooltip;
-import org.joml.Vector2f;
-import org.joml.Vector4f;
-
 
 /**
  * Represents a village that contains buildings and villagers.
- * Updated to implement IRenderable for unified rendering.
+ * Now extends Area to allow containing other areas and buildings.
  */
-public class Village implements ITickable, IRenderable {
-    private final String name;
-    private final float x, y, size;
+public class Village extends Area implements ITickable, IRenderable {
     private int population;
-    private final List<Building> buildings = new ArrayList<>();
     private final List<Villager> villagers = new ArrayList<>();
     private final JobManager jobManager;
 
     private GameWorld gameWorld;
-    private CalendarSystem calendar;
 
     // Cached values for rendering
     private Vector4f color = new Vector4f(0.2f, 0.2f, 0.2f, 0.1f); // Very transparent dark gray
@@ -47,10 +42,7 @@ public class Village implements ITickable, IRenderable {
      * @param initialPopulation the initial population
      */
     public Village(String name, double x, double y, double size, int initialPopulation) {
-        this.name = name;
-        this.x = (float) x;
-        this.y = (float) y;
-        this.size = (float) size;
+        super(name, (float) x, (float) y, (float) size, (float) size);
         this.population = initialPopulation;
 
         // Create job manager for this village
@@ -58,20 +50,27 @@ public class Village implements ITickable, IRenderable {
     }
 
     /**
-     * Adds a building to this village.
+     * Adds a building to this village as a sub-area.
      *
      * @param building the building to add
      */
     public void addBuilding(Building building) {
-        buildings.add(building);
+        super.addSubArea(building);
     }
 
     /**
      * Gets all buildings in this village.
+     * Since buildings are now areas, this filters sub-areas that are Buildings.
      *
      * @return a list of all buildings
      */
     public List<Building> getBuildings() {
+        List<Building> buildings = new ArrayList<>();
+        for (Area subArea : getSubAreas()) {
+            if (subArea instanceof Building) {
+                buildings.add((Building) subArea);
+            }
+        }
         return buildings;
     }
 
@@ -119,9 +118,11 @@ public class Village implements ITickable, IRenderable {
         // Tick the job manager
         jobManager.tick();
 
-        // Tick buildings
-        for (Building b : buildings) {
-            b.tick();
+        // Tick all sub-areas (including buildings)
+        for (Area subArea : getSubAreas()) {
+            if (subArea instanceof ITickable) {
+                ((ITickable) subArea).tick();
+            }
         }
 
         // Legacy population growth (will be replaced by proper demographic system)
@@ -136,8 +137,7 @@ public class Village implements ITickable, IRenderable {
      * @return true if the point is inside the village
      */
     public boolean isInside(float worldX, float worldY) {
-        return worldX >= x && worldX <= x + size &&
-                worldY >= y && worldY <= y + size;
+        return contains(worldX, worldY);
     }
 
     /**
@@ -165,8 +165,9 @@ public class Village implements ITickable, IRenderable {
         Tooltip tooltip = new Tooltip(mouseX + 10, mouseY);
 
         // Add village information
-        tooltip.addLine(name);
-        tooltip.addLine("Buildings: " + buildings.size());
+        tooltip.addLine(getName());
+        tooltip.addLine("Buildings: " + getBuildings().size());
+        tooltip.addLine("Sub-areas: " + getSubAreas().size());
 
         // Add job statistics if available
         Map<String, Integer> jobCounts = jobManager.getJobCounts();
@@ -200,25 +201,16 @@ public class Village implements ITickable, IRenderable {
         return gameWorld;
     }
 
-    /**
-     * Gets the calendar system.
-     *
-     * @return the calendar system
-     */
-    public CalendarSystem getCalendar() {
-        return calendar;
-    }
-
     // IRenderable implementation
 
     @Override
     public float[] getVertices() {
         // Simple square for the village bounds
         return new float[] {
-                0, 0, 0,           // Top-left
-                size, 0, 0,         // Top-right
-                size, size, 0,      // Bottom-right
-                0, size, 0          // Bottom-left
+                0, 0, 0,                    // Top-left
+                getWidth(), 0, 0,           // Top-right
+                getWidth(), getHeight(), 0, // Bottom-right
+                0, getHeight(), 0           // Bottom-left
         };
     }
 
@@ -244,12 +236,12 @@ public class Village implements ITickable, IRenderable {
 
     @Override
     public float[] getPosition() {
-        return new float[] {x, y, 0.0f};
+        return new float[] {getX(), getY(), 0.0f};
     }
 
     @Override
     public float[] getSize() {
-        return new float[] {size, size, 0.0f};
+        return new float[] {getWidth(), getHeight(), 0.0f};
     }
 
     @Override
@@ -267,7 +259,7 @@ public class Village implements ITickable, IRenderable {
         float borderWidth = isSelected ? 3.0f : 2.0f;
 
         // Render border outline
-        renderer.renderOutline(x, y, size, size, borderColor, borderWidth);
+        renderer.renderOutline(getX(), getY(), getWidth(), getHeight(), borderColor, borderWidth);
 
         // Render village name at the top center
         // This would require text rendering capabilities in WorldRenderer
@@ -275,21 +267,11 @@ public class Village implements ITickable, IRenderable {
     }
 
     // Getters
-    public String getName() { return name; }
-    public float getX() { return x; }
-    public float getY() { return y; }
-
-    public float getSizeF() { return size; }
-
-    public int getPopulation() { return population; }
+    public float getSizeF() { return getWidth(); }
 
     // Additional getters for the rendering properties
     public Vector4f getColor() { return color; }
-    public Vector4f getBorderColor() { return borderColor; }
-    public Vector4f getSelectedBorderColor() { return selectedBorderColor; }
 
     // Setters for the rendering properties
     public void setColor(Vector4f color) { this.color = color; }
-    public void setBorderColor(Vector4f borderColor) { this.borderColor = borderColor; }
-    public void setSelectedBorderColor(Vector4f selectedBorderColor) { this.selectedBorderColor = selectedBorderColor; }
 }

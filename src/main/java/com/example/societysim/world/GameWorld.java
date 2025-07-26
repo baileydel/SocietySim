@@ -97,7 +97,7 @@ public class GameWorld {
         float farmOffsetX = 20 + random.nextFloat() * 160;
         float farmOffsetY = 20 + random.nextFloat() * 160;
         Farm farm = new Farm(village.getX() + farmOffsetX, village.getY() + farmOffsetY, 40, 40, new WheatPlantable());
-        village.addBuilding(farm);
+        village.addSubArea(farm);
         engine.registerSystem(farm);
 
         // Add a single villager with the Farmer role

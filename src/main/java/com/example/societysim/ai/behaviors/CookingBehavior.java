@@ -48,7 +48,8 @@ public class CookingBehavior implements Behavior {
         if (villager.getInventory().getCount(wheat) < 3) {
             return tasks; // Not enough wheat
         }
-        
+
+        /*
         // Find a building to cook in (not a farm)
         for (Building building : villager.getHome().getBuildings()) {
             if (!(building instanceof Farm)) {
@@ -63,7 +64,7 @@ public class CookingBehavior implements Behavior {
                     // Skip if there's an issue creating the task
                 }
             }
-        }
+        }*/
         
         return tasks;
     }

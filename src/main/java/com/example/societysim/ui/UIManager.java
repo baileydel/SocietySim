@@ -1,17 +1,17 @@
 package com.example.societysim.ui;
 
+
+import com.example.societysim.buildings.Building;
+import com.example.societysim.buildings.Village;
 import com.example.societysim.engine.CalendarSystem;
+import com.example.societysim.engine.Camera;
+import com.example.societysim.engine.SimulationEngine;
+import com.example.societysim.entity.Villager;
 import com.example.societysim.objects.Stone;
 import com.example.societysim.objects.Tree;
 import com.example.societysim.objects.Wall;
-import com.example.societysim.rendering.RenderUtils;
 import com.example.societysim.ui.components.Button;
-import com.example.societysim.world.GameWorld;
-import com.example.societysim.buildings.Building;
-import com.example.societysim.buildings.Farm;
-import com.example.societysim.buildings.Village;
-import com.example.societysim.engine.Camera;
-import com.example.societysim.entity.Villager;
+import org.joml.Vector4f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,7 +25,7 @@ public class UIManager {
     // Rendering
     private final UIRenderer uiRenderer;
     private final Camera camera;
-    private final GameWorld gameWorld;
+    private final SimulationEngine engine;
 
     // Window dimensions
     public static int windowWidth;
@@ -42,6 +42,9 @@ public class UIManager {
     // Current tooltip
     private Tooltip currentTooltip = null;
     private Tooltip dragTooltip = null;
+
+    // Camera following
+    private boolean followingVillager = false;
 
     // UI Buttons
     private final List<Button> buttons = new ArrayList<>();
@@ -61,19 +64,22 @@ public class UIManager {
      * @param windowWidth initial window width
      * @param windowHeight initial window height
      * @param camera the camera instance for coordinate transforms
-     * @param gameWorld the game world for entity references
+     * @param engine the simulation engine for time controls
      */
-    public UIManager(int windowWidth, int windowHeight, Camera camera, GameWorld gameWorld) {
+    public UIManager(int windowWidth, int windowHeight, Camera camera, SimulationEngine engine) {
         this.windowWidth = windowWidth;
         this.windowHeight = windowHeight;
         this.camera = camera;
-        this.gameWorld = gameWorld;
+        this.engine = engine;
 
         // Create UI renderer
         this.uiRenderer = new UIRenderer(windowWidth, windowHeight);
 
         // Initialize UI elements
         initializeUI();
+        
+        // Initialize time controls
+        initializeTimeControls();
     }
 
     /**
@@ -81,6 +87,107 @@ public class UIManager {
      */
     private void initializeUI() {
 
+    }
+    
+    // Time control UI elements
+    private Button pauseButton;
+    private Button playButton;
+    private Button speedButton;
+    
+    /**
+     * Initializes time control buttons.
+     */
+    private void initializeTimeControls() {
+        // Create pause button
+        pauseButton = new Button(
+                0, 0, 40, 40,
+                "⏸️",
+                this::togglePause
+        );
+        pauseButton.setTextSize(1.2f);
+        pauseButton.setTextColor(new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+
+        // Create play button (initially hidden)
+        playButton = new Button(
+                0, 0, 40, 40,
+                "▶️",
+                this::togglePause
+        );
+        playButton.setTextSize(1.2f);
+        playButton.setTextColor(new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+
+        // Create speed button with initial speed
+        speedButton = new Button(
+                0, 0, 40, 40,
+                engine.getSpeedLabel(),
+                this::cycleSpeed
+        );
+        speedButton.setTextColor(new Vector4f(1.0f, 1.0f, 1.0f, 1.0f));
+        
+        // Position buttons
+        positionTimeControlButtons();
+        
+        // Add buttons to UI manager
+        addButton(pauseButton);
+        addButton(playButton);
+        addButton(speedButton);
+
+        // Initially hide the play button (since game starts in play mode)
+        playButton.setVisible(false);
+    }
+    
+    /**
+     * Positions the time control buttons at the top center.
+     */
+    private void positionTimeControlButtons() {
+        // Position at the top center
+        float buttonY = 10; // 10 pixels from the top
+        float buttonSpacing = 10; // 10 pixels between buttons
+        float centerX = windowWidth / 2.0f;
+
+        pauseButton.setX(centerX - pauseButton.getWidth() - buttonSpacing / 2);
+        pauseButton.setY(buttonY);
+
+        playButton.setX(centerX - playButton.getWidth() - buttonSpacing / 2);
+        playButton.setY(buttonY);
+
+        speedButton.setX(centerX + buttonSpacing / 2);
+        speedButton.setY(buttonY);
+    }
+    
+    /**
+     * Toggles pause state via the engine.
+     */
+    private void togglePause() {
+        boolean paused = engine.togglePause();
+        updateTimeControlVisibility(paused);
+        System.out.println("Game " + (paused ? "paused" : "resumed"));
+    }
+    
+    /**
+     * Cycles speed via the engine.
+     */
+    private void cycleSpeed() {
+        String speedLabel = engine.cycleSpeed();
+        updateSpeedDisplay(speedLabel);
+        System.out.println("Game speed set to " + speedLabel);
+    }
+    
+    /**
+     * Updates time control button visibility based on pause state.
+     * @param isPaused true if game is paused
+     */
+    public void updateTimeControlVisibility(boolean isPaused) {
+        pauseButton.setVisible(!isPaused);
+        playButton.setVisible(isPaused);
+    }
+    
+    /**
+     * Updates the speed button display.
+     * @param speedLabel the new speed label (e.g., "2x")
+     */
+    public void updateSpeedDisplay(String speedLabel) {
+        speedButton.setText(speedLabel);
     }
 
     /**
@@ -96,8 +203,8 @@ public class UIManager {
             uiRenderer.updateWindowSize(width, height);
         }
 
-        // Update button positions if needed
-        // For this example, we'll just keep the test button in the same relative position
+        // Update time control button positions
+        positionTimeControlButtons();
         if (!buttons.isEmpty()) {
             Button testButton = buttons.get(0);
             testButton.setX(width - 150);
@@ -114,6 +221,20 @@ public class UIManager {
 
         for (Button button : buttons) {
             button.update(mouseX, mouseY);
+        }
+
+        // Update camera following
+        if (followingVillager && selectedVillager != null) {
+            // Center camera on selected villager
+            float villagerWorldX = selectedVillager.getX();
+            float villagerWorldY = selectedVillager.getY();
+            
+            // Calculate the offset needed to center the villager on screen
+            float targetOffsetX = (windowWidth / 2.0f) / camera.getScale() - villagerWorldX;
+            float targetOffsetY = (windowHeight / 2.0f) / camera.getScale() - villagerWorldY;
+            
+            camera.setOffsetX(targetOffsetX);
+            camera.setOffsetY(targetOffsetY);
         }
     }
 
@@ -248,6 +369,9 @@ public class UIManager {
         selectedTree = null;     // Add tree reset
         selectedStone = null;    // Add stone reset
         selectedWall = null;     // Add wall reset
+        
+        // Stop following when selection is reset
+        followingVillager = false;
     }
 
     /**
@@ -262,6 +386,9 @@ public class UIManager {
         selectedTree = null;
         selectedStone = null;
         selectedWall = null;
+        
+        // Automatically start following the selected villager
+        followingVillager = true;
     }
 
     /**
@@ -276,6 +403,9 @@ public class UIManager {
         selectedTree = null;
         selectedStone = null;
         selectedWall = null;
+        
+        // Stop following when selecting other objects
+        followingVillager = false;
     }
 
     /**
@@ -290,6 +420,9 @@ public class UIManager {
         selectedTree = null;
         selectedStone = null;
         selectedWall = null;
+        
+        // Stop following when selecting other objects
+        followingVillager = false;
     }
 
     /**
@@ -304,6 +437,9 @@ public class UIManager {
         selectedVillage = null;
         selectedStone = null;
         selectedWall = null;
+        
+        // Stop following when selecting other objects
+        followingVillager = false;
     }
 
     /**
@@ -318,6 +454,9 @@ public class UIManager {
         selectedVillage = null;
         selectedTree = null;
         selectedWall = null;
+        
+        // Stop following when selecting other objects
+        followingVillager = false;
     }
 
     public void selectWall(Wall wall) {
@@ -327,6 +466,9 @@ public class UIManager {
         selectedVillage = null;
         selectedTree = null;
         selectedStone = null;
+        
+        // Stop following when selecting other objects
+        followingVillager = false;
     }
 
     // Getters
@@ -355,16 +497,46 @@ public class UIManager {
         return selectedWall;
     }
 
-    public boolean hasSelectedFarm() {
-        return selectedBuilding instanceof Farm;
-    }
-
     public FarmTaskMode getCurrentFarmTaskMode() {
         return currentFarmTaskMode;
     }
 
     public UIRenderer getUIRenderer() {
         return uiRenderer;
+    }
+
+    /**
+     * Gets whether the camera is currently following a villager.
+     *
+     * @return true if camera is following a villager
+     */
+    public boolean isFollowingVillager() {
+        return followingVillager;
+    }
+
+    /**
+     * Sets whether the camera should follow the selected villager.
+     *
+     * @param following true to enable following, false to disable
+     */
+    public void setFollowingVillager(boolean following) {
+        this.followingVillager = following;
+    }
+
+    /**
+     * Toggles camera following for the selected villager.
+     */
+    public void toggleVillagerFollowing() {
+        if (selectedVillager != null) {
+            followingVillager = !followingVillager;
+        }
+    }
+
+    /**
+     * Stops camera following. Called when user initiates camera drag.
+     */
+    public void stopFollowing() {
+        followingVillager = false;
     }
 
     public void cleanup() {

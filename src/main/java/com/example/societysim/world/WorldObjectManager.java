@@ -1,13 +1,13 @@
 package com.example.societysim.world;
 
+import com.example.societysim.buildings.Building;
+import com.example.societysim.buildings.Village;
 import com.example.societysim.engine.ITickable;
 import com.example.societysim.engine.SimulationEngine;
 import com.example.societysim.objects.Stone;
 import com.example.societysim.objects.Tree;
-import com.example.societysim.buildings.Building;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 
@@ -301,11 +301,11 @@ public class WorldObjectManager implements ITickable {
         float worldMaxX = Float.MIN_VALUE;
         float worldMaxY = Float.MIN_VALUE;
 
-        for (var village : gameWorld.getVillages()) {
+        for (Village village : gameWorld.getVillages()) {
             worldMinX = Math.min(worldMinX, village.getX() - 500);
             worldMinY = Math.min(worldMinY, village.getY() - 500);
-            worldMaxX = Math.max(worldMaxX, village.getX() + village.getSizeF() + 500);
-            worldMaxY = Math.max(worldMaxY, village.getY() + village.getSizeF() + 500);
+            worldMaxX = Math.max(worldMaxX, village.getX() + village.getWidth() + 500);
+            worldMaxY = Math.max(worldMaxY, village.getY() + village.getHeight() + 500);
         }
 
         // If no villages, use default area

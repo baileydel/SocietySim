@@ -4,6 +4,7 @@ import com.example.societysim.buildings.Building;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
 import com.example.societysim.engine.CalendarSystem;
+import com.example.societysim.world.Area;
 
 /**
  * A task for sleeping in a building at night.
@@ -38,7 +39,7 @@ public class SleepingTask extends LocationalTask {
             // Move toward the building
             if (entity instanceof Villager) {
                 Villager villager = (Villager) entity;
-                Building building = getRequiredBuilding();
+                Area building = getRequiredBuilding();
                 float buildingCenterX = building.getX() + building.getWidth() / 2;
                 float buildingCenterY = building.getY() + building.getHeight() / 2;
                 villager.moveTo(buildingCenterX, buildingCenterY);

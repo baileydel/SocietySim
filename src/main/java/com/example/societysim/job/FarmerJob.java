@@ -2,18 +2,20 @@ package com.example.societysim.job;
 
 import com.example.societysim.ai.Behavior;
 import com.example.societysim.ai.behaviors.FarmingBehavior;
-import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.items.IPlantable;
 import com.example.societysim.items.Item;
+import com.example.societysim.items.ItemStack;
 import com.example.societysim.items.WheatPlantable;
 import com.example.societysim.tasks.HarvestTask;
 import com.example.societysim.tasks.PlantTask;
 import com.example.societysim.tasks.Task;
+import com.example.societysim.world.Area;
 import org.joml.Vector4f;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
@@ -49,7 +51,7 @@ public class FarmerJob extends Job {
         if (assignedVillager != null) {
             // Check if villager already has seeds
             boolean hasSeeds = false;
-            for (var stack : assignedVillager.getInventory().getStacks()) {
+            for (ItemStack stack : assignedVillager.getInventory().getStacks()) {
                 if (stack.getItem().getId().contains("seed")) {
                     hasSeeds = true;
                     break;
@@ -86,7 +88,7 @@ public class FarmerJob extends Job {
         if (assignedVillager == null) return tasks;
         
         // Find farms in the village
-        for (Building building : village.getBuildings()) {
+        for (Area building : village.getSubAreas()) {
             if (building instanceof Farm) {
                 Farm farm = (Farm) building;
                 
@@ -173,7 +175,7 @@ public class FarmerJob extends Job {
         if (assignedVillager.getTask() == null && random.nextInt(100) < 5) {
             // Find a random farm to visit
             List<Farm> farms = new ArrayList<>();
-            for (Building building : village.getBuildings()) {
+            for (Area building : village.getSubAreas()) {
                 if (building instanceof Farm) {
                     farms.add((Farm) building);
                 }
@@ -193,7 +195,7 @@ public class FarmerJob extends Job {
 
     @Override
     public List<Behavior> getAllBehaviors() {
-        return List.of(new FarmingBehavior());
+        return Arrays.asList(new FarmingBehavior());
     }
 
     @Override
@@ -201,17 +203,5 @@ public class FarmerJob extends Job {
         return new Vector4f(0.133f, 0.545f, 0.133f, 1.0f);
     }
 
-    // Additional getters for farmer-specific bonuses
-    
-    public double getPlantingSpeedBonus() {
-        return plantingSpeedBonus;
-    }
-    
-    public double getHarvestingSpeedBonus() {
-        return harvestingSpeedBonus;
-    }
-    
-    public double getSeedYieldBonus() {
-        return seedYieldBonus;
-    }
+
 }

@@ -178,12 +178,12 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
     public void applyMovement() {
         // Update stuck detection
         updateStuckDetection();
-        
+
         // Check if we need to recalculate path due to being stuck or time passing
         if (shouldRecalculatePath()) {
             calculatePath();
         }
-        
+
         // Follow the current path
         if (!currentPath.isEmpty() && currentWaypointIndex < currentPath.size()) {
             Vector2f currentWaypoint = currentPath.get(currentWaypointIndex);
@@ -259,6 +259,17 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
             return; // No world access, fall back to direct movement
         }
         
+        // Check if the distance is very short - if so, use direct movement
+        float distanceToTarget = (float) Math.hypot(targetX - x, targetY - y);
+        if (distanceToTarget <= speed * 4) { // Within 4 movement steps
+            // For very short distances, clear path and use direct movement
+            currentPath.clear();
+            currentWaypointIndex = 0;
+            isStuck = false;
+            lastPathCalculation = System.currentTimeMillis();
+            return;
+        }
+        
         List<Vector2f> newPath = world.findPath(x, y, targetX, targetY);
         if (!newPath.isEmpty()) {
             currentPath = newPath;
@@ -266,10 +277,77 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
             isStuck = false; // Reset stuck state when we find a path
             System.out.println("Entity " + id + " calculated new path with " + newPath.size() + " waypoints");
         } else {
-            System.out.println("Entity " + id + " found no path from (" + x + "," + y + ") to (" + targetX + "," + targetY + ")");
+            // Pathfinding failed - try to find a clear path manually
+            if (attemptDirectMovement()) {
+                System.out.println("Entity " + id + " using direct movement (distance: " + distanceToTarget + ")");
+                currentPath.clear();
+                currentWaypointIndex = 0;
+                isStuck = false;
+            } else {
+                System.out.println("Entity " + id + " found no path from (" + x + "," + y + ") to (" + targetX + "," + targetY + "), distance: " + distanceToTarget);
+                // Try to find a nearby walkable position as target
+                tryFindAlternativeTarget(world);
+            }
         }
         
         lastPathCalculation = System.currentTimeMillis();
+    }
+    
+    /**
+     * Attempts to use direct movement if there are no obstacles in the way.
+     *
+     * @return true if direct movement is possible
+     */
+    private boolean attemptDirectMovement() {
+        GameWorld world = getGameWorld();
+        if (world == null) return true; // No collision detection available
+        
+        // Check if there are any walls between current position and target
+        float dx = targetX - x;
+        float dy = targetY - y;
+        float distance = (float) Math.hypot(dx, dy);
+        
+        if (distance == 0) return true;
+        
+        // Sample points along the path to check for collisions
+        int samples = Math.max(3, (int)(distance / 5.0f)); // Sample every 5 units
+        for (int i = 1; i <= samples; i++) {
+            float t = (float)i / samples;
+            float checkX = x + dx * t;
+            float checkY = y + dy * t;
+            
+            if (hasWallCollision(checkX, checkY)) {
+                return false; // Obstacle found
+            }
+        }
+        
+        return true; // No obstacles found
+    }
+    
+    /**
+     * Tries to find an alternative target near the original target if pathfinding fails.
+     *
+     * @param world the game world
+     */
+    private void tryFindAlternativeTarget(GameWorld world) {
+        if (world.getPathfindingService() != null) {
+            Vector2f nearestWalkable = world.getPathfindingService().findNearestWalkablePosition(targetX, targetY);
+            if (nearestWalkable != null) {
+                // Update target to the nearest walkable position
+                targetX = nearestWalkable.x;
+                targetY = nearestWalkable.y;
+                System.out.println("Entity " + id + " retargeting to nearest walkable position: (" + targetX + "," + targetY + ")");
+                
+                // Try pathfinding again with the new target
+                List<Vector2f> newPath = world.findPath(x, y, targetX, targetY);
+                if (!newPath.isEmpty()) {
+                    currentPath = newPath;
+                    currentWaypointIndex = 0;
+                    isStuck = false;
+                    System.out.println("Entity " + id + " found alternative path with " + newPath.size() + " waypoints");
+                }
+            }
+        }
     }
     
     /**

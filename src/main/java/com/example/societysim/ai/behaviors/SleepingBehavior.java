@@ -77,9 +77,8 @@ public class SleepingBehavior implements Behavior {
         // For simplicity, return the first non-farm building
         // In a more complex system, you'd have dedicated houses or beds
         for (Building building : villager.getHome().getBuildings()) {
-            if (!(building instanceof com.example.societysim.buildings.Farm)) {
-                return building;
-            }
+
+
         }
         
         // If no suitable building is found, return null

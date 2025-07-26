@@ -7,6 +7,7 @@ import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
 import com.example.societysim.items.Items;
 
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -28,7 +29,7 @@ public class CookingTask extends ProducingTask {
                 "Cooking Bread",
                 DURATION,
                 site,
-                List.of(
+                Arrays.asList(
                         new ItemStack(new Item("wheat", "Wheat"), WHEAT_REQUIRED)
                 )
         );

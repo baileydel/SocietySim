@@ -156,6 +156,16 @@ public class ShaderProgram {
     public void setUniform(String uniformName, int value) {
         glUniform1i(getUniformLocation(uniformName), value);
     }
+    
+    /**
+     * Sets a uniform boolean value.
+     *
+     * @param uniformName the uniform name
+     * @param value the boolean value
+     */
+    public void setUniform(String uniformName, boolean value) {
+        glUniform1i(getUniformLocation(uniformName), value ? 1 : 0);
+    }
 
     /**
      * Sets a uniform float value.

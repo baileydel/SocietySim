@@ -5,6 +5,7 @@ import com.example.societysim.engine.Camera;
 import com.example.societysim.rendering.IRenderable;
 import com.example.societysim.rendering.WorldRenderer;
 import com.example.societysim.ui.Tooltip;
+import com.example.societysim.world.Area;
 import org.joml.Vector2f;
 import org.joml.Vector4f;
 
@@ -14,10 +15,9 @@ import java.util.List;
 /**
  * Base class for all buildings.
  * Updated to implement IRenderable interface for unified rendering.
+ * Now extends Area to provide spatial container functionality.
  */
-public class Building implements ITickable, IRenderable {
-    private final String name;
-    private final float x, y, width, height;
+public class Building extends Area implements ITickable, IRenderable {
 
     // Default colors for rendering
     private Vector4f color = new Vector4f(0.2f, 0.2f, 0.2f, 1.0f); // Dark gray
@@ -34,11 +34,7 @@ public class Building implements ITickable, IRenderable {
      * @param height the height
      */
     public Building(String name, double x, double y, double width, double height) {
-        this.name = name;
-        this.x = (float) x;
-        this.y = (float) y;
-        this.width = (float) width;
-        this.height = (float) height;
+        super(name, (float) x, (float) y, (float) width, (float) height);
     }
 
     @Override
@@ -54,8 +50,7 @@ public class Building implements ITickable, IRenderable {
      * @return true if the point is inside the building
      */
     public boolean isInside(float worldX, float worldY) {
-        return worldX >= x && worldX <= x + width &&
-                worldY >= y && worldY <= y + height;
+        return contains(worldX, worldY);
     }
 
     /**
@@ -83,8 +78,8 @@ public class Building implements ITickable, IRenderable {
         Tooltip tooltip = new Tooltip(mouseX + 10, mouseY);
 
         // Basic building info
-        tooltip.addLine(name);
-        tooltip.addLine(String.format("Size: %.0fx%.0f", width, height));
+        tooltip.addLine(getName());
+        tooltip.addLine(String.format("Size: %.0fx%.0f", getWidth(), getHeight()));
 
         return tooltip;
     }
@@ -96,9 +91,9 @@ public class Building implements ITickable, IRenderable {
         // Simple quad vertices (relative to origin)
         return new float[] {
                 0, 0, 0,                 // Top-left
-                width, 0, 0,             // Top-right
-                width, height, 0,        // Bottom-right
-                0, height, 0             // Bottom-left
+                getWidth(), 0, 0,             // Top-right
+                getWidth(), getHeight(), 0,        // Bottom-right
+                0, getHeight(), 0             // Bottom-left
         };
     }
 
@@ -118,12 +113,12 @@ public class Building implements ITickable, IRenderable {
 
     @Override
     public float[] getPosition() {
-        return new float[] {x, y, 0.0f};
+        return new float[] {getX(), getY(), 0.0f};
     }
 
     @Override
     public float[] getSize() {
-        return new float[] {width, height, 0.0f};
+        return new float[] {getWidth(), getHeight(), 0.0f};
     }
 
 
@@ -137,7 +132,7 @@ public class Building implements ITickable, IRenderable {
     public void customRender(WorldRenderer renderer, boolean isSelected) {
         // Add a border for selected buildings
         if (isSelected) {
-            renderer.renderOutline(x, y, width, height, borderColor, 2.0f);
+            renderer.renderOutline(getX(), getY(), getWidth(), getHeight(), borderColor, 2.0f);
         }
     }
 
@@ -168,13 +163,8 @@ public class Building implements ITickable, IRenderable {
         this.textColor = textColor;
     }
 
-    // Getters
+    // Getters (position/size inherited from Area)
 
-    public String getName() { return name; }
-    public float getX() { return x; }
-    public float getY() { return y; }
-    public float getWidth() { return width; }
-    public float getHeight() { return height; }
     public Vector4f getColor() { return color; }
     public Vector4f getBorderColor() { return borderColor; }
     public Vector4f getTextColor() { return textColor; }

@@ -468,7 +468,7 @@ public class Stone extends Building implements ITickable, IRenderable {
                 float fragmentX = getX() + r.nextFloat() * getWidth();
                 float fragmentY = getY() + r.nextFloat() * getHeight();
 
-                renderer.renderFilledCircle(fragmentX, fragmentY, fragmentSize, 6, rubbleColor);
+                renderer.renderFilledCircle(fragmentX, fragmentY, fragmentSize, 8, rubbleColor);
             }
         }
 
