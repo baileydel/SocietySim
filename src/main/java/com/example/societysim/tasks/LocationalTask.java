@@ -3,6 +3,7 @@ package com.example.societysim.tasks;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
 import com.example.societysim.world.Area;
+import com.example.societysim.world.BoundingBox;
 
 /**
  * A Task that must be carried out inside a particular Area.
@@ -27,14 +28,13 @@ public abstract class LocationalTask extends Task {
 
     @Override
     public boolean hasRequiredLocation() {
-        return true;
+        return this.requiredAt != null;
     }
 
     @Override
     public boolean isAtRequiredLocation(Entity entity) {
-        float x = (float) entity.getX();
-        float y = (float) entity.getY();
-        return requiredAt.contains(x, y);
+        // Check if entity's bounding box intersects with the area's bounding box
+        return entity.getBoundingBox().intersects(requiredAt.getBoundingBox());
     }
 
     @Override

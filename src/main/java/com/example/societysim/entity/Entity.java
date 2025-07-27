@@ -12,6 +12,7 @@ import com.example.societysim.engine.Camera;
 import org.joml.Vector2f;
 import org.joml.Vector4f;
 import com.example.societysim.world.GameWorld;
+import com.example.societysim.world.BoundingBox;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,6 +26,7 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
     private static long nextId = 0;
     private final long id;
     protected float x, y;
+    protected BoundingBox boundingBox;
 
     // Basic movement
     protected float speed = 1.0f;
@@ -93,6 +95,10 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
         // Initialize pathfinding variables
         this.lastPosition = new Vector2f(this.x, this.y);
 
+        // Initialize bounding box with default size
+        float[] size = getSize();
+        this.boundingBox = BoundingBox.fromPositionAndSize(this.x, this.y, size[0], size[1]);
+
         // Initialize brain
         this.brain = new Brain(this);
 
@@ -136,6 +142,10 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
     public void setPosition(float x, float y) {
         this.x = x;
         this.y = y;
+
+        // Update bounding box position
+        float[] size = getSize();
+        this.boundingBox = BoundingBox.fromPositionAndSize(x, y, size[0], size[1]);
 
         // Add to path history
         path.add(new Vector2f(x, y));
@@ -527,19 +537,23 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
     }
 
     /**
-     * Checks if a point is inside this entity.
-     * This is a basic implementation that should be overridden by subclasses
-     * to provide more specific collision detection.
+     * Checks if a point is inside this entity using the bounding box.
      *
      * @param worldX the x-coordinate in world space
      * @param worldY the y-coordinate in world space
      * @return true if the point is inside the entity
      */
     public boolean isInside(float worldX, float worldY) {
-        // Default implementation checks a simple square area around the entity
-        float size = 10.0f; // Default size if not specified by subclass
-        return worldX >= x && worldX <= x + size &&
-                worldY >= y && worldY <= y + size;
+        return boundingBox.contains(worldX, worldY);
+    }
+
+    /**
+     * Gets the bounding box for this entity.
+     *
+     * @return the bounding box
+     */
+    public BoundingBox getBoundingBox() {
+        return boundingBox;
     }
 
     /**

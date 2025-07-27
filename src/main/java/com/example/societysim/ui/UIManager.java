@@ -263,8 +263,9 @@ public class UIManager {
                 buttons
         );
 
-        // If a villager is selected, render its info panel
-        if (selectedVillager != null) {
+        // If a villager is selected, render its info panel only if mouse is not hovering over it
+        // (to avoid duplicate tooltips when hovering over selected entities)
+        if (selectedVillager != null && !selectedVillager.isMouseOver(camera.getLastMouseX(), camera.getLastMouseY(), camera)) {
             // Convert villager's world coordinates to screen coordinates
             float screenX = camera.worldToScreenX(selectedVillager.getX());
             float screenY = camera.worldToScreenY(selectedVillager.getY());

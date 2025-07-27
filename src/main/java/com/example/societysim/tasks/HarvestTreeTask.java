@@ -13,7 +13,7 @@ import java.util.List;
  * for the duration of the task.
  */
 public class HarvestTreeTask extends LocationalTask {
-    private static final int HARVEST_DURATION = 60; // ticks to complete harvesting
+    private static final int HARVEST_DURATION = 60;
     
     private final Tree tree;
     private boolean harvestComplete = false;

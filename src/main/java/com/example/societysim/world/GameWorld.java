@@ -5,14 +5,18 @@ import com.example.societysim.items.ItemStack;
 import com.example.societysim.items.WheatPlantable;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
+import com.example.societysim.buildings.House;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.engine.SimulationEngine;
+import com.example.societysim.entity.Entity;
 import com.example.societysim.entity.Villager;
 import com.example.societysim.job.FarmerJob;
 import com.example.societysim.objects.Stone;
 import com.example.societysim.objects.Tree;
 import com.example.societysim.objects.Wall;
 import com.example.societysim.pathfinding.PathfindingService;
+import com.example.societysim.rendering.IRenderable;
+import com.example.societysim.world.Area;
 import org.joml.Vector2f;
 
 import java.util.ArrayList;
@@ -25,9 +29,10 @@ import java.util.stream.Collectors;
  * Updated to support trees and stones.
  */
 public class GameWorld {
-    private final List<Village> villages = new ArrayList<>();
-    private final List<Villager> villagers = new ArrayList<>();
-    private final List<Wall> walls = new ArrayList<>();
+    private final List<Area> areas = new ArrayList<>();
+    private final List<Entity> entities = new ArrayList<>();
+    private final List<IRenderable> obstacles = new ArrayList<>();
+
     private SimulationEngine engine;
     private final Random random = new Random();
 
@@ -86,12 +91,15 @@ public class GameWorld {
         village.setGameWorld(this);
         engine.registerSystem(village);
 
-        // Add a single house building
+        // Add a single house building with walls
         float houseOffsetX = 20 + random.nextFloat() * 160;
         float houseOffsetY = 20 + random.nextFloat() * 160;
-        Building house = new Building("House", village.getX() + houseOffsetX, village.getY() + houseOffsetY, 30, 30);
+        House house = new House("Village House", village.getX() + houseOffsetX, village.getY() + houseOffsetY, 30, 30);
         village.addBuilding(house);
         engine.registerSystem(house);
+        
+        // Set the game world for the house so it can generate walls
+        house.setGameWorld(this);
 
         // Add a single farm
         float farmOffsetX = 20 + random.nextFloat() * 160;
@@ -113,12 +121,30 @@ public class GameWorld {
     }
 
     /**
+     * Adds an area to the game world.
+     *
+     * @param area the area to add
+     */
+    public void addArea(Area area) {
+        areas.add(area);
+    }
+
+    /**
      * Adds a village to the game world.
      *
      * @param village the village to add
      */
     public void addVillage(Village village) {
-        villages.add(village);
+        addArea(village);
+    }
+
+    /**
+     * Adds an entity to the game world.
+     *
+     * @param entity the entity to add
+     */
+    public void addEntity(Entity entity) {
+        entities.add(entity);
     }
 
     /**
@@ -127,7 +153,31 @@ public class GameWorld {
      * @param villager the villager to add
      */
     public void addVillager(Villager villager) {
-        villagers.add(villager);
+        addEntity(villager);
+    }
+
+    /**
+     * Gets all areas in the world.
+     *
+     * @return an unmodifiable list of areas
+     */
+    public List<Area> getAreas() {
+        return new ArrayList<>(areas);
+    }
+
+    /**
+     * Gets all areas of a specific type.
+     *
+     * @param type the class type to filter by
+     * @param <T> the type parameter
+     * @return a list of areas of the specified type
+     */
+    @SuppressWarnings("unchecked")
+    public <T extends Area> List<T> getAreas(Class<T> type) {
+        return areas.stream()
+                .filter(type::isInstance)
+                .map(area -> (T) area)
+                .collect(Collectors.toList());
     }
 
     /**
@@ -136,7 +186,31 @@ public class GameWorld {
      * @return an unmodifiable list of villages
      */
     public List<Village> getVillages() {
-        return new ArrayList<>(villages);
+        return getAreas(Village.class);
+    }
+
+    /**
+     * Gets all entities in the world.
+     *
+     * @return an unmodifiable list of entities
+     */
+    public List<Entity> getEntities() {
+        return new ArrayList<>(entities);
+    }
+
+    /**
+     * Gets all entities of a specific type.
+     *
+     * @param type the class type to filter by
+     * @param <T> the type parameter
+     * @return a list of entities of the specified type
+     */
+    @SuppressWarnings("unchecked")
+    public <T extends Entity> List<T> getEntities(Class<T> type) {
+        return entities.stream()
+                .filter(type::isInstance)
+                .map(entity -> (T) entity)
+                .collect(Collectors.toList());
     }
 
     /**
@@ -145,7 +219,7 @@ public class GameWorld {
      * @return an unmodifiable list of villagers
      */
     public List<Villager> getVillagers() {
-        return new ArrayList<>(villagers);
+        return getEntities(Villager.class);
     }
 
     /**
@@ -176,20 +250,36 @@ public class GameWorld {
     }
 
     /**
-     * Removes dead villagers from the world.
+     * Removes dead entities from the world.
      */
-    public void removeDeadVillagers() {
-        villagers.removeIf(v -> !v.isAlive());
+    public void removeDeadEntities() {
+        entities.removeIf(entity -> {
+            if (entity instanceof Villager) {
+                return !((Villager) entity).isAlive();
+            }
+            return false; // Keep non-villager entities
+        });
     }
 
     /**
-     * Gets all buildings across all villages.
+     * Removes dead villagers from the world.
+     * @deprecated Use removeDeadEntities() instead
+     */
+    @Deprecated
+    public void removeDeadVillagers() {
+        removeDeadEntities();
+    }
+
+    /**
+     * Gets all buildings across all areas.
      *
      * @return a list of all buildings in the world
      */
     public List<Building> getAllBuildings() {
-        return villages.stream()
-                .flatMap(v -> v.getBuildings().stream())
+        return areas.stream()
+                .filter(area -> area instanceof Village)
+                .map(area -> (Village) area)
+                .flatMap(village -> village.getBuildings().stream())
                 .collect(Collectors.toList());
     }
 
@@ -221,18 +311,29 @@ public class GameWorld {
     }
 
     /**
+     * Finds an entity by ID.
+     *
+     * @param id the entity ID
+     * @return the entity, or null if not found
+     */
+    public Entity findEntityById(long id) {
+        for (Entity entity : entities) {
+            if (entity.getId() == id) {
+                return entity;
+            }
+        }
+        return null;
+    }
+
+    /**
      * Finds a villager by ID.
      *
      * @param id the villager ID
      * @return the villager, or null if not found
      */
     public Villager findVillagerById(long id) {
-        for (Villager villager : villagers) {
-            if (villager.getId() == id) {
-                return villager;
-            }
-        }
-        return null;
+        Entity entity = findEntityById(id);
+        return entity instanceof Villager ? (Villager) entity : null;
     }
 
     /**
@@ -243,11 +344,14 @@ public class GameWorld {
      * @return the building at the specified position, or null if none
      */
     public Building findBuildingAt(float x, float y) {
-        for (Village village : villages) {
-            for (Building building : village.getBuildings()) {
-                if (x >= building.getX() && x <= building.getX() + building.getWidth() &&
-                        y >= building.getY() && y <= building.getY() + building.getHeight()) {
-                    return building;
+        for (Area area : areas) {
+            if (area instanceof Village) {
+                Village village = (Village) area;
+                for (Building building : village.getBuildings()) {
+                    if (x >= building.getX() && x <= building.getX() + building.getWidth() &&
+                            y >= building.getY() && y <= building.getY() + building.getHeight()) {
+                        return building;
+                    }
                 }
             }
         }
@@ -277,6 +381,26 @@ public class GameWorld {
     }
 
     /**
+     * Finds an area at the specified position.
+     *
+     * @param x the x-coordinate
+     * @param y the y-coordinate
+     * @return the area at the specified position, or null if none
+     */
+    public Area findAreaAt(float x, float y) {
+        for (Area area : areas) {
+            if (area instanceof Village) {
+                Village village = (Village) area;
+                if (x >= village.getX() && x <= village.getX() + village.getSizeF() &&
+                        y >= village.getY() && y <= village.getY() + village.getSizeF()) {
+                    return area;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
      * Finds a village by position.
      *
      * @param x the x-coordinate
@@ -284,13 +408,21 @@ public class GameWorld {
      * @return the village at the specified position, or null if none
      */
     public Village findVillageAt(float x, float y) {
-        for (Village village : villages) {
-            if (x >= village.getX() && x <= village.getX() + village.getSizeF() &&
-                    y >= village.getY() && y <= village.getY() + village.getSizeF()) {
-                return village;
-            }
+        Area area = findAreaAt(x, y);
+        return area instanceof Village ? (Village) area : null;
+    }
+
+    /**
+     * Adds an obstacle to the game world.
+     *
+     * @param obstacle the obstacle to add
+     */
+    public void addObstacle(IRenderable obstacle) {
+        obstacles.add(obstacle);
+        // Update pathfinding grid when obstacles are added
+        if (pathfindingService != null) {
+            pathfindingService.forceGridUpdate();
         }
-        return null;
     }
 
     /**
@@ -299,8 +431,17 @@ public class GameWorld {
      * @param wall the wall to add
      */
     public void addWall(Wall wall) {
-        walls.add(wall);
-        // Update pathfinding grid when walls are added
+        addObstacle(wall);
+    }
+
+    /**
+     * Removes an obstacle from the game world.
+     *
+     * @param obstacle the obstacle to remove
+     */
+    public void removeObstacle(IRenderable obstacle) {
+        obstacles.remove(obstacle);
+        // Update pathfinding grid when obstacles are removed
         if (pathfindingService != null) {
             pathfindingService.forceGridUpdate();
         }
@@ -312,11 +453,31 @@ public class GameWorld {
      * @param wall the wall to remove
      */
     public void removeWall(Wall wall) {
-        walls.remove(wall);
-        // Update pathfinding grid when walls are removed
-        if (pathfindingService != null) {
-            pathfindingService.forceGridUpdate();
-        }
+        removeObstacle(wall);
+    }
+
+    /**
+     * Gets all obstacles in the world.
+     *
+     * @return a list of all obstacles in the world
+     */
+    public List<IRenderable> getObstacles() {
+        return new ArrayList<>(obstacles);
+    }
+
+    /**
+     * Gets all obstacles of a specific type.
+     *
+     * @param type the class type to filter by
+     * @param <T> the type parameter
+     * @return a list of obstacles of the specified type
+     */
+    @SuppressWarnings("unchecked")
+    public <T extends IRenderable> List<T> getObstacles(Class<T> type) {
+        return obstacles.stream()
+                .filter(type::isInstance)
+                .map(obstacle -> (T) obstacle)
+                .collect(Collectors.toList());
     }
 
     /**
@@ -325,7 +486,7 @@ public class GameWorld {
      * @return a list of all walls in the world
      */
     public List<Wall> getWalls() {
-        return new ArrayList<>(walls);
+        return getObstacles(Wall.class);
     }
 
     /**
@@ -336,9 +497,12 @@ public class GameWorld {
      * @return the wall at the specified position, or null if none
      */
     public Wall findWallAt(float x, float y) {
-        for (Wall wall : walls) {
-            if (wall.isInside(x, y)) {
-                return wall;
+        for (IRenderable obstacle : obstacles) {
+            if (obstacle instanceof Wall) {
+                Wall wall = (Wall) obstacle;
+                if (wall.isInside(x, y)) {
+                    return wall;
+                }
             }
         }
         return null;
@@ -355,9 +519,12 @@ public class GameWorld {
      * @return true if there's a collision with any wall
      */
     public boolean hasWallCollision(float x, float y, float width, float height) {
-        for (Wall wall : walls) {
-            if (wall.intersects(x, y, width, height)) {
-                return true;
+        for (IRenderable obstacle : obstacles) {
+            if (obstacle instanceof Wall) {
+                Wall wall = (Wall) obstacle;
+                if (wall.intersects(x, y, width, height)) {
+                    return true;
+                }
             }
         }
         return false;
@@ -373,9 +540,12 @@ public class GameWorld {
      * @return the colliding wall, or null if none
      */
     public Wall getCollidingWall(float x, float y, float width, float height) {
-        for (Wall wall : walls) {
-            if (wall.intersects(x, y, width, height)) {
-                return wall;
+        for (IRenderable obstacle : obstacles) {
+            if (obstacle instanceof Wall) {
+                Wall wall = (Wall) obstacle;
+                if (wall.intersects(x, y, width, height)) {
+                    return wall;
+                }
             }
         }
         return null;

@@ -11,6 +11,7 @@ public class Area {
     private String name;
     private float x, y;
     private float width, height;
+    private BoundingBox boundingBox;
     
     // Container functionality
     private List<Area> subAreas;
@@ -31,6 +32,7 @@ public class Area {
         this.y = y;
         this.width = width;
         this.height = height;
+        this.boundingBox = BoundingBox.fromPositionAndSize(x, y, width, height);
         
         this.subAreas = new ArrayList<>();
         this.parentArea = null;
@@ -64,15 +66,14 @@ public class Area {
     
     
     /**
-     * Checks if a point is within this area's bounds.
+     * Checks if a point is within this area's bounds using the bounding box.
      *
      * @param pointX the x-coordinate
      * @param pointY the y-coordinate
      * @return true if the point is within bounds
      */
     public boolean contains(float pointX, float pointY) {
-        return pointX >= x && pointX <= x + width &&
-               pointY >= y && pointY <= y + height;
+        return boundingBox.contains(pointX, pointY);
     }
     
     /**
@@ -115,6 +116,7 @@ public class Area {
     
     public void setX(float x) {
         this.x = x;
+        this.boundingBox = BoundingBox.fromPositionAndSize(x, y, width, height);
     }
     
     public float getY() {
@@ -123,6 +125,7 @@ public class Area {
     
     public void setY(float y) {
         this.y = y;
+        this.boundingBox = BoundingBox.fromPositionAndSize(x, y, width, height);
     }
     
     public float getWidth() {
@@ -131,6 +134,7 @@ public class Area {
     
     public void setWidth(float width) {
         this.width = width;
+        this.boundingBox = BoundingBox.fromPositionAndSize(x, y, width, height);
     }
     
     public float getHeight() {
@@ -139,6 +143,7 @@ public class Area {
     
     public void setHeight(float height) {
         this.height = height;
+        this.boundingBox = BoundingBox.fromPositionAndSize(x, y, width, height);
     }
     
     /**
@@ -153,6 +158,15 @@ public class Area {
     
     public List<Area> getSubAreas() {
         return new ArrayList<>(subAreas);
+    }
+    
+    /**
+     * Gets the bounding box for this area.
+     *
+     * @return the bounding box
+     */
+    public BoundingBox getBoundingBox() {
+        return boundingBox;
     }
     
     

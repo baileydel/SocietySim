@@ -215,13 +215,7 @@ public class Stone extends Building implements ITickable, IRenderable {
      * @param width the new width
      */
     public void setWidth(float width) {
-        try {
-            java.lang.reflect.Field widthField = Building.class.getDeclaredField("width");
-            widthField.setAccessible(true);
-            widthField.set(this, width);
-        } catch (Exception e) {
-            System.err.println("Error setting stone width: " + e.getMessage());
-        }
+        super.setWidth(width);
     }
 
     /**
@@ -230,13 +224,7 @@ public class Stone extends Building implements ITickable, IRenderable {
      * @param height the new height
      */
     public void setHeight(float height) {
-        try {
-            java.lang.reflect.Field heightField = Building.class.getDeclaredField("height");
-            heightField.setAccessible(true);
-            heightField.set(this, height);
-        } catch (Exception e) {
-            System.err.println("Error setting stone height: " + e.getMessage());
-        }
+        super.setHeight(height);
     }
 
     /**
@@ -246,17 +234,8 @@ public class Stone extends Building implements ITickable, IRenderable {
      * @param y the new y-coordinate
      */
     public void setPosition(float x, float y) {
-        try {
-            java.lang.reflect.Field xField = Building.class.getDeclaredField("x");
-            xField.setAccessible(true);
-            xField.set(this, x);
-
-            java.lang.reflect.Field yField = Building.class.getDeclaredField("y");
-            yField.setAccessible(true);
-            yField.set(this, y);
-        } catch (Exception e) {
-            System.err.println("Error setting stone position: " + e.getMessage());
-        }
+        super.setX(x);
+        super.setY(y);
     }
 
     /**
