@@ -108,16 +108,19 @@ public class GameWorld {
         village.addSubArea(farm);
         engine.registerSystem(farm);
 
-        // Add a single villager with the Farmer role
-        Villager villager = new Villager(village, 8);
-        villager.setJob(new FarmerJob(village));
+        // Add multiple villagers with the Farmer role
+        int villagerCount = 5; // Create 5 villagers instead of 1
+        for (int i = 0; i < villagerCount; i++) {
+            Villager villager = new Villager(village, 8);
+            villager.setJob(new FarmerJob(village));
 
-        // Give the villager some wheat seeds to start with
-        villager.getInventory().add(new ItemStack(new WheatPlantable().getSeedItem(), 5));
+            // Give the villager some wheat seeds to start with
+            villager.getInventory().add(new ItemStack(new WheatPlantable().getSeedItem(), 5));
 
-        // Add the villager to the world and register with the engine
-        addVillager(villager);
-        engine.registerSystem(villager);
+            // Add the villager to the world and register with the engine
+            addVillager(villager);
+            engine.registerSystem(villager);
+        }
     }
 
     /**
@@ -280,6 +283,34 @@ public class GameWorld {
                 .filter(area -> area instanceof Village)
                 .map(area -> (Village) area)
                 .flatMap(village -> village.getBuildings().stream())
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Gets all sub-areas across all areas.
+     *
+     * @return a list of all sub-areas in the world
+     */
+    public List<Area> getAllSubAreas() {
+        return areas.stream()
+                .filter(area -> area instanceof Village)
+                .map(area -> (Village) area)
+                .flatMap(village -> village.getSubAreas().stream())
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * Gets all renderable sub-areas across all areas.
+     *
+     * @return a list of all renderable sub-areas in the world
+     */
+    public List<IRenderable> getAllRenderableSubAreas() {
+        return areas.stream()
+                .filter(area -> area instanceof Village)
+                .map(area -> (Village) area)
+                .flatMap(village -> village.getSubAreas().stream())
+                .filter(subArea -> subArea instanceof IRenderable)
+                .map(subArea -> (IRenderable) subArea)
                 .collect(Collectors.toList());
     }
 

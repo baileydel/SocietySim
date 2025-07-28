@@ -189,27 +189,40 @@ public class Villager extends Entity {
         // Get the current task from the brain (if any)
         Task brainTask = brain != null ? brain.getCurrentTask() : null;
 
-        // Handle movement for brain tasks that require location
-        if (brainTask instanceof LocationalTask) {
-            LocationalTask t = (LocationalTask) brainTask;
-
-            targetX = t.getRequiredBuilding().getX();
-            targetY = t.getRequiredBuilding().getY();
-
-            applyMovement();
+        // Handle current task (both movement and progression)
+        if (brainTask != null) {
+            // Handle movement for tasks that require location
+            if (brainTask instanceof LocationalTask) {
+                LocationalTask t = (LocationalTask) brainTask;
+                
+                targetX = t.getRequiredBuilding().getX();
+                targetY = t.getRequiredBuilding().getY();
+                
+                applyMovement();
+            }
+            
+            // Progress the task - this ensures task progression benefits from simulation speed
+            if (brainTask.hasRequiredLocation()) {
+                // Only progress task if at required location
+                if (brainTask.isAtRequiredLocation(this)) {
+                    brainTask.tick();
+                }
+            } else {
+                // Progress non-locational tasks
+                brainTask.tick();
+            }
         }
         // Handle legacy tasks (for backward compatibility)
-        else if (brainTask == null && currentTask != null) {
+        else if (currentTask != null) {
             processLegacyTask();
         }
         // If no task is assigned at all, ensure movement continues
-        else if (brainTask == null && currentTask == null) {
+        else {
             // Continue movement to target if we're not there yet
             float distance = (float) Math.hypot(targetX - x, targetY - y);
             if (distance > 0.01f) {
                 applyMovement();
             }
-
         }
 
 
@@ -537,13 +550,6 @@ public class Villager extends Entity {
         tooltip.addLine(String.format("Hunger: %.0f%%", hunger));
         tooltip.addLine(String.format("Happiness: %.0f%%", happiness));
 
-        // Add inventory info if not empty
-        if (!inventory.getStacks().isEmpty()) {
-            tooltip.addLine("Inventory:");
-            inventory.getStacks().forEach(stack ->
-                    tooltip.addLine("  " + stack.toString())
-            );
-        }
 
         return tooltip;
     }

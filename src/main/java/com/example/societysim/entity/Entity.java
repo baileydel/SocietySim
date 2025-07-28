@@ -180,6 +180,24 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
 
     /** Get the current movement speed. */
     public float getSpeed() { return speed; }
+    
+    /**
+     * Gets the effective movement speed considering the simulation speed factor.
+     * This makes villagers move visually faster when the game is sped up.
+     * 
+     * @return the effective speed including simulation speed multiplier
+     */
+    protected float getEffectiveSpeed() {
+        // Get the game world to access simulation engine
+        GameWorld world = getGameWorld();
+        if (world != null && world.getSimulationEngine() != null) {
+            int speedFactor = world.getSimulationEngine().getSpeedFactor();
+            return speed * speedFactor;
+        }
+        
+        // Fallback to normal speed if no access to simulation engine
+        return speed;
+    }
 
     /**
      * Apply one tick of pathfinding-based movement toward target.
@@ -217,14 +235,17 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
         float dy = waypoint.y - y;
         float dist = (float) Math.hypot(dx, dy);
         
-        if (dist <= speed * 1.5f) {
+        // Get effective speed considering simulation speed factor
+        float effectiveSpeed = getEffectiveSpeed();
+        
+        if (dist <= effectiveSpeed * 1.5f) {
             // Close enough to waypoint, move to next one
             currentWaypointIndex++;
             setPosition(waypoint.x, waypoint.y);
         } else {
             // Move towards waypoint
-            float newX = x + speed * dx / dist;
-            float newY = y + speed * dy / dist;
+            float newX = x + effectiveSpeed * dx / dist;
+            float newY = y + effectiveSpeed * dy / dist;
             
             // Use simple collision detection for waypoint movement
             if (!hasWallCollision(newX, newY)) {
@@ -244,11 +265,14 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
         float dy = targetY - y;
         float dist = (float) Math.hypot(dx, dy);
         
-        if (dist <= speed) {
+        // Get effective speed considering simulation speed factor
+        float effectiveSpeed = getEffectiveSpeed();
+        
+        if (dist <= effectiveSpeed) {
             setPosition(targetX, targetY);
         } else {
-            float newX = x + speed * dx / dist;
-            float newY = y + speed * dy / dist;
+            float newX = x + effectiveSpeed * dx / dist;
+            float newY = y + effectiveSpeed * dy / dist;
             
             if (!hasWallCollision(newX, newY)) {
                 setPosition(newX, newY);

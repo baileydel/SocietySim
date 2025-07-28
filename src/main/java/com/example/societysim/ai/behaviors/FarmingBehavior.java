@@ -38,26 +38,27 @@ public class FarmingBehavior implements Behavior {
         if (!(entity instanceof Villager)) return tasks;
         Villager villager = (Villager) entity;
 
-        /*
+        // Check farms in the village's sub-areas (where farms are located)
         // Aggressive: first harvest any ready crops
-        for (Building b : villager.getHome().getBuildings()) {
-            if (b instanceof Farm) {
-                Farm farm = (Farm) b;
+        for (com.example.societysim.world.Area area : villager.getHome().getSubAreas()) {
+            if (area instanceof Farm) {
+                Farm farm = (Farm) area;
                 if (farm.hasProduceReady()) {
                     try {
                         Task t = new HarvestTask(villager, farm);
                         tasks.add(new TaskWithPriority(t, AGGRESSIVE_HARVEST_PRIORITY));
                         return tasks;
-                    } catch (Exception ignored) {}
+                    } catch (Exception ignored) {
+                        System.out.println("FarmingBehavior: Failed to create harvest task - " + ignored.getMessage());
+                    }
                 }
             }
         }
 
-
         // Aggressive: then plant if possible
-        for (Building b : villager.getHome().getBuildings()) {
-            if (b instanceof Farm) {
-                Farm farm = (Farm) b;
+        for (com.example.societysim.world.Area area : villager.getHome().getSubAreas()) {
+            if (area instanceof Farm) {
+                Farm farm = (Farm) area;
                 if (farm.canPlant()) {
                     try {
                         Item seed = farm.getCropType().getSeedItem();
@@ -67,38 +68,43 @@ public class FarmingBehavior implements Behavior {
                             tasks.add(new TaskWithPriority(t, AGGRESSIVE_PLANT_PRIORITY));
                             return tasks;
                         }
-                    } catch (Exception ignored) {}
+                    } catch (Exception ignored) {
+                        System.out.println("FarmingBehavior: Failed to create plant task - " + ignored.getMessage());
+                    }
                 }
             }
         }
 
-
         // Normal: harvest all ready crops
-        for (Building b : villager.getHome().getBuildings()) {
-            if (b instanceof Farm) {
-                Farm farm = (Farm) b;
+        for (com.example.societysim.world.Area area : villager.getHome().getSubAreas()) {
+            if (area instanceof Farm) {
+                Farm farm = (Farm) area;
                 if (farm.hasProduceReady()) {
                     try {
                         Task t = new HarvestTask(villager, farm);
                         tasks.add(new TaskWithPriority(t, HARVEST_PRIORITY));
-                    } catch (Exception ignored) {}
+                    } catch (Exception ignored) {
+                        System.out.println("FarmingBehavior: Failed to create harvest task - " + ignored.getMessage());
+                    }
                 }
             }
         }
 
         // Normal: plant on empty farms
-        for (Building b : villager.getHome().getBuildings()) {
-            if (b instanceof Farm) {
-                Farm farm = (Farm) b;
+        for (com.example.societysim.world.Area area : villager.getHome().getSubAreas()) {
+            if (area instanceof Farm) {
+                Farm farm = (Farm) area;
                 if (farm.canPlant()) {
                     try {
                         Task t = new PlantTask(villager, farm);
                         tasks.add(new TaskWithPriority(t, PLANT_PRIORITY));
-                    } catch (Exception ignored) {}
+                    } catch (Exception ignored) {
+                        System.out.println("FarmingBehavior: Failed to create plant task - " + ignored.getMessage());
+                    }
                 }
             }
         }
-     */
+
         return tasks;
     }
 

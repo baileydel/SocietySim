@@ -9,74 +9,142 @@ import com.example.societysim.ui.Tooltip;
 import com.example.societysim.world.Area;
 import org.joml.Vector4f;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * A farm where you must plant seeds; seedlings take GROW_DURATION
- * ticks to mature into produce, which you then harvest.
+ * A farm containing multiple plots where villagers can plant different crops.
+ * Each plot can be individually planted and harvested.
  * Now extends Area to allow containing other buildings.
  */
 public class Farm extends Area implements ITickable, IRenderable {
-    private final IPlantable cropType;
-    private int plantedBatches = 0;
-    private int growProgress = 0;
-    private int produceStock = 0;
-
+    private final IPlantable defaultCropType;
+    private final List<FarmPlot> plots = new ArrayList<>();
+    
     // Track activity status for visual feedback
     private int lastPlantedAmount = 0;
     private int lastPlantedTick = -100;
     private int lastHarvestAmount = 0;
     private int lastHarvestTick = -100;
 
-    // Colors for different farm states
-    private final Vector4f readyToPlantColor = new Vector4f(0.5f, 0.35f, 0.05f, 1.0f); // Brown
-    private final Vector4f growingColor = new Vector4f(0.0f, 0.5f, 0.0f, 1.0f); // Green
-    private final Vector4f readyToHarvestColor = new Vector4f(0.85f, 0.65f, 0.13f, 1.0f); // Gold
+    // Colors for farm border and background
+    private final Vector4f farmBackgroundColor = new Vector4f(0.4f, 0.3f, 0.2f, 1.0f); // Medium brown
+    private final Vector4f farmBorderColor = new Vector4f(0.3f, 0.2f, 0.1f, 1.0f); // Dark brown
 
     // Progress bar colors
     private final Vector4f progressBarBgColor = new Vector4f(0.5f, 0.5f, 0.5f, 0.8f); // Gray
     private final Vector4f progressBarFillColor = new Vector4f(0.0f, 0.8f, 0.0f, 0.8f); // Bright green
 
     /**
-     * Creates a new farm.
+     * Creates a new farm with multiple plots.
      *
      * @param x the x-coordinate
      * @param y the y-coordinate
      * @param width the width
      * @param height the height
-     * @param cropType the type of crop to grow
+     * @param defaultCropType the default type of crop for this farm
      */
-    public Farm(double x, double y, double width, double height, IPlantable cropType) {
+    public Farm(double x, double y, double width, double height, IPlantable defaultCropType) {
         super("Farm", (float) x, (float) y, (float) width, (float) height);
-        this.cropType = cropType;
-
-        // Set initial color based on farm state
-        updateColor();
+        this.defaultCropType = defaultCropType;
+        
+        // Create plots within the farm
+        createPlots();
     }
-
+    
     /**
-     * Updates the farm's color based on its current state.
-     * Color is now handled in getColor() method for rendering.
+     * Creates individual plots within the farm.
+     * Arranges plots in a grid pattern with some spacing.
      */
-    private void updateColor() {
-        // Color is now dynamically determined in getColor() method
-        // This method kept for compatibility but no longer needed
+    private void createPlots() {
+        float plotSize = 12.0f; // Size of each plot
+        float spacing = 2.0f; // Space between plots
+        float margin = 4.0f; // Margin from farm edges
+        
+        float availableWidth = getWidth() - 2 * margin;
+        float availableHeight = getHeight() - 2 * margin;
+        
+        int plotsPerRow = (int) Math.floor((availableWidth + spacing) / (plotSize + spacing));
+        int plotsPerCol = (int) Math.floor((availableHeight + spacing) / (plotSize + spacing));
+        
+        // Ensure we have at least one plot
+        plotsPerRow = Math.max(1, plotsPerRow);
+        plotsPerCol = Math.max(1, plotsPerCol);
+        
+        // Center the grid
+        float totalGridWidth = plotsPerRow * plotSize + (plotsPerRow - 1) * spacing;
+        float totalGridHeight = plotsPerCol * plotSize + (plotsPerCol - 1) * spacing;
+        float startX = getX() + (getWidth() - totalGridWidth) / 2;
+        float startY = getY() + (getHeight() - totalGridHeight) / 2;
+        
+        for (int row = 0; row < plotsPerCol; row++) {
+            for (int col = 0; col < plotsPerRow; col++) {
+                float plotX = startX + col * (plotSize + spacing);
+                float plotY = startY + row * (plotSize + spacing);
+                plots.add(new FarmPlot(plotX, plotY, plotSize, plotSize));
+            }
+        }
     }
 
     public IPlantable getCropType() {
-        return cropType;
+        return defaultCropType;
+    }
+    
+    /**
+     * Gets the default crop type for this farm.
+     */
+    public IPlantable getDefaultCropType() {
+        return defaultCropType;
+    }
+    
+    /**
+     * Gets all plots in this farm.
+     */
+    public List<FarmPlot> getPlots() {
+        return new ArrayList<>(plots);
+    }
+    
+    /**
+     * Finds a plot at the specified coordinates.
+     */
+    public FarmPlot findPlotAt(float x, float y) {
+        for (FarmPlot plot : plots) {
+            if (plot.isInside(x, y)) {
+                return plot;
+            }
+        }
+        return null;
+    }
+    
+    /**
+     * Gets the first empty plot that can be planted.
+     */
+    public FarmPlot getFirstEmptyPlot() {
+        for (FarmPlot plot : plots) {
+            if (plot.canPlant()) {
+                return plot;
+            }
+        }
+        return null;
+    }
+    
+    /**
+     * Gets the first plot with produce ready to harvest.
+     */
+    public FarmPlot getFirstHarvestableplot() {
+        for (FarmPlot plot : plots) {
+            if (plot.hasProduceReady()) {
+                return plot;
+            }
+        }
+        return null;
     }
 
     @Override
     public void tick() {
-        if (plantedBatches > 0) {
-            growProgress++;
-            if (growProgress >= cropType.getGrowDuration()) {
-                produceStock += plantedBatches * cropType.getProducePerBatch();
-                plantedBatches = 0;
-                growProgress = 0;
-
-                // Update color when state changes
-                updateColor();
-            }
+        // Update all plots
+        for (FarmPlot plot : plots) {
+            plot.tick();
         }
 
         // Fade out indicators
@@ -89,25 +157,47 @@ public class Farm extends Area implements ITickable, IRenderable {
     }
 
     /**
-     * Plant `batches` worth of seeds (villager must remove seeds from inventory beforehand).
+     * Plant seeds in the first available plot.
+     * This method maintains compatibility with the original Farm interface.
      *
      * @param batches number of batches to plant
      * @return true if planting succeeded
      */
     public boolean plant(int batches) {
         if (batches <= 0) return false;
-        if (plantedBatches > 0) return false; // Already planted
-
-        plantedBatches += batches;
-
-        // Track for visual feedback
-        lastPlantedAmount = batches;
-        lastPlantedTick = 60; // Show indicator for 60 ticks
-
-        // Update color when state changes
-        updateColor();
-
-        return true;
+        
+        FarmPlot emptyPlot = getFirstEmptyPlot();
+        if (emptyPlot == null) return false;
+        
+        boolean success = emptyPlot.plant(defaultCropType, batches);
+        if (success) {
+            // Track for visual feedback
+            lastPlantedAmount = batches;
+            lastPlantedTick = 60; // Show indicator for 60 ticks
+        }
+        
+        return success;
+    }
+    
+    /**
+     * Plant seeds in a specific plot.
+     *
+     * @param plot the plot to plant in
+     * @param cropType the type of crop to plant
+     * @param batches number of batches to plant
+     * @return true if planting succeeded
+     */
+    public boolean plantInPlot(FarmPlot plot, IPlantable cropType, int batches) {
+        if (plot == null || !plots.contains(plot)) return false;
+        
+        boolean success = plot.plant(cropType, batches);
+        if (success) {
+            // Track for visual feedback
+            lastPlantedAmount = batches;
+            lastPlantedTick = 60; // Show indicator for 60 ticks
+        }
+        
+        return success;
     }
 
     public Tooltip createTooltip(float mouseX, float mouseY) {
@@ -116,62 +206,81 @@ public class Farm extends Area implements ITickable, IRenderable {
         // Add the building name
         tooltip.addLine(getName());
 
-        // Add crop type information
-        tooltip.addLine("Crop: " + cropType.getProduceItem().getDisplayName());
+        // Add default crop type information
+        tooltip.addLine("Default Crop: " + defaultCropType.getProduceItem().getDisplayName());
 
-        // Add status information with appropriate coloring
-        if (hasProduceReady()) {
-            tooltip.addLine("Status: Ready to harvest");
-            tooltip.addLine("Produce: " + produceStock);
-        } else if (isGrowing()) {
-            tooltip.addLine("Status: Growing");
-            tooltip.addLine(String.format("Progress: %.1f%%", getGrowthFraction() * 100));
-        } else {
-            tooltip.addLine("Status: Ready for planting");
+        // Count plot states
+        int emptyPlots = 0;
+        int growingPlots = 0;
+        int readyPlots = 0;
+        
+        for (FarmPlot plot : plots) {
+            if (plot.hasProduceReady()) {
+                readyPlots++;
+            } else if (plot.isGrowing()) {
+                growingPlots++;
+            } else if (plot.isEmpty()) {
+                emptyPlots++;
+            }
         }
-
-        // Yield information
-        tooltip.addLine("Yield: " + cropType.getProducePerBatch() + " produce + " +
-                cropType.getSeedReturnPerBatch() + " seeds");
+        
+        tooltip.addLine("Plots: " + plots.size() + " total");
+        tooltip.addLine("  Empty: " + emptyPlots);
+        tooltip.addLine("  Growing: " + growingPlots);
+        tooltip.addLine("  Ready: " + readyPlots);
 
         return tooltip;
     }
 
     /**
-     * Check if this farm is ready for planting (no crops growing).
+     * Check if this farm has any empty plots for planting.
      *
-     * @return true if the farm can be planted
+     * @return true if the farm has plantable plots
      */
     public boolean canPlant() {
-        return plantedBatches == 0 && growProgress == 0 && produceStock == 0;
+        return getFirstEmptyPlot() != null;
     }
 
     /**
-     * Check if this farm has produce ready to harvest.
+     * Check if this farm has any produce ready to harvest.
      *
      * @return true if there is produce to harvest
      */
     public boolean hasProduceReady() {
-        return produceStock > 0;
+        return getFirstHarvestableplot() != null;
     }
 
     /**
-     * Check if crops are still growing.
+     * Check if any crops are still growing.
      *
      * @return true if crops are growing
      */
     public boolean isGrowing() {
-        return plantedBatches > 0 && growProgress < cropType.getGrowDuration();
+        for (FarmPlot plot : plots) {
+            if (plot.isGrowing()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
-     * Returns the growth progress as a fraction (0.0 to 1.0).
+     * Returns the average growth progress as a fraction (0.0 to 1.0).
      *
-     * @return growth progress fraction
+     * @return average growth progress fraction
      */
     public double getGrowthFraction() {
-        if (plantedBatches == 0) return 0.0;
-        return (double) growProgress / cropType.getGrowDuration();
+        int growingPlots = 0;
+        double totalProgress = 0.0;
+        
+        for (FarmPlot plot : plots) {
+            if (plot.isGrowing()) {
+                growingPlots++;
+                totalProgress += plot.getGrowthFraction();
+            }
+        }
+        
+        return growingPlots > 0 ? totalProgress / growingPlots : 0.0;
     }
 
     /**
@@ -180,59 +289,107 @@ public class Farm extends Area implements ITickable, IRenderable {
      * @return number of available batches
      */
     public int getAvailableBatches() {
-        return produceStock / cropType.getProducePerBatch();
-    }
-
-    public int getPlantedBatches() {
-        return plantedBatches;
-    }
-
-    /** How many ticks of growth have elapsed on the current crop. */
-    public int getGrowProgress() {
-        return growProgress;
-    }
-
-    /** How many units of produce are sitting in stock. */
-    public int getProduceStock() {
-        return produceStock;
+        int totalBatches = 0;
+        for (FarmPlot plot : plots) {
+            if (plot.hasProduceReady() && plot.getCropType() != null) {
+                totalBatches += plot.getProduceStock() / plot.getCropType().getProducePerBatch();
+            }
+        }
+        return totalBatches;
     }
 
     /**
-     * Harvest up to `maxBatches` worth of produce as an ItemStack.
+     * Gets the total number of planted batches across all plots.
+     */
+    public int getPlantedBatches() {
+        int total = 0;
+        for (FarmPlot plot : plots) {
+            total += plot.getPlantedBatches();
+        }
+        return total;
+    }
+
+    /**
+     * Gets the average growth progress across all plots.
+     */
+    public int getGrowProgress() {
+        int growingPlots = 0;
+        int totalProgress = 0;
+        
+        for (FarmPlot plot : plots) {
+            if (plot.isGrowing()) {
+                growingPlots++;
+                totalProgress += plot.getGrowProgress();
+            }
+        }
+        
+        return growingPlots > 0 ? totalProgress / growingPlots : 0;
+    }
+
+    /**
+     * Gets the total produce stock across all plots.
+     */
+    public int getProduceStock() {
+        int total = 0;
+        for (FarmPlot plot : plots) {
+            total += plot.getProduceStock();
+        }
+        return total;
+    }
+
+    /**
+     * Harvest up to `maxBatches` worth of produce from the first ready plot.
+     * This method maintains compatibility with the original Farm interface.
      *
      * @param maxBatches maximum number of batches to harvest
      * @return ItemStack of harvested produce, or null if none
      */
     public ItemStack harvestProduce(int maxBatches) {
-        int readyBatches = produceStock / cropType.getProducePerBatch();
-        int toHarvest = Math.min(maxBatches, readyBatches);
-        if (toHarvest <= 0) return null;
-
-        int amount = toHarvest * cropType.getProducePerBatch();
-        produceStock -= amount;
-
-        // Track last harvest for visual feedback
-        lastHarvestAmount = amount;
-        lastHarvestTick = 60; // Show indicator for 60 ticks
-
-        // Update color when state changes
-        if (produceStock == 0) {
-            updateColor();
+        FarmPlot readyPlot = getFirstHarvestableplot();
+        if (readyPlot == null) return null;
+        
+        ItemStack result = readyPlot.harvestProduce(maxBatches);
+        if (result != null) {
+            // Track last harvest for visual feedback
+            lastHarvestAmount = result.getCount();
+            lastHarvestTick = 60; // Show indicator for 60 ticks
         }
-
-        return new ItemStack(cropType.getProduceItem(), amount);
+        
+        return result;
+    }
+    
+    /**
+     * Harvest produce from a specific plot.
+     *
+     * @param plot the plot to harvest from
+     * @param maxBatches maximum number of batches to harvest
+     * @return ItemStack of harvested produce, or null if none
+     */
+    public ItemStack harvestProduceFromPlot(FarmPlot plot, int maxBatches) {
+        if (plot == null || !plots.contains(plot)) return null;
+        
+        ItemStack result = plot.harvestProduce(maxBatches);
+        if (result != null) {
+            // Track last harvest for visual feedback
+            lastHarvestAmount = result.getCount();
+            lastHarvestTick = 60; // Show indicator for 60 ticks
+        }
+        
+        return result;
     }
 
     /**
      * Harvest seeds returned per batch as an ItemStack.
+     * Uses the first ready plot for compatibility.
      *
      * @param batches number of batches
      * @return ItemStack of harvested seeds, or null if none
      */
     public ItemStack harvestSeeds(int batches) {
-        if (batches <= 0) return null;
-        int amount = batches * cropType.getSeedReturnPerBatch();
-        return new ItemStack(cropType.getSeedItem(), amount);
+        FarmPlot readyPlot = getFirstHarvestableplot();
+        if (readyPlot == null) return null;
+        
+        return readyPlot.harvestSeeds(batches);
     }
 
     /**
@@ -299,14 +456,7 @@ public class Farm extends Area implements ITickable, IRenderable {
             return new Vector4f(0.0f, 1.0f, 1.0f, 1.0f); // Cyan for selected
         }
         
-        // Return current state color
-        if (hasProduceReady()) {
-            return readyToHarvestColor;
-        } else if (isGrowing()) {
-            return growingColor;
-        } else {
-            return readyToPlantColor;
-        }
+        return farmBackgroundColor; // Medium brown background
     }
 
     @Override
@@ -326,10 +476,19 @@ public class Farm extends Area implements ITickable, IRenderable {
 
     @Override
     public void customRender(WorldRenderer renderer, boolean isSelected) {
-        // Add a border for selected farms
-        if (isSelected) {
-            Vector4f borderColor = new Vector4f(1.0f, 1.0f, 1.0f, 1.0f); // White
-            renderer.renderOutline(getX(), getY(), getWidth(), getHeight(), borderColor, 2.0f);
+        // Render farm border
+        Vector4f borderColor = isSelected ? 
+            new Vector4f(1.0f, 1.0f, 1.0f, 1.0f) : // White for selected
+            farmBorderColor; // Dark brown for normal
+        renderer.renderOutline(getX(), getY(), getWidth(), getHeight(), borderColor, 2.0f);
+        
+        // Render all plots
+        for (FarmPlot plot : plots) {
+            // Render plot background
+            renderer.renderRectangle(plot.getX(), plot.getY(), plot.getWidth(), plot.getHeight(), plot.getColor(false));
+            
+            // Render plot with custom rendering (borders, progress bars, etc.)
+            plot.customRender(renderer, isSelected);
         }
     }
 

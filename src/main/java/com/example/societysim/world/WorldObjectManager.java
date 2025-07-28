@@ -8,25 +8,22 @@ import com.example.societysim.objects.Stone;
 import com.example.societysim.objects.Tree;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /**
  * Manages world objects like trees, stones, and other environmental features.
  * Handles spawning, updating, and removing these objects with improved placement logic.
- * Trees are generated in more realistic clusters, and all objects avoid overlapping.
- * MODIFIED: Updated to support rare fruit-bearing trees and removed stone respawning.
+ * Uses generic collections to handle any type of world object that extends Building.
+ * REFACTORED: Now uses generic approach instead of hardcoded object types.
  */
 public class WorldObjectManager implements ITickable {
-    // Collections for objects
-    private final List<Tree> trees = new ArrayList<>();
-    private final List<Stone> stones = new ArrayList<>();
-
-    // Pending collections for safe modification
-    private final List<Tree> pendingTreeAdditions = new ArrayList<>();
-    private final List<Tree> pendingTreeRemovals = new ArrayList<>();
-    private final List<Stone> pendingStoneAdditions = new ArrayList<>();
-    private final List<Stone> pendingStoneRemovals = new ArrayList<>();
+    // Generic collections for objects
+    private final Map<Class<? extends Building>, List<Building>> objects = new HashMap<>();
+    private final Map<Class<? extends Building>, List<Building>> pendingAdditions = new HashMap<>();
+    private final Map<Class<? extends Building>, List<Building>> pendingRemovals = new HashMap<>();
     private boolean isUpdating = false;
 
     private final Random random = new Random();
@@ -52,8 +49,6 @@ public class WorldObjectManager implements ITickable {
     private static final int INITIAL_STONES = 15;
     private static final int MAX_STONES = 50;
 
-    // MODIFIED: Removed stone generation interval and counter
-
     // Object placement settings
     private static final float MIN_DISTANCE_BETWEEN_OBJECTS = 20.0f;
     private static final float MIN_DISTANCE_FROM_BUILDINGS = 15.0f;
@@ -66,6 +61,21 @@ public class WorldObjectManager implements ITickable {
      */
     public WorldObjectManager(GameWorld gameWorld) {
         this.gameWorld = gameWorld;
+        
+        // Initialize collections for known object types
+        initializeCollections(Tree.class);
+        initializeCollections(Stone.class);
+    }
+    
+    /**
+     * Initializes collections for a specific object type.
+     *
+     * @param objectType the class of the object type
+     */
+    private void initializeCollections(Class<? extends Building> objectType) {
+        objects.put(objectType, new ArrayList<>());
+        pendingAdditions.put(objectType, new ArrayList<>());
+        pendingRemovals.put(objectType, new ArrayList<>());
     }
 
     /**
@@ -143,7 +153,7 @@ public class WorldObjectManager implements ITickable {
                 if (isValidTreeLocation(treeX, treeY, stage)) {
                     // MODIFIED: Create tree with explicit fruit-bearing status
                     Tree tree = new Tree(treeX, treeY, stage, canBearFruit);
-                    addTree(tree);
+                    addObject(tree);
 
                     // Log fruit-bearing trees for debugging
                     if (canBearFruit) {
@@ -154,7 +164,7 @@ public class WorldObjectManager implements ITickable {
         }
 
         // Add some individual trees outside of clusters
-        int remainingTrees = Math.max(0, INITIAL_TREES - trees.size());
+        int remainingTrees = Math.max(0, INITIAL_TREES - getTreeCount());
         for (int i = 0; i < remainingTrees; i++) {
             placeIndividualTree();
         }
@@ -216,7 +226,7 @@ public class WorldObjectManager implements ITickable {
             if (isValidTreeLocation(x, y, stage)) {
                 // MODIFIED: Create tree with explicit fruit-bearing status
                 Tree tree = new Tree(x, y, stage, canBearFruit);
-                addTree(tree);
+                addObject(tree);
 
                 // Log fruit-bearing trees for debugging
                 if (canBearFruit) {
@@ -263,7 +273,7 @@ public class WorldObjectManager implements ITickable {
 
             if (isValidStoneLocation(x, y, size)) {
                 Stone stone = new Stone(x, y, size);
-                addStone(stone);
+                addObject(stone);
                 return true;
             }
         }
@@ -320,86 +330,121 @@ public class WorldObjectManager implements ITickable {
     }
 
     /**
-     * Adds a tree to the world.
+     * Generic method to add any world object.
+     *
+     * @param object the object to add
+     * @param <T> the type of the object
+     */
+    @SuppressWarnings("unchecked")
+    public <T extends Building> void addObject(T object) {
+        Class<T> objectType = (Class<T>) object.getClass();
+        
+        // Ensure collections exist for this type
+        if (!objects.containsKey(objectType)) {
+            initializeCollections(objectType);
+        }
+        
+        if (isUpdating) {
+            pendingAdditions.get(objectType).add(object);
+        } else {
+            objects.get(objectType).add(object);
+
+            // Register object with simulation engine if it's tickable
+            if (object instanceof ITickable && gameWorld.getSimulationEngine() != null) {
+                gameWorld.getSimulationEngine().registerSystem((ITickable) object);
+            }
+        }
+    }
+    
+    /**
+     * Adds a tree to the world (backward compatibility).
      *
      * @param tree the tree to add
      */
     public void addTree(Tree tree) {
-        if (isUpdating) {
-            pendingTreeAdditions.add(tree);
-        } else {
-            trees.add(tree);
-
-            // Register tree with simulation engine
-            if (gameWorld.getSimulationEngine() != null) {
-                gameWorld.getSimulationEngine().registerSystem(tree);
-            }
-        }
+        addObject(tree);
     }
 
     /**
-     * Adds a stone to the world.
+     * Adds a stone to the world (backward compatibility).
      *
      * @param stone the stone to add
      */
     public void addStone(Stone stone) {
-        if (isUpdating) {
-            pendingStoneAdditions.add(stone);
-        } else {
-            stones.add(stone);
-
-            // Register stone with simulation engine
-            if (gameWorld.getSimulationEngine() != null) {
-                gameWorld.getSimulationEngine().registerSystem(stone);
-            }
-        }
+        addObject(stone);
     }
 
     /**
-     * Removes a tree from the world.
+     * Generic method to remove any world object.
+     *
+     * @param object the object to remove
+     * @param <T> the type of the object
+     * @return true if the object was or will be removed
+     */
+    @SuppressWarnings("unchecked")
+    public <T extends Building> boolean removeObject(T object) {
+        Class<T> objectType = (Class<T>) object.getClass();
+        
+        if (!objects.containsKey(objectType)) {
+            return false;
+        }
+        
+        if (isUpdating) {
+            pendingRemovals.get(objectType).add(object);
+            return objects.get(objectType).contains(object);
+        } else {
+            // Unregister object from simulation engine if it's tickable
+            if (object instanceof ITickable && gameWorld.getSimulationEngine() != null) {
+                gameWorld.getSimulationEngine().unregisterSystem((ITickable) object);
+            }
+            
+            return objects.get(objectType).remove(object);
+        }
+    }
+    
+    /**
+     * Removes a tree from the world (backward compatibility).
      *
      * @param tree the tree to remove
      * @return true if the tree was or will be removed
      */
     public boolean removeTree(Tree tree) {
-        if (isUpdating) {
-            pendingTreeRemovals.add(tree);
-            return trees.contains(tree);
-        } else {
-            // Unregister tree from simulation engine
-            if (gameWorld.getSimulationEngine() != null) {
-                gameWorld.getSimulationEngine().unregisterSystem(tree);
-            }
-            return trees.remove(tree);
-        }
+        return removeObject(tree);
     }
 
     /**
-     * Removes a stone from the world.
+     * Removes a stone from the world (backward compatibility).
      *
      * @param stone the stone to remove
      * @return true if the stone was or will be removed
      */
     public boolean removeStone(Stone stone) {
-        if (isUpdating) {
-            pendingStoneRemovals.add(stone);
-            return stones.contains(stone);
-        } else {
-            // Unregister stone from simulation engine
-            if (gameWorld.getSimulationEngine() != null) {
-                gameWorld.getSimulationEngine().unregisterSystem(stone);
-            }
-            return stones.remove(stone);
-        }
+        return removeObject(stone);
     }
 
     /**
-     * Gets all trees in the world.
+     * Generic method to get all objects of a specific type.
+     *
+     * @param objectType the class of the object type
+     * @param <T> the type of the objects
+     * @return a list of all objects of the specified type
+     */
+    @SuppressWarnings("unchecked")
+    public <T extends Building> List<T> getObjects(Class<T> objectType) {
+        List<Building> objectList = objects.get(objectType);
+        if (objectList == null) {
+            return new ArrayList<>();
+        }
+        return new ArrayList<>((List<T>) objectList);
+    }
+    
+    /**
+     * Gets all trees in the world (backward compatibility).
      *
      * @return a list of all trees
      */
     public List<Tree> getTrees() {
-        return new ArrayList<>(trees);
+        return getObjects(Tree.class);
     }
 
     /**
@@ -409,7 +454,7 @@ public class WorldObjectManager implements ITickable {
      */
     public List<Tree> getFruitBearingTrees() {
         List<Tree> fruitTrees = new ArrayList<>();
-        for (Tree tree : trees) {
+        for (Tree tree : getObjects(Tree.class)) {
             if (tree.isFruitBearing()) {
                 fruitTrees.add(tree);
             }
@@ -418,46 +463,53 @@ public class WorldObjectManager implements ITickable {
     }
 
     /**
-     * Gets all stones in the world.
+     * Gets all stones in the world (backward compatibility).
      *
      * @return a list of all stones
      */
     public List<Stone> getStones() {
-        return new ArrayList<>(stones);
+        return getObjects(Stone.class);
     }
 
     /**
-     * Finds a tree at the specified position.
+     * Generic method to find an object at the specified position.
+     *
+     * @param x the x-coordinate
+     * @param y the y-coordinate
+     * @param objectType the class of the object type to search for
+     * @param <T> the type of the object
+     * @return the object at the position, or null if none
+     */
+    public <T extends Building> T findObjectAt(float x, float y, Class<T> objectType) {
+        List<T> objectList = getObjects(objectType);
+        for (T object : objectList) {
+            if (object.isInside(x, y)) {
+                return object;
+            }
+        }
+        return null;
+    }
+    
+    /**
+     * Finds a tree at the specified position (backward compatibility).
      *
      * @param x the x-coordinate
      * @param y the y-coordinate
      * @return the tree at the position, or null if none
      */
     public Tree findTreeAt(float x, float y) {
-        // Use a copy to avoid concurrent modification
-        for (Tree tree : new ArrayList<>(trees)) {
-            if (tree.isInside(x, y)) {
-                return tree;
-            }
-        }
-        return null;
+        return findObjectAt(x, y, Tree.class);
     }
 
     /**
-     * Finds a stone at the specified position.
+     * Finds a stone at the specified position (backward compatibility).
      *
      * @param x the x-coordinate
      * @param y the y-coordinate
      * @return the stone at the position, or null if none
      */
     public Stone findStoneAt(float x, float y) {
-        // Use a copy to avoid concurrent modification
-        for (Stone stone : new ArrayList<>(stones)) {
-            if (stone.isInside(x, y)) {
-                return stone;
-            }
-        }
-        return null;
+        return findObjectAt(x, y, Stone.class);
     }
 
     @Override
@@ -469,7 +521,7 @@ public class WorldObjectManager implements ITickable {
             treeGenerationCounter++;
 
             // Only try to generate a tree if counter threshold is met AND a probability check passes
-            if (trees.size() < MAX_TREES && treeGenerationCounter >= NEW_TREE_INTERVAL) {
+            if (getTreeCount() < MAX_TREES && treeGenerationCounter >= NEW_TREE_INTERVAL) {
                 treeGenerationCounter = 0;
 
                 // Added probability check - only 25% chance to attempt tree generation
@@ -483,19 +535,19 @@ public class WorldObjectManager implements ITickable {
             // Stones no longer respawn in the game world
 
             // Check for dead trees
-            List<Tree> treesCopy = new ArrayList<>(trees);
+            List<Tree> treesCopy = getObjects(Tree.class);
             for (Tree tree : treesCopy) {
                 if (tree.getHealth() <= 0) {
-                    pendingTreeRemovals.add(tree);
+                    removeObject(tree);
                     System.out.println("Tree died and will be removed");
                 }
             }
 
             // Check for depleted stones - these will be removed but not replaced
-            List<Stone> stonesCopy = new ArrayList<>(stones);
+            List<Stone> stonesCopy = getObjects(Stone.class);
             for (Stone stone : stonesCopy) {
                 if (!stone.isHarvestable() && stone.getHealth() <= 0) {
-                    pendingStoneRemovals.add(stone);
+                    removeObject(stone);
                     System.out.println("Stone depleted and will be removed");
                 }
             }
@@ -512,41 +564,30 @@ public class WorldObjectManager implements ITickable {
      * Called at the end of each tick.
      */
     private void processPendingOperations() {
-        // Process trees
-        for (Tree tree : pendingTreeRemovals) {
-            trees.remove(tree);
-            if (gameWorld.getSimulationEngine() != null) {
-                gameWorld.getSimulationEngine().unregisterSystem(tree);
+        // Process all object types
+        for (Class<? extends Building> objectType : objects.keySet()) {
+            // Process removals
+            List<Building> removals = pendingRemovals.get(objectType);
+            for (Building object : removals) {
+                objects.get(objectType).remove(object);
+                if (object instanceof ITickable && gameWorld.getSimulationEngine() != null) {
+                    gameWorld.getSimulationEngine().unregisterSystem((ITickable) object);
+                }
             }
-        }
-
-        for (Tree tree : pendingTreeAdditions) {
-            trees.add(tree);
-            if (gameWorld.getSimulationEngine() != null) {
-                gameWorld.getSimulationEngine().registerSystem(tree);
+            
+            // Process additions
+            List<Building> additions = pendingAdditions.get(objectType);
+            for (Building object : additions) {
+                objects.get(objectType).add(object);
+                if (object instanceof ITickable && gameWorld.getSimulationEngine() != null) {
+                    gameWorld.getSimulationEngine().registerSystem((ITickable) object);
+                }
             }
+            
+            // Clear pending lists
+            removals.clear();
+            additions.clear();
         }
-
-        // Process stones - stones will be removed but no new ones will be added
-        for (Stone stone : pendingStoneRemovals) {
-            stones.remove(stone);
-            if (gameWorld.getSimulationEngine() != null) {
-                gameWorld.getSimulationEngine().unregisterSystem(stone);
-            }
-        }
-
-        for (Stone stone : pendingStoneAdditions) {
-            stones.add(stone);
-            if (gameWorld.getSimulationEngine() != null) {
-                gameWorld.getSimulationEngine().registerSystem(stone);
-            }
-        }
-
-        // Clear pending lists
-        pendingTreeRemovals.clear();
-        pendingTreeAdditions.clear();
-        pendingStoneRemovals.clear();
-        pendingStoneAdditions.clear();
     }
 
     /**
@@ -557,10 +598,10 @@ public class WorldObjectManager implements ITickable {
     private void generateNewTree() {
         // Increased threshold for spawning near existing trees
         // Now 90% chance (up from 80%) to prefer natural spread from existing trees
-        if (random.nextFloat() < 0.9f && !trees.isEmpty()) {
+        if (random.nextFloat() < 0.9f && getTreeCount() > 0) {
             // Get a list of mature trees (which can produce seeds)
             List<Tree> matureTrees = new ArrayList<>();
-            for (Tree tree : trees) {
+            for (Tree tree : getObjects(Tree.class)) {
                 if (tree.getGrowthStage() == Tree.GrowthStage.MATURE) {
                     matureTrees.add(tree);
                 }
@@ -594,7 +635,7 @@ public class WorldObjectManager implements ITickable {
                     if (isValidTreeLocation(x, y, Tree.GrowthStage.SAPLING)) {
                         // MODIFIED: Create tree with explicit fruit-bearing status
                         Tree newTree = new Tree(x, y, Tree.GrowthStage.SAPLING, canBearFruit);
-                        addTree(newTree);
+                        addObject(newTree);
 
                         // Log fruit-bearing tree creation
                         if (canBearFruit) {
@@ -623,8 +664,6 @@ public class WorldObjectManager implements ITickable {
             }
         }
     }
-
-    // MODIFIED: Removed generateNewStone() method since stones no longer respawn
 
     /**
      * Checks if a location is valid for object placement.
@@ -669,7 +708,7 @@ public class WorldObjectManager implements ITickable {
         }
 
         // Check if location overlaps with any existing tree
-        for (Tree tree : trees) {
+        for (Tree tree : getObjects(Tree.class)) {
             if (checkOverlap(x, y, width, height,
                     tree.getX(), tree.getY(),
                     tree.getWidth(), tree.getHeight(),
@@ -679,7 +718,7 @@ public class WorldObjectManager implements ITickable {
         }
 
         // Check if location overlaps with any stone
-        for (Stone stone : stones) {
+        for (Stone stone : getObjects(Stone.class)) {
             if (checkOverlap(x, y, width, height,
                     stone.getX(), stone.getY(),
                     stone.getWidth(), stone.getHeight(),
@@ -711,7 +750,7 @@ public class WorldObjectManager implements ITickable {
         }
 
         // Check if location overlaps with any existing tree
-        for (Tree tree : trees) {
+        for (Tree tree : getObjects(Tree.class)) {
             if (checkOverlap(x, y, width, height,
                     tree.getX(), tree.getY(),
                     tree.getWidth(), tree.getHeight(),
@@ -721,7 +760,7 @@ public class WorldObjectManager implements ITickable {
         }
 
         // Check if location overlaps with any stone
-        for (Stone stone : stones) {
+        for (Stone stone : getObjects(Stone.class)) {
             if (checkOverlap(x, y, width, height,
                     stone.getX(), stone.getY(),
                     stone.getWidth(), stone.getHeight(),
@@ -761,12 +800,23 @@ public class WorldObjectManager implements ITickable {
     }
 
     /**
-     * Gets the count of trees in the world.
+     * Generic method to get the count of objects of a specific type.
+     *
+     * @param objectType the class of the object type
+     * @return the number of objects of the specified type
+     */
+    public int getObjectCount(Class<? extends Building> objectType) {
+        List<Building> objectList = objects.get(objectType);
+        return objectList != null ? objectList.size() : 0;
+    }
+    
+    /**
+     * Gets the count of trees in the world (backward compatibility).
      *
      * @return the number of trees
      */
     public int getTreeCount() {
-        return trees.size();
+        return getObjectCount(Tree.class);
     }
 
     /**
@@ -776,7 +826,7 @@ public class WorldObjectManager implements ITickable {
      */
     public int getFruitTreeCount() {
         int count = 0;
-        for (Tree tree : trees) {
+        for (Tree tree : getObjects(Tree.class)) {
             if (tree.isFruitBearing()) {
                 count++;
             }
@@ -785,12 +835,12 @@ public class WorldObjectManager implements ITickable {
     }
 
     /**
-     * Gets the count of stones in the world.
+     * Gets the count of stones in the world (backward compatibility).
      *
      * @return the number of stones
      */
     public int getStoneCount() {
-        return stones.size();
+        return getObjectCount(Stone.class);
     }
 
     /**
@@ -801,14 +851,14 @@ public class WorldObjectManager implements ITickable {
     public String getResourceStatistics() {
         StringBuilder stats = new StringBuilder();
         stats.append("World Resources:\n");
-        stats.append("  Trees: ").append(trees.size()).append("/").append(MAX_TREES).append("\n");
+        stats.append("  Trees: ").append(getTreeCount()).append("/").append(MAX_TREES).append("\n");
 
         // MODIFIED: Add fruit tree statistics
         stats.append("  Fruit Trees: ").append(getFruitTreeCount()).append(" (")
-                .append(String.format("%.1f%%", (float)getFruitTreeCount() / Math.max(1, trees.size()) * 100))
+                .append(String.format("%.1f%%", (float)getFruitTreeCount() / Math.max(1, getTreeCount()) * 100))
                 .append(")\n");
 
-        stats.append("  Stones: ").append(stones.size()).append("/").append(MAX_STONES);
+        stats.append("  Stones: ").append(getStoneCount()).append("/").append(MAX_STONES);
         stats.append(" (non-renewable)");
         return stats.toString();
     }

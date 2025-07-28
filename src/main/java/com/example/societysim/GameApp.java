@@ -127,6 +127,9 @@ public class GameApp implements GameEngine {
             worldRenderer.setShowProgressBars(showProgressBars);
             worldRenderer.setFrustumCulling(enableFrustumCulling);
             
+            // Set the world renderer in UI manager for inventory rendering
+            uiManager.setWorldRenderer(worldRenderer);
+            
             // Initialize render manager
             renderManager = new RenderManager(camera, worldRenderer, uiManager, debugOverlay);
             renderManager.setupWithGameWorld(gameWorld);

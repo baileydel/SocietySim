@@ -2,6 +2,8 @@ package com.example.societysim.ui;
 
 
 import com.example.societysim.buildings.Building;
+import com.example.societysim.buildings.Farm;
+import com.example.societysim.buildings.FarmPlot;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.engine.CalendarSystem;
 import com.example.societysim.engine.Camera;
@@ -23,7 +25,7 @@ import java.util.List;
  */
 public class UIManager {
     // Rendering
-    private final UIRenderer uiRenderer;
+    private UIRenderer uiRenderer;
     private final Camera camera;
     private final SimulationEngine engine;
 
@@ -35,6 +37,8 @@ public class UIManager {
     private Village selectedVillage = null;
     private Villager selectedVillager = null;
     private Building selectedBuilding = null;
+    private Farm selectedFarm = null;       // Added for farm selection
+    private FarmPlot selectedFarmPlot = null; // Added for farm plot selection
     private Tree selectedTree = null;       // Added for tree selection
     private Stone selectedStone = null;     // Added for stone selection
     private Wall selectedWall = null;       // Added for wall selection
@@ -72,7 +76,7 @@ public class UIManager {
         this.camera = camera;
         this.engine = engine;
 
-        // Create UI renderer
+        // Create UI renderer (WorldRenderer will be set later)
         this.uiRenderer = new UIRenderer(windowWidth, windowHeight);
 
         // Initialize UI elements
@@ -263,17 +267,7 @@ public class UIManager {
                 buttons
         );
 
-        // If a villager is selected, render its info panel only if mouse is not hovering over it
-        // (to avoid duplicate tooltips when hovering over selected entities)
-        if (selectedVillager != null && !selectedVillager.isMouseOver(camera.getLastMouseX(), camera.getLastMouseY(), camera)) {
-            // Convert villager's world coordinates to screen coordinates
-            float screenX = camera.worldToScreenX(selectedVillager.getX());
-            float screenY = camera.worldToScreenY(selectedVillager.getY());
-
-            uiRenderer.renderTooltip(
-                    selectedVillager.createTooltip(screenX, screenY)
-            );
-        }
+        // Tooltips are now only shown on hover via MouseHandler, not on selection
     }
 
     /**
@@ -367,6 +361,8 @@ public class UIManager {
         selectedVillager = null;
         selectedBuilding = null;
         selectedVillage = null;
+        selectedFarm = null;     // Add farm reset
+        selectedFarmPlot = null; // Add farm plot reset
         selectedTree = null;     // Add tree reset
         selectedStone = null;    // Add stone reset
         selectedWall = null;     // Add wall reset
@@ -384,6 +380,8 @@ public class UIManager {
         selectedVillager = villager;
         selectedBuilding = null;
         selectedVillage = null;
+        selectedFarm = null;
+        selectedFarmPlot = null;
         selectedTree = null;
         selectedStone = null;
         selectedWall = null;
@@ -401,6 +399,46 @@ public class UIManager {
         selectedBuilding = building;
         selectedVillager = null;
         selectedVillage = null;
+        selectedFarm = null;
+        selectedFarmPlot = null;
+        selectedTree = null;
+        selectedStone = null;
+        selectedWall = null;
+        
+        // Stop following when selecting other objects
+        followingVillager = false;
+    }
+
+    /**
+     * Selects a farm.
+     *
+     * @param farm the farm to select
+     */
+    public void selectFarm(Farm farm) {
+        selectedFarm = farm;
+        selectedVillager = null;
+        selectedBuilding = null;
+        selectedVillage = null;
+        selectedFarmPlot = null;
+        selectedTree = null;
+        selectedStone = null;
+        selectedWall = null;
+        
+        // Stop following when selecting other objects
+        followingVillager = false;
+    }
+
+    /**
+     * Selects a farm plot.
+     *
+     * @param farmPlot the farm plot to select
+     */
+    public void selectFarmPlot(FarmPlot farmPlot) {
+        selectedFarmPlot = farmPlot;
+        selectedVillager = null;
+        selectedBuilding = null;
+        selectedVillage = null;
+        selectedFarm = null;
         selectedTree = null;
         selectedStone = null;
         selectedWall = null;
@@ -418,6 +456,8 @@ public class UIManager {
         selectedVillage = village;
         selectedVillager = null;
         selectedBuilding = null;
+        selectedFarm = null;
+        selectedFarmPlot = null;
         selectedTree = null;
         selectedStone = null;
         selectedWall = null;
@@ -436,6 +476,8 @@ public class UIManager {
         selectedVillager = null;
         selectedBuilding = null;
         selectedVillage = null;
+        selectedFarm = null;
+        selectedFarmPlot = null;
         selectedStone = null;
         selectedWall = null;
         
@@ -453,6 +495,8 @@ public class UIManager {
         selectedVillager = null;
         selectedBuilding = null;
         selectedVillage = null;
+        selectedFarm = null;
+        selectedFarmPlot = null;
         selectedTree = null;
         selectedWall = null;
         
@@ -465,6 +509,8 @@ public class UIManager {
         selectedVillager = null;
         selectedBuilding = null;
         selectedVillage = null;
+        selectedFarm = null;
+        selectedFarmPlot = null;
         selectedTree = null;
         selectedStone = null;
         
@@ -496,6 +542,14 @@ public class UIManager {
 
     public Wall getSelectedWall() {
         return selectedWall;
+    }
+
+    public Farm getSelectedFarm() {
+        return selectedFarm;
+    }
+
+    public FarmPlot getSelectedFarmPlot() {
+        return selectedFarmPlot;
     }
 
     public FarmTaskMode getCurrentFarmTaskMode() {
@@ -538,6 +592,20 @@ public class UIManager {
      */
     public void stopFollowing() {
         followingVillager = false;
+    }
+
+    /**
+     * Sets the world renderer for the UI system.
+     * This enables textured rendering for inventory grids.
+     * 
+     * @param worldRenderer the world renderer
+     */
+    public void setWorldRenderer(com.example.societysim.rendering.WorldRenderer worldRenderer) {
+        if (uiRenderer != null) {
+            // Create a new UIRenderer with the world renderer
+            uiRenderer.cleanup();
+            uiRenderer = new UIRenderer(windowWidth, windowHeight, worldRenderer);
+        }
     }
 
     public void cleanup() {

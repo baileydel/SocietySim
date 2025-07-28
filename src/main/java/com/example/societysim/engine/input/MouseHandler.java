@@ -9,6 +9,7 @@ import com.example.societysim.tasks.Task;
 import com.example.societysim.world.GameWorld;
 import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Farm;
+import com.example.societysim.buildings.FarmPlot;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.engine.Camera;
 import com.example.societysim.engine.GameEngine;
@@ -507,12 +508,24 @@ public class MouseHandler {
             return;
         }
 
+        // Check for farm plot selection (higher priority than farm)
+        FarmPlot selectedFarmPlot = checkFarmPlotSelection(worldX, worldY);
+        if (selectedFarmPlot != null) {
+            uiManager.selectFarmPlot(selectedFarmPlot);
+            return;
+        }
+
+        // Check for farm selection
+        Farm selectedFarm = checkFarmSelection(worldX, worldY);
+        if (selectedFarm != null) {
+            uiManager.selectFarm(selectedFarm);
+            return;
+        }
+
         // Check for building selection
         Building selectedBuilding = checkBuildingSelection(worldX, worldY);
         if (selectedBuilding != null) {
             uiManager.selectBuilding(selectedBuilding);
-
-
             return;
         }
 
@@ -669,6 +682,55 @@ public class MouseHandler {
     }
 
     /**
+     * Checks for farm selection at the given world coordinates.
+     *
+     * @param worldX the x-coordinate in world space
+     * @param worldY the y-coordinate in world space
+     * @return the selected farm, or null if none
+     */
+    private Farm checkFarmSelection(float worldX, float worldY) {
+        List<Village> villages = gameWorld.getVillages();
+
+        for (Village village : villages) {
+            for (com.example.societysim.world.Area area : village.getSubAreas()) {
+                if (area instanceof Farm) {
+                    Farm farm = (Farm) area;
+                    if (farm.isInside(worldX, worldY)) {
+                        return farm;
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Checks for farm plot selection at the given world coordinates.
+     *
+     * @param worldX the x-coordinate in world space
+     * @param worldY the y-coordinate in world space
+     * @return the selected farm plot, or null if none
+     */
+    private FarmPlot checkFarmPlotSelection(float worldX, float worldY) {
+        List<Village> villages = gameWorld.getVillages();
+
+        for (Village village : villages) {
+            for (com.example.societysim.world.Area area : village.getSubAreas()) {
+                if (area instanceof Farm) {
+                    Farm farm = (Farm) area;
+                    FarmPlot plot = farm.findPlotAt(worldX, worldY);
+                    if (plot != null) {
+                        return plot;
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Checks for wall selection at the given world coordinates.
      *
      * @param worldX the x-coordinate in world space
@@ -807,6 +869,22 @@ public class MouseHandler {
             Wall wall = gameWorld.findWallAt(worldX, worldY);
             if (wall != null) {
                 currentTooltip = wall.createTooltip((float) mouseX, (float) mouseY);
+            }
+        }
+
+        // Check for tooltips on farm plots if no other tooltip (higher priority than farms)
+        if (currentTooltip == null) {
+            FarmPlot farmPlot = checkFarmPlotSelection(worldX, worldY);
+            if (farmPlot != null) {
+                currentTooltip = farmPlot.createTooltip((float) mouseX, (float) mouseY);
+            }
+        }
+
+        // Check for tooltips on farms if no other tooltip
+        if (currentTooltip == null) {
+            Farm farm = checkFarmSelection(worldX, worldY);
+            if (farm != null) {
+                currentTooltip = farm.createTooltip((float) mouseX, (float) mouseY);
             }
         }
 

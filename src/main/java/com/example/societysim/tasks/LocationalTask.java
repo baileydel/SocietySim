@@ -42,18 +42,9 @@ public abstract class LocationalTask extends Task {
         // Only perform the task if at the required location
         if (isAtRequiredLocation(entity)) {
             super.perform(entity);
-        } else {
-            // If entity has movement capabilities, try to move toward the required location
-            if (entity instanceof Villager) {
-                Villager villager = (Villager) entity;
-                // Move toward the center of the area
-                double targetX = requiredAt.getX() + requiredAt.getWidth() / 2.0;
-                double targetY = requiredAt.getY() + requiredAt.getHeight() / 2.0;
-                villager.moveTo(targetX, targetY);
-
-                villager.applyMovement();
-            }
         }
+        // Note: Movement is handled by the Brain/Villager system based on task location requirements
+        // The entity will automatically move toward the required location when this task is active
     }
 
     /**

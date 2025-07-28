@@ -9,12 +9,13 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-public class Inventory {
+public class Inventory implements IContainer {
     private final List<ItemStack> stacks = new ArrayList<>();
 
     /**
      * Add an ItemStack to this inventory, merging if possible.
      */
+    @Override
     public void add(ItemStack toAdd) {
         int remaining = toAdd.getCount();
         for (ItemStack stack : stacks) {
@@ -34,6 +35,7 @@ public class Inventory {
     /**
      * Add a number of items of the given type to this inventory.
      */
+    @Override
     public void add(Item item, int count) {
         if (count <= 0) return;
         add(new ItemStack(item, count));
@@ -42,6 +44,7 @@ public class Inventory {
     /**
      * Add a number of items by ID, using the ItemRegistry internally.
      */
+    @Override
     public void add(String itemId, int count) {
         if (count <= 0) return;
         Item item = ItemRegistry.get(itemId);
@@ -55,6 +58,7 @@ public class Inventory {
      * Remove up to `count` of the given item from inventory.
      * @return how many were actually removed.
      */
+    @Override
     public int remove(Item item, int count) {
         int needed = count;
         Iterator<ItemStack> it = stacks.iterator();
@@ -74,6 +78,7 @@ public class Inventory {
     /**
      * Remove up to `count` of the given edible item from inventory.
      */
+    @Override
     public int remove(EatableItem edible, int count) {
         return remove((Item) edible, count);
     }
@@ -81,6 +86,7 @@ public class Inventory {
     /**
      * Consume up to `count` of the given item (alias for remove).
      */
+    @Override
     public int consume(Item item, int count) {
         return remove(item, count);
     }
@@ -88,6 +94,7 @@ public class Inventory {
     /**
      * Consume up to `count` of the given edible item.
      */
+    @Override
     public int consume(EatableItem edible, int count) {
         return remove((Item) edible, count);
     }
@@ -96,6 +103,7 @@ public class Inventory {
      * Consume a single unit of the given item.
      * @return true if one was consumed.
      */
+    @Override
     public boolean consumeOne(Item item) {
         return remove(item, 1) > 0;
     }
@@ -104,6 +112,7 @@ public class Inventory {
      * Consume a single unit of the given edible item.
      * @return true if one was consumed.
      */
+    @Override
     public boolean consumeOne(EatableItem edible) {
         return remove((Item) edible, 1) > 0;
     }
@@ -111,6 +120,7 @@ public class Inventory {
     /**
      * How many of this item do I have total?
      */
+    @Override
     public int getCount(Item item) {
         return stacks.stream()
                 .filter(s -> s.getItem().getId().equals(item.getId()))
@@ -121,6 +131,7 @@ public class Inventory {
     /**
      * How many of this edible item do I have total?
      */
+    @Override
     public int getCount(EatableItem edible) {
         return getCount((Item) edible);
     }
@@ -128,6 +139,7 @@ public class Inventory {
     /**
      * Expose all stacks for UI.
      */
+    @Override
     public List<ItemStack> getStacks() {
         return stacks;
     }

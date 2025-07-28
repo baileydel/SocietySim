@@ -9,6 +9,7 @@ import com.example.societysim.objects.Stone;
 import com.example.societysim.objects.Tree;
 import com.example.societysim.rendering.RenderUtils;
 import com.example.societysim.rendering.TextRenderer;
+import com.example.societysim.rendering.WorldRenderer;
 import com.example.societysim.tasks.Task;
 import com.example.societysim.ui.components.Button;
 import org.joml.Matrix4f;
@@ -26,6 +27,12 @@ import static org.lwjgl.opengl.GL11.*;
 public class UIRenderer {
     // Batched text renderer
     private TextRenderer textRenderer;
+    
+    // World renderer for textured rendering
+    private WorldRenderer worldRenderer;
+    
+    // Container grid renderer for inventories
+    private IContainerGridRenderer gridRenderer;
 
     // Window dimensions
     private int windowWidth;
@@ -63,6 +70,13 @@ public class UIRenderer {
         this.windowHeight = windowHeight;
         init();
     }
+    
+    public UIRenderer(int windowWidth, int windowHeight, WorldRenderer worldRenderer) {
+        this.windowWidth = windowWidth;
+        this.windowHeight = windowHeight;
+        this.worldRenderer = worldRenderer;
+        init();
+    }
 
     private void init() {
         try {
@@ -74,6 +88,11 @@ public class UIRenderer {
 
             // 3) Init rectangle rendering
             RenderUtils.initRectangleRendering();
+            
+            // 4) Create container grid renderer (if world renderer is available)
+            if (worldRenderer != null) {
+                gridRenderer = new IContainerGridRenderer(textRenderer, worldRenderer);
+            }
 
         } catch (Exception e) {
             System.err.println("Error initializing UIRenderer: " + e.getMessage());
@@ -149,6 +168,9 @@ public class UIRenderer {
 
             // Render task queue visualization for selected villager
             renderTaskQueuePanel(selectedVillager);
+            
+            // Render villager inventory
+            renderVillagerInventory(selectedVillager);
         }
 
         // Render info for selected tree
@@ -658,6 +680,30 @@ public class UIRenderer {
                 y + 30.0f,
                 textScale * 0.8f,
                 miningColor
+        );
+    }
+
+    /**
+     * Renders the inventory of the selected villager.
+     * 
+     * @param villager the selected villager
+     */
+    private void renderVillagerInventory(Villager villager) {
+        if (gridRenderer == null || villager.getInventory().getStacks().isEmpty()) {
+            return;
+        }
+        
+        // Position inventory on the left side of the screen
+        float inventoryX = 10.0f;
+        float inventoryY = windowHeight - 200.0f; // Bottom left, with some margin
+        
+        // Render inventory with title
+        gridRenderer.renderGridWithTitle(
+            villager.getInventory(), 
+            "Inventory", 
+            inventoryX, 
+            inventoryY, 
+            projectionMatrix
         );
     }
 

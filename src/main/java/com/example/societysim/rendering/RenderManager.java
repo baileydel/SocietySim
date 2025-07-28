@@ -77,12 +77,15 @@ public class RenderManager {
         registerRenderableSupplier(gameWorld::getStones);
         registerRenderableSupplier(gameWorld::getWalls);
         registerRenderableSupplier(gameWorld::getAllBuildings);
+        registerRenderableSupplier(gameWorld::getAllRenderableSubAreas);
         registerRenderableSupplier(gameWorld::getVillagers);
         registerRenderableSupplier(gameWorld::getVillages);
         
         // Register all selection suppliers
         registerSelectionSupplier(uiManager::getSelectedVillager);
         registerSelectionSupplier(uiManager::getSelectedBuilding);
+        registerSelectionSupplier(uiManager::getSelectedFarm);
+        registerSelectionSupplier(uiManager::getSelectedFarmPlot);
         registerSelectionSupplier(uiManager::getSelectedTree);
         registerSelectionSupplier(uiManager::getSelectedStone);
         registerSelectionSupplier(uiManager::getSelectedWall);
