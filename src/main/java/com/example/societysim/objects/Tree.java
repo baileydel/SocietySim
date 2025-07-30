@@ -9,6 +9,7 @@ import com.example.societysim.items.Wood;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.rendering.IRenderable;
 import com.example.societysim.rendering.WorldRenderer;
+import com.example.societysim.ui.Selectable;
 import com.example.societysim.ui.Tooltip;
 import org.joml.Vector4f;
 
@@ -22,7 +23,7 @@ import java.util.Random;
  * Updated to implement IRenderable for unified rendering and to visually reflect growth stages.
  * MODIFIED: Added fruitBearing flag to make fruit trees rare.
  */
-public class Tree extends Building implements ITickable, IRenderable {
+public class Tree extends Building implements ITickable, IRenderable, Selectable {
     // Growth stages
     public enum GrowthStage {
         SAPLING,
@@ -718,5 +719,28 @@ public class Tree extends Building implements ITickable, IRenderable {
      */
     public boolean isFruitBearing() {
         return fruitBearing;
+    }
+
+    // Selectable interface implementation
+    @Override
+    public String getDisplayName() {
+        String type = fruitBearing ? "Fruit Tree" : "Tree";
+        return type + " (" + growthStage.name().toLowerCase() + ")";
+    }
+
+    @Override
+    public String getSelectionType() {
+        return "Tree";
+    }
+
+    @Override
+    public String getSelectionInfo() {
+        StringBuilder info = new StringBuilder();
+        info.append("Stage: ").append(growthStage.name().toLowerCase());
+        info.append(" | Health: ").append(String.format("%.1f/%.1f", health, maxHealth));
+        if (fruitBearing) {
+            info.append(" | Fruit: ").append(fruitCount);
+        }
+        return info.toString();
     }
 }

@@ -7,6 +7,7 @@ import com.example.societysim.items.ItemStack;
 import com.example.societysim.entity.Entity;
 import com.example.societysim.rendering.IRenderable;
 import com.example.societysim.rendering.WorldRenderer;
+import com.example.societysim.ui.Selectable;
 import com.example.societysim.ui.Tooltip;
 import org.joml.Vector4f;
 
@@ -19,7 +20,7 @@ import java.util.Random;
  * Stones have different sizes which affect how much cobblestone they yield.
  * Updated to implement IRenderable for unified rendering and to visually reflect mining depletion.
  */
-public class Stone extends Building implements ITickable, IRenderable {
+public class Stone extends Building implements ITickable, IRenderable, Selectable {
     // Stone sizes
     public enum Size {
         SMALL,
@@ -513,5 +514,34 @@ public class Stone extends Building implements ITickable, IRenderable {
      */
     public float getHealthPercentage() {
         return (float) health / maxHealth;
+    }
+
+    // Selectable implementation
+
+    @Override
+    public String getDisplayName() {
+        String healthStatus = harvestable ? "" : " (depleted)";
+        return "Stone (" + size.toString().toLowerCase() + ")" + healthStatus;
+    }
+
+    @Override
+    public String getSelectionType() {
+        return "Stone";
+    }
+
+    @Override
+    public String getSelectionInfo() {
+        StringBuilder info = new StringBuilder();
+        info.append("Size: ").append(size.toString().toLowerCase());
+        info.append(" | Health: ").append(String.format("%d/%d", health, maxHealth));
+        
+        int depletionPercent = 100 - (health * 100 / maxHealth);
+        info.append(" | Depletion: ").append(depletionPercent).append("%");
+        
+        if (!harvestable) {
+            info.append(" | Status: Depleted");
+        }
+        
+        return info.toString();
     }
 }

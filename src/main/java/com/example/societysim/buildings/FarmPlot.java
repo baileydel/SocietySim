@@ -4,6 +4,7 @@ import com.example.societysim.items.IPlantable;
 import com.example.societysim.items.ItemStack;
 import com.example.societysim.rendering.IRenderable;
 import com.example.societysim.rendering.WorldRenderer;
+import com.example.societysim.ui.Selectable;
 import com.example.societysim.ui.Tooltip;
 import org.joml.Vector4f;
 
@@ -11,7 +12,7 @@ import org.joml.Vector4f;
  * Represents an individual plot of land within a farm where crops can be planted.
  * Each plot can hold one type of crop and has its own growth progress.
  */
-public class FarmPlot implements IRenderable {
+public class FarmPlot implements IRenderable, Selectable {
     // Plot dimensions
     private final float x, y, width, height;
     
@@ -289,5 +290,45 @@ public class FarmPlot implements IRenderable {
         tooltip.addLine("Position: " + Math.round(x) + ", " + Math.round(y));
         
         return tooltip;
+    }
+
+    // Selectable implementation
+
+    @Override
+    public String getDisplayName() {
+        if (isEmpty()) {
+            return "Farm Plot (empty)";
+        } else if (hasProduceReady() && cropType != null) {
+            return "Farm Plot (" + cropType.getProduceItem().getDisplayName() + " ready)";
+        } else if (isGrowing() && cropType != null) {
+            return "Farm Plot (" + cropType.getProduceItem().getDisplayName() + " growing)";
+        } else {
+            return "Farm Plot";
+        }
+    }
+
+    @Override
+    public String getSelectionType() {
+        return "Farm Plot";
+    }
+
+    @Override
+    public String getSelectionInfo() {
+        StringBuilder info = new StringBuilder();
+        info.append("Position: (").append(Math.round(x)).append(", ").append(Math.round(y)).append(")");
+        
+        if (isEmpty()) {
+            info.append(" | Status: Empty - Ready for planting");
+        } else if (hasProduceReady() && cropType != null) {
+            info.append(" | Status: Ready to harvest");
+            info.append(" | Crop: ").append(cropType.getProduceItem().getDisplayName());
+            info.append(" | Produce: ").append(produceStock);
+        } else if (isGrowing() && cropType != null) {
+            info.append(" | Status: Growing");
+            info.append(" | Crop: ").append(cropType.getProduceItem().getDisplayName());
+            info.append(" | Progress: ").append(Math.round(getGrowthFraction() * 100)).append("%");
+        }
+        
+        return info.toString();
     }
 }

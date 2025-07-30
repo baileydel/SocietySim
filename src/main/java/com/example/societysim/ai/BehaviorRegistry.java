@@ -71,6 +71,7 @@ public class BehaviorRegistry {
         brain.addBehavior(new StoneMiningBehavior());
 
         brain.addBehavior(new ObtainFoodBehavior());
+        brain.addBehavior(new CookingBehavior());
         brain.addBehavior(new SleepingBehavior(calendar));
 
         // Add job-specific behaviors if the villager has a job

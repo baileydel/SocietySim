@@ -14,6 +14,7 @@ import com.example.societysim.buildings.Village;
 import com.example.societysim.engine.Camera;
 import com.example.societysim.engine.GameEngine;
 import com.example.societysim.entity.Villager;
+import com.example.societysim.ui.Selectable;
 import com.example.societysim.ui.Tooltip;
 import com.example.societysim.ui.UIManager;
 
@@ -447,7 +448,7 @@ public class MouseHandler {
         selectionDragging = false;
 
         // Select the villager
-        uiManager.selectVillager(villager);
+        uiManager.selectObject(villager);
     }
 
     /**
@@ -480,59 +481,10 @@ public class MouseHandler {
         // Reset selection state
         uiManager.resetSelection();
 
-        // Check for villager selection
-        Villager selectedVillager = checkVillagerSelection(worldX, worldY);
-        if (selectedVillager != null) {
-            uiManager.selectVillager(selectedVillager);
-            return;
-        }
-
-        // Check for tree selection
-        Tree selectedTree = checkTreeSelection(worldX, worldY);
-        if (selectedTree != null) {
-            uiManager.selectTree(selectedTree);
-            return;
-        }
-
-        // Check for stone selection
-        Stone selectedStone = checkStoneSelection(worldX, worldY);
-        if (selectedStone != null) {
-            uiManager.selectStone(selectedStone);
-            return;
-        }
-
-        // Check for wall selection
-        Wall selectedWall = checkWallSelection(worldX, worldY);
-        if (selectedWall != null) {
-            uiManager.selectWall(selectedWall);
-            return;
-        }
-
-        // Check for farm plot selection (higher priority than farm)
-        FarmPlot selectedFarmPlot = checkFarmPlotSelection(worldX, worldY);
-        if (selectedFarmPlot != null) {
-            uiManager.selectFarmPlot(selectedFarmPlot);
-            return;
-        }
-
-        // Check for farm selection
-        Farm selectedFarm = checkFarmSelection(worldX, worldY);
-        if (selectedFarm != null) {
-            uiManager.selectFarm(selectedFarm);
-            return;
-        }
-
-        // Check for building selection
-        Building selectedBuilding = checkBuildingSelection(worldX, worldY);
-        if (selectedBuilding != null) {
-            uiManager.selectBuilding(selectedBuilding);
-            return;
-        }
-
-        // Check for village selection
-        Village selectedVillage = checkVillageSelection(worldX, worldY);
-        if (selectedVillage != null) {
-            uiManager.selectVillage(selectedVillage);
+        // Check for object selection using generic approach
+        Selectable selectedObject = checkObjectSelection(worldX, worldY);
+        if (selectedObject != null) {
+            uiManager.selectObject(selectedObject);
             return;
         }
     }
@@ -800,6 +752,68 @@ public class MouseHandler {
     }
 
     /**
+     * Checks for any selectable object at the given world coordinates.
+     * Prioritizes selection based on object type hierarchy.
+     *
+     * @param worldX the x-coordinate in world space
+     * @param worldY the y-coordinate in world space
+     * @return the selected object, or null if none
+     */
+    private Selectable checkObjectSelection(float worldX, float worldY) {
+        // Check in priority order (villagers first, then interactive objects)
+        
+        // Check for villager selection (highest priority)
+        Villager selectedVillager = checkVillagerSelection(worldX, worldY);
+        if (selectedVillager != null) {
+            return selectedVillager;
+        }
+
+        // Check for tree selection
+        Tree selectedTree = checkTreeSelection(worldX, worldY);
+        if (selectedTree != null) {
+            return selectedTree;
+        }
+
+        // Check for stone selection
+        Stone selectedStone = checkStoneSelection(worldX, worldY);
+        if (selectedStone != null) {
+            return selectedStone;
+        }
+
+        // Check for wall selection
+        Wall selectedWall = checkWallSelection(worldX, worldY);
+        if (selectedWall != null) {
+            return selectedWall;
+        }
+
+        // Check for farm plot selection (higher priority than farm)
+        FarmPlot selectedFarmPlot = checkFarmPlotSelection(worldX, worldY);
+        if (selectedFarmPlot != null) {
+            return selectedFarmPlot;
+        }
+
+        // Check for farm selection
+        Farm selectedFarm = checkFarmSelection(worldX, worldY);
+        if (selectedFarm != null) {
+            return selectedFarm;
+        }
+
+        // Check for building selection
+        Building selectedBuilding = checkBuildingSelection(worldX, worldY);
+        if (selectedBuilding != null) {
+            return selectedBuilding;
+        }
+
+        // Check for village selection (lowest priority)
+        Village selectedVillage = checkVillageSelection(worldX, worldY);
+        if (selectedVillage != null) {
+            return selectedVillage;
+        }
+
+        return null;
+    }
+
+    /**
      * Checks for village selection at the given world coordinates.
      *
      * @param worldX the x-coordinate in world space
@@ -822,6 +836,15 @@ public class MouseHandler {
     /**
      * Updates the current tooltip based on mouse position.
      */
+    /**
+     * Public method to force tooltip update without requiring mouse movement.
+     * This should be called regularly from the game loop to ensure tooltips
+     * stay up-to-date with changing object states.
+     */
+    public void refreshTooltip() {
+        updateTooltip();
+    }
+
     /**
      * Updates the current tooltip based on mouse position.
      * Updated to handle tree and stone tooltips.

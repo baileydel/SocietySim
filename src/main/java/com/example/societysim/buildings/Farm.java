@@ -5,6 +5,7 @@ import com.example.societysim.items.IPlantable;
 import com.example.societysim.items.ItemStack;
 import com.example.societysim.rendering.IRenderable;
 import com.example.societysim.rendering.WorldRenderer;
+import com.example.societysim.ui.Selectable;
 import com.example.societysim.ui.Tooltip;
 import com.example.societysim.world.Area;
 import org.joml.Vector4f;
@@ -17,7 +18,7 @@ import java.util.List;
  * Each plot can be individually planted and harvested.
  * Now extends Area to allow containing other buildings.
  */
-public class Farm extends Area implements ITickable, IRenderable {
+public class Farm extends Area implements ITickable, IRenderable, Selectable {
     private final IPlantable defaultCropType;
     private final List<FarmPlot> plots = new ArrayList<>();
     
@@ -501,5 +502,37 @@ public class Farm extends Area implements ITickable, IRenderable {
      */
     public boolean isInside(float worldX, float worldY) {
         return contains(worldX, worldY);
+    }
+
+    // Selectable implementation
+
+    @Override
+    public String getDisplayName() {
+        return getName() + " (" + defaultCropType.getProduceItem().getDisplayName() + ")";
+    }
+
+    @Override
+    public String getSelectionType() {
+        return "Farm";
+    }
+
+    @Override
+    public String getSelectionInfo() {
+        int emptyPlots = 0;
+        int growingPlots = 0;
+        int readyPlots = 0;
+        
+        for (FarmPlot plot : plots) {
+            if (plot.hasProduceReady()) {
+                readyPlots++;
+            } else if (plot.isGrowing()) {
+                growingPlots++;
+            } else if (plot.isEmpty()) {
+                emptyPlots++;
+            }
+        }
+        
+        return String.format("Plots: %d total | Empty: %d | Growing: %d | Ready: %d", 
+                           plots.size(), emptyPlots, growingPlots, readyPlots);
     }
 }

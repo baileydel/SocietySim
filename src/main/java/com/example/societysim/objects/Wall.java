@@ -2,6 +2,7 @@ package com.example.societysim.objects;
 
 import com.example.societysim.rendering.IRenderable;
 import com.example.societysim.rendering.WorldRenderer;
+import com.example.societysim.ui.Selectable;
 import com.example.societysim.ui.Tooltip;
 import org.joml.Vector4f;
 
@@ -9,11 +10,10 @@ import org.joml.Vector4f;
  * Wall object that blocks entity movement.
  * Can be placed by the player to create barriers and structures.
  */
-public class Wall implements IRenderable {
+public class Wall implements IRenderable, Selectable {
     private float x, y;
     private float width, height;
     private Vector4f color;
-    private boolean isSelected = false;
     
     // Wall properties
     private static final float DEFAULT_WIDTH = 20.0f;
@@ -187,5 +187,22 @@ public class Wall implements IRenderable {
     @Override
     public String toString() {
         return String.format("Wall[pos=(%.1f,%.1f), size=(%.1fx%.1f)]", x, y, width, height);
+    }
+
+    // Selectable implementation
+
+    @Override
+    public String getDisplayName() {
+        return "Wall";
+    }
+
+    @Override
+    public String getSelectionType() {
+        return "Wall";
+    }
+
+    @Override
+    public String getSelectionInfo() {
+        return String.format("Position: (%.1f, %.1f) | Size: %.1fx%.1f", x, y, width, height);
     }
 }

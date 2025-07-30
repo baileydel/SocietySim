@@ -6,6 +6,7 @@ import com.example.societysim.entity.Villager;
 import com.example.societysim.job.JobManager;
 import com.example.societysim.rendering.IRenderable;
 import com.example.societysim.rendering.WorldRenderer;
+import com.example.societysim.ui.Selectable;
 import com.example.societysim.ui.Tooltip;
 import com.example.societysim.world.Area;
 import com.example.societysim.world.GameWorld;
@@ -20,7 +21,7 @@ import java.util.Map;
  * Represents a village that contains buildings and villagers.
  * Now extends Area to allow containing other areas and buildings.
  */
-public class Village extends Area implements ITickable, IRenderable {
+public class Village extends Area implements ITickable, IRenderable, Selectable {
     private int population;
     private final List<Villager> villagers = new ArrayList<>();
     private final JobManager jobManager;
@@ -51,11 +52,33 @@ public class Village extends Area implements ITickable, IRenderable {
 
     /**
      * Adds a building to this village as a sub-area.
+     * Checks for overlaps with existing buildings before adding.
      *
      * @param building the building to add
+     * @return true if the building was added successfully, false if it would overlap
      */
-    public void addBuilding(Building building) {
+    public boolean addBuilding(Building building) {
+        if (building == null) {
+            return false;
+        }
+
+        // Check if the building would overlap with any existing buildings
+        List<Building> existingBuildings = getBuildings();
+        if (building.overlapsWithAny(existingBuildings)) {
+            System.out.println("Cannot place building '" + building.getName() + "' - it would overlap with existing buildings");
+            return false;
+        }
+
+        // Check if the building is within the village bounds
+        if (!contains(building.getX(), building.getY()) || 
+            !contains(building.getX() + building.getWidth(), building.getY() + building.getHeight())) {
+            System.out.println("Cannot place building '" + building.getName() + "' - it extends outside village bounds");
+            return false;
+        }
+
         super.addSubArea(building);
+        System.out.println("Successfully placed building '" + building.getName() + "' at (" + building.getX() + ", " + building.getY() + ")");
+        return true;
     }
 
     /**
@@ -274,4 +297,33 @@ public class Village extends Area implements ITickable, IRenderable {
 
     // Setters for the rendering properties
     public void setColor(Vector4f color) { this.color = color; }
+
+    // Selectable implementation
+
+    @Override
+    public String getDisplayName() {
+        return getName() + " (" + villagers.size() + " villagers)";
+    }
+
+    @Override
+    public String getSelectionType() {
+        return "Village";
+    }
+
+    @Override
+    public String getSelectionInfo() {
+        StringBuilder info = new StringBuilder();
+        info.append("Buildings: ").append(getBuildings().size());
+        info.append(" | Villagers: ").append(villagers.size());
+        info.append(" | Sub-areas: ").append(getSubAreas().size());
+        
+        // Add job statistics if available
+        Map<String, Integer> jobCounts = jobManager.getJobCounts();
+        if (!jobCounts.isEmpty()) {
+            int totalJobs = jobCounts.values().stream().mapToInt(Integer::intValue).sum();
+            info.append(" | Jobs: ").append(totalJobs);
+        }
+        
+        return info.toString();
+    }
 }

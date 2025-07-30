@@ -8,6 +8,7 @@ import com.example.societysim.buildings.Village;
 import com.example.societysim.engine.CalendarSystem;
 import com.example.societysim.engine.Camera;
 import com.example.societysim.engine.SimulationEngine;
+import com.example.societysim.engine.input.MouseHandler;
 import com.example.societysim.entity.Villager;
 import com.example.societysim.objects.Stone;
 import com.example.societysim.objects.Tree;
@@ -28,20 +29,17 @@ public class UIManager {
     private UIRenderer uiRenderer;
     private final Camera camera;
     private final SimulationEngine engine;
+    private com.example.societysim.rendering.WorldRenderer pendingWorldRenderer;
+    
+    // Input handling
+    private MouseHandler mouseHandler;
 
     // Window dimensions
     public static int windowWidth;
     public static int windowHeight;
 
     // Selection state
-    private Village selectedVillage = null;
-    private Villager selectedVillager = null;
-    private Building selectedBuilding = null;
-    private Farm selectedFarm = null;       // Added for farm selection
-    private FarmPlot selectedFarmPlot = null; // Added for farm plot selection
-    private Tree selectedTree = null;       // Added for tree selection
-    private Stone selectedStone = null;     // Added for stone selection
-    private Wall selectedWall = null;       // Added for wall selection
+    private Selectable selectedObject = null;
 
     // Current tooltip
     private Tooltip currentTooltip = null;
@@ -53,14 +51,6 @@ public class UIManager {
     // UI Buttons
     private final List<Button> buttons = new ArrayList<>();
 
-    // Farm task modes
-    public enum FarmTaskMode {
-        AUTO,        // Automatically choose plant or harvest
-        PLANT_ONLY,  // Only plant seeds
-        HARVEST_ONLY // Only harvest produce
-    }
-
-    private FarmTaskMode currentFarmTaskMode = FarmTaskMode.AUTO;
 
     /**
      * Creates a new UI manager.
@@ -76,8 +66,8 @@ public class UIManager {
         this.camera = camera;
         this.engine = engine;
 
-        // Create UI renderer (WorldRenderer will be set later)
-        this.uiRenderer = new UIRenderer(windowWidth, windowHeight);
+        // Don't create UI renderer yet - will be created on render thread
+        this.uiRenderer = null;
 
         // Initialize UI elements
         initializeUI();
@@ -228,10 +218,10 @@ public class UIManager {
         }
 
         // Update camera following
-        if (followingVillager && selectedVillager != null) {
+        if (followingVillager && selectedObject instanceof Villager) {
             // Center camera on selected villager
-            float villagerWorldX = selectedVillager.getX();
-            float villagerWorldY = selectedVillager.getY();
+            float villagerWorldX = selectedObject.getX();
+            float villagerWorldY = selectedObject.getY();
             
             // Calculate the offset needed to center the villager on screen
             float targetOffsetX = (windowWidth / 2.0f) / camera.getScale() - villagerWorldX;
@@ -239,6 +229,11 @@ public class UIManager {
             
             camera.setOffsetX(targetOffsetX);
             camera.setOffsetY(targetOffsetY);
+        }
+
+        // Update tooltips to ensure they reflect current object states
+        if (mouseHandler != null) {
+            mouseHandler.refreshTooltip();
         }
     }
 
@@ -250,6 +245,11 @@ public class UIManager {
      * @param tps current ticks per second
      */
     public void render(CalendarSystem calendar, double fps, double tps) {
+        // Skip rendering if UI renderer not yet initialized
+        if (uiRenderer == null) {
+            return;
+        }
+        
         // Get the current tooltip
         Tooltip tooltip = dragTooltip != null ? dragTooltip : currentTooltip;
 
@@ -258,11 +258,7 @@ public class UIManager {
                 calendar,
                 fps,
                 tps,
-                selectedVillager,
-                selectedBuilding,
-                selectedVillage,
-                selectedTree,         // Add selected tree
-                selectedStone,        // Add selected stone
+                selectedObject,
                 tooltip,
                 buttons
         );
@@ -355,206 +351,96 @@ public class UIManager {
     // Selection methods
 
     /**
-     * Resets all selection states.
+     * Resets selection state.
      */
     public void resetSelection() {
-        selectedVillager = null;
-        selectedBuilding = null;
-        selectedVillage = null;
-        selectedFarm = null;     // Add farm reset
-        selectedFarmPlot = null; // Add farm plot reset
-        selectedTree = null;     // Add tree reset
-        selectedStone = null;    // Add stone reset
-        selectedWall = null;     // Add wall reset
+        if (selectedObject != null) {
+            selectedObject.onDeselected();
+        }
+        selectedObject = null;
         
         // Stop following when selection is reset
         followingVillager = false;
     }
 
     /**
-     * Selects a villager.
+     * Selects a selectable object.
      *
-     * @param villager the villager to select
+     * @param object the object to select
      */
-    public void selectVillager(Villager villager) {
-        selectedVillager = villager;
-        selectedBuilding = null;
-        selectedVillage = null;
-        selectedFarm = null;
-        selectedFarmPlot = null;
-        selectedTree = null;
-        selectedStone = null;
-        selectedWall = null;
+    public void selectObject(Selectable object) {
+        // Deselect the current object if any
+        if (selectedObject != null) {
+            selectedObject.onDeselected();
+        }
         
-        // Automatically start following the selected villager
-        followingVillager = true;
-    }
-
-    /**
-     * Selects a building.
-     *
-     * @param building the building to select
-     */
-    public void selectBuilding(Building building) {
-        selectedBuilding = building;
-        selectedVillager = null;
-        selectedVillage = null;
-        selectedFarm = null;
-        selectedFarmPlot = null;
-        selectedTree = null;
-        selectedStone = null;
-        selectedWall = null;
+        // Select the new object
+        selectedObject = object;
+        if (selectedObject != null) {
+            selectedObject.onSelected();
+        }
         
-        // Stop following when selecting other objects
-        followingVillager = false;
-    }
-
-    /**
-     * Selects a farm.
-     *
-     * @param farm the farm to select
-     */
-    public void selectFarm(Farm farm) {
-        selectedFarm = farm;
-        selectedVillager = null;
-        selectedBuilding = null;
-        selectedVillage = null;
-        selectedFarmPlot = null;
-        selectedTree = null;
-        selectedStone = null;
-        selectedWall = null;
-        
-        // Stop following when selecting other objects
-        followingVillager = false;
-    }
-
-    /**
-     * Selects a farm plot.
-     *
-     * @param farmPlot the farm plot to select
-     */
-    public void selectFarmPlot(FarmPlot farmPlot) {
-        selectedFarmPlot = farmPlot;
-        selectedVillager = null;
-        selectedBuilding = null;
-        selectedVillage = null;
-        selectedFarm = null;
-        selectedTree = null;
-        selectedStone = null;
-        selectedWall = null;
-        
-        // Stop following when selecting other objects
-        followingVillager = false;
-    }
-
-    /**
-     * Selects a village.
-     *
-     * @param village the village to select
-     */
-    public void selectVillage(Village village) {
-        selectedVillage = village;
-        selectedVillager = null;
-        selectedBuilding = null;
-        selectedFarm = null;
-        selectedFarmPlot = null;
-        selectedTree = null;
-        selectedStone = null;
-        selectedWall = null;
-        
-        // Stop following when selecting other objects
-        followingVillager = false;
-    }
-
-    /**
-     * Selects a tree.
-     *
-     * @param tree the tree to select
-     */
-    public void selectTree(Tree tree) {
-        selectedTree = tree;
-        selectedVillager = null;
-        selectedBuilding = null;
-        selectedVillage = null;
-        selectedFarm = null;
-        selectedFarmPlot = null;
-        selectedStone = null;
-        selectedWall = null;
-        
-        // Stop following when selecting other objects
-        followingVillager = false;
-    }
-
-    /**
-     * Selects a stone.
-     *
-     * @param stone the stone to select
-     */
-    public void selectStone(Stone stone) {
-        selectedStone = stone;
-        selectedVillager = null;
-        selectedBuilding = null;
-        selectedVillage = null;
-        selectedFarm = null;
-        selectedFarmPlot = null;
-        selectedTree = null;
-        selectedWall = null;
-        
-        // Stop following when selecting other objects
-        followingVillager = false;
-    }
-
-    public void selectWall(Wall wall) {
-        selectedWall = wall;
-        selectedVillager = null;
-        selectedBuilding = null;
-        selectedVillage = null;
-        selectedFarm = null;
-        selectedFarmPlot = null;
-        selectedTree = null;
-        selectedStone = null;
-        
-        // Stop following when selecting other objects
-        followingVillager = false;
+        // Automatically start following if it's a villager
+        followingVillager = (object instanceof Villager);
     }
 
     // Getters
 
+    /**
+     * Gets the currently selected object.
+     * @return the selected object, or null if none
+     */
+    public Selectable getSelectedObject() {
+        return selectedObject;
+    }
+
+    /**
+     * Gets the selected object cast to a specific type, if applicable.
+     * @param type the class type to cast to
+     * @param <T> the type parameter
+     * @return the selected object cast to the specified type, or null if not of that type
+     */
+    @SuppressWarnings("unchecked")
+    public <T extends Selectable> T getSelectedObjectAs(Class<T> type) {
+        if (selectedObject != null && type.isInstance(selectedObject)) {
+            return (T) selectedObject;
+        }
+        return null;
+    }
+
+    // Convenience methods for backward compatibility
     public Building getSelectedBuilding() {
-        return selectedBuilding;
+        return getSelectedObjectAs(Building.class);
     }
 
     public Villager getSelectedVillager() {
-        return selectedVillager;
+        return getSelectedObjectAs(Villager.class);
     }
 
     public Village getSelectedVillage() {
-        return selectedVillage;
+        return getSelectedObjectAs(Village.class);
     }
 
     public Tree getSelectedTree() {
-        return selectedTree;
+        return getSelectedObjectAs(Tree.class);
     }
 
     public Stone getSelectedStone() {
-        return selectedStone;
+        return getSelectedObjectAs(Stone.class);
     }
 
     public Wall getSelectedWall() {
-        return selectedWall;
+        return getSelectedObjectAs(Wall.class);
     }
 
     public Farm getSelectedFarm() {
-        return selectedFarm;
+        return getSelectedObjectAs(Farm.class);
     }
 
     public FarmPlot getSelectedFarmPlot() {
-        return selectedFarmPlot;
+        return getSelectedObjectAs(FarmPlot.class);
     }
 
-    public FarmTaskMode getCurrentFarmTaskMode() {
-        return currentFarmTaskMode;
-    }
 
     public UIRenderer getUIRenderer() {
         return uiRenderer;
@@ -582,7 +468,7 @@ public class UIManager {
      * Toggles camera following for the selected villager.
      */
     public void toggleVillagerFollowing() {
-        if (selectedVillager != null) {
+        if (selectedObject instanceof Villager) {
             followingVillager = !followingVillager;
         }
     }
@@ -600,12 +486,40 @@ public class UIManager {
      * 
      * @param worldRenderer the world renderer
      */
+    /**
+     * Initializes the UI renderer on the render thread with OpenGL context.
+     * This must be called from the render thread after OpenGL context is created.
+     */
+    public void initializeRenderer() {
+        if (uiRenderer == null) {
+            if (pendingWorldRenderer != null) {
+                uiRenderer = new UIRenderer(windowWidth, windowHeight, pendingWorldRenderer);
+                pendingWorldRenderer = null;
+            } else {
+                uiRenderer = new UIRenderer(windowWidth, windowHeight);
+            }
+            System.out.println("UIRenderer initialized on render thread");
+        }
+    }
+    
     public void setWorldRenderer(com.example.societysim.rendering.WorldRenderer worldRenderer) {
         if (uiRenderer != null) {
             // Create a new UIRenderer with the world renderer
             uiRenderer.cleanup();
             uiRenderer = new UIRenderer(windowWidth, windowHeight, worldRenderer);
+        } else {
+            // Store the world renderer for later initialization
+            this.pendingWorldRenderer = worldRenderer;
         }
+    }
+
+    /**
+     * Sets the mouse handler for tooltip updates.
+     * 
+     * @param mouseHandler the mouse handler
+     */
+    public void setMouseHandler(MouseHandler mouseHandler) {
+        this.mouseHandler = mouseHandler;
     }
 
     public void cleanup() {

@@ -247,12 +247,23 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
             float newX = x + effectiveSpeed * dx / dist;
             float newY = y + effectiveSpeed * dy / dist;
             
-            // Use simple collision detection for waypoint movement
+            // Use collision detection for waypoint movement
             if (!hasWallCollision(newX, newY)) {
                 setPosition(newX, newY);
             } else {
-                // If we hit an obstacle while following path, recalculate
-                markForPathRecalculation();
+                // Try moving with reduced speed to avoid getting too close to walls
+                float reducedSpeed = effectiveSpeed * 0.5f;
+                newX = x + reducedSpeed * dx / dist;
+                newY = y + reducedSpeed * dy / dist;
+                
+                if (!hasWallCollision(newX, newY)) {
+                    setPosition(newX, newY);
+                } else {
+                    // Still can't move, try to skip this waypoint
+                    System.out.println("Entity " + id + " skipping waypoint due to collision");
+                    currentWaypointIndex++;
+                    markForPathRecalculation();
+                }
             }
         }
     }
@@ -309,16 +320,13 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
             currentPath = newPath;
             currentWaypointIndex = 0;
             isStuck = false; // Reset stuck state when we find a path
-            System.out.println("Entity " + id + " calculated new path with " + newPath.size() + " waypoints");
         } else {
             // Pathfinding failed - try to find a clear path manually
             if (attemptDirectMovement()) {
-                System.out.println("Entity " + id + " using direct movement (distance: " + distanceToTarget + ")");
                 currentPath.clear();
                 currentWaypointIndex = 0;
                 isStuck = false;
             } else {
-                System.out.println("Entity " + id + " found no path from (" + x + "," + y + ") to (" + targetX + "," + targetY + "), distance: " + distanceToTarget);
                 // Try to find a nearby walkable position as target
                 tryFindAlternativeTarget(world);
             }
@@ -364,6 +372,11 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
      * @param world the game world
      */
     private void tryFindAlternativeTarget(GameWorld world) {
+        // If we're stuck, try to "jitter" slightly to get unstuck
+        if (isStuck) {
+            attemptJitterMovement();
+        }
+        
         if (world.getPathfindingService() != null) {
             Vector2f nearestWalkable = world.getPathfindingService().findNearestWalkablePosition(targetX, targetY);
             if (nearestWalkable != null) {
@@ -383,6 +396,33 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
             }
         }
     }
+
+    /**
+     * Attempts to move the entity slightly to get unstuck.
+     * This method tries small random movements to help entities escape stuck situations.
+     */
+    private void attemptJitterMovement() {
+        System.out.println("Entity " + id + " attempting jitter movement to get unstuck");
+        
+        // Try small random movements in different directions
+        float jitterDistance = 2.0f;
+        java.util.Random random = new java.util.Random();
+        
+        for (int attempts = 0; attempts < 8; attempts++) {
+            double angle = (attempts * Math.PI * 2) / 8; // Try 8 directions evenly spaced
+            float testX = x + (float)(Math.cos(angle) * jitterDistance);
+            float testY = y + (float)(Math.sin(angle) * jitterDistance);
+            
+            if (!hasWallCollision(testX, testY)) {
+                System.out.println("Entity " + id + " jittering from (" + x + "," + y + ") to (" + testX + "," + testY + ")");
+                setPosition(testX, testY);
+                isStuck = false;
+                stuckStartTime = 0;
+                markForPathRecalculation();
+                break;
+            }
+        }
+    }
     
     /**
      * Updates stuck detection by checking if the entity has moved recently.
@@ -390,18 +430,24 @@ public abstract class Entity implements ITickable, ITooltipProvider, IRenderable
     private void updateStuckDetection() {
         float distanceMoved = (float) Math.hypot(x - lastPosition.x, y - lastPosition.y);
         
-        if (distanceMoved < stuckDistance) {
+        // Check if entity is trying to move but hasn't moved much
+        if (distanceMoved < 0.1f) { // Reduced threshold for better detection
             if (stuckStartTime == 0) {
                 stuckStartTime = System.currentTimeMillis();
             } else if (System.currentTimeMillis() - stuckStartTime > STUCK_TIME_THRESHOLD) {
+                if (!isStuck) {
+                    System.out.println("Entity " + id + " detected as stuck at (" + x + "," + y + ")");
+                }
                 isStuck = true;
             }
         } else {
-            // Entity moved, reset stuck detection
+            // Entity moved significantly, reset stuck detection
             stuckStartTime = 0;
             isStuck = false;
-            lastPosition.set(x, y);
         }
+        
+        // Always update last position for next check
+        lastPosition.set(x, y);
     }
     
     /**

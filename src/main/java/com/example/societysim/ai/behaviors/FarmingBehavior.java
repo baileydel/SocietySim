@@ -20,10 +20,10 @@ import java.util.List;
  * regardless of the time of day or other conditions.
  */
 public class FarmingBehavior implements Behavior {
-    private static final int AGGRESSIVE_HARVEST_PRIORITY = 85;
-    private static final int AGGRESSIVE_PLANT_PRIORITY   = 80;
-    private static final int HARVEST_PRIORITY            = 80;
-    private static final int PLANT_PRIORITY              = 70;
+    private static final int AGGRESSIVE_HARVEST_PRIORITY = 95;
+    private static final int AGGRESSIVE_PLANT_PRIORITY   = 90;
+    private static final int HARVEST_PRIORITY            = 90;
+    private static final int PLANT_PRIORITY              = 90;
 
     @Override
     public boolean shouldExecute(Entity entity) {

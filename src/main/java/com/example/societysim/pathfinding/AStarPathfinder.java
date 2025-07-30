@@ -47,9 +47,6 @@ public class AStarPathfinder {
         // Check if coordinates are within grid bounds
         if (!grid.isValidGridCoordinate(startGridX, startGridY) || 
             !grid.isValidGridCoordinate(endGridX, endGridY)) {
-            System.out.println("A* pathfinding: Invalid grid coordinates - start(" + startGridX + "," + startGridY + 
-                             ") end(" + endGridX + "," + endGridY + ") grid bounds(" + 
-                             grid.getGridWidth() + "x" + grid.getGridHeight() + ")");
             return new ArrayList<>();
         }
         
@@ -58,7 +55,6 @@ public class AStarPathfinder {
         
         // Check if start and end nodes are valid
         if (startNode == null || endNode == null) {
-            System.out.println("A* pathfinding: Null nodes - start: " + (startNode != null) + ", end: " + (endNode != null));
             return new ArrayList<>(); // Invalid coordinates
         }
         
@@ -71,12 +67,8 @@ public class AStarPathfinder {
                 5
             );
             if (startNode == null) {
-                System.out.println("A* pathfinding: No walkable start node found near (" + 
-                                 grid.gridToWorldX(originalStart.x) + "," + grid.gridToWorldY(originalStart.y) + ")");
                 return new ArrayList<>(); // No walkable start found
             }
-            System.out.println("A* pathfinding: Using alternative start node at (" + 
-                             grid.gridToWorldX(startNode.x) + "," + grid.gridToWorldY(startNode.y) + ")");
         }
         
         // If end is not walkable, try to find a nearby walkable node
@@ -88,17 +80,12 @@ public class AStarPathfinder {
                 5
             );
             if (endNode == null) {
-                System.out.println("A* pathfinding: No walkable end node found near (" + 
-                                 grid.gridToWorldX(originalEnd.x) + "," + grid.gridToWorldY(originalEnd.y) + ")");
                 return new ArrayList<>(); // No walkable end found
             }
-            System.out.println("A* pathfinding: Using alternative end node at (" + 
-                             grid.gridToWorldX(endNode.x) + "," + grid.gridToWorldY(endNode.y) + ")");
         }
         
         // If start and end are the same, return empty path
         if (startNode.equals(endNode)) {
-            System.out.println("A* pathfinding: Start and end nodes are the same");
             return new ArrayList<>();
         }
         

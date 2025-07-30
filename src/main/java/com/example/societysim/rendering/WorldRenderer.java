@@ -63,21 +63,36 @@ public class WorldRenderer {
         this.camera = camera;
         this.frustum = new Frustum();
 
+        // Don't initialize OpenGL resources yet - will be done on render thread
+        this.shader = null;
+        
+        // Initialize batch data for each renderable type (no OpenGL calls)
+        for (IRenderable.RenderableType type : IRenderable.RenderableType.values()) {
+            batchDataMap.put(type, new BatchData());
+        }
+    }
+    
+    /**
+     * Initializes OpenGL resources on the render thread.
+     * Must be called after OpenGL context is created.
+     */
+    public void initializeOpenGLResources() {
+        if (shader != null) {
+            return;
+        }
+        
         try {
             // Initialize shader
             shader = createDefaultShader();
 
-            // Initialize batch data for each renderable type
-            for (IRenderable.RenderableType type : IRenderable.RenderableType.values()) {
-                batchDataMap.put(type, new BatchData());
-            }
-
             // Initialize utility renderers
             RenderUtils.initLineRendering();
             RenderUtils.initRectangleRendering();
+            
+            System.out.println("WorldRenderer OpenGL resources initialized");
 
         } catch (Exception e) {
-            System.err.println("Error initializing WorldRenderer: " + e.getMessage());
+            System.err.println("Error initializing WorldRenderer OpenGL resources: " + e.getMessage());
             e.printStackTrace();
         }
     }

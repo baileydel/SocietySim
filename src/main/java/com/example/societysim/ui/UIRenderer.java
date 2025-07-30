@@ -124,11 +124,7 @@ public class UIRenderer {
      * @param calendar the calendar system for time display
      * @param fps current frames per second
      * @param tps current ticks per second
-     * @param selectedVillager the currently selected villager
-     * @param selectedBuilding the currently selected building
-     * @param selectedVillage the currently selected village
-     * @param selectedTree the currently selected tree
-     * @param selectedStone the currently selected stone
+     * @param selectedObject the currently selected object
      * @param tooltip the current tooltip
      * @param buttons list of UI buttons
      */
@@ -136,11 +132,7 @@ public class UIRenderer {
             CalendarSystem calendar,
             double fps,
             double tps,
-            Villager selectedVillager,
-            Building selectedBuilding,
-            Village selectedVillage,
-            Tree selectedTree,
-            Stone selectedStone,
+            Selectable selectedObject,
             Tooltip tooltip,
             List<Button> buttons
     ) {
@@ -162,25 +154,9 @@ public class UIRenderer {
             renderTooltip(tooltip);
         }
 
-        // Render task info for selected villager
-        if (selectedVillager != null) {
-            renderVillagerTaskInfo(selectedVillager);
-
-            // Render task queue visualization for selected villager
-            renderTaskQueuePanel(selectedVillager);
-            
-            // Render villager inventory
-            renderVillagerInventory(selectedVillager);
-        }
-
-        // Render info for selected tree
-        if (selectedTree != null) {
-            renderTreeInfo(selectedTree);
-        }
-
-        // Render info for selected stone
-        if (selectedStone != null) {
-            renderStoneInfo(selectedStone);
+        // Render info for selected object
+        if (selectedObject != null) {
+            renderSelectedObjectInfo(selectedObject);
         }
     }
 
@@ -215,6 +191,26 @@ public class UIRenderer {
         textRenderer.renderText(timeText, x, timeY, textScale, LIGHT_GRAY);
         textRenderer.renderText(seasonText, x, seasonY, textScale, LIGHT_GRAY);
         textRenderer.renderText(rateText, x, rateY, textScale, LIGHT_GRAY);
+    }
+
+    /**
+     * Renders information for the currently selected object.
+     * Delegates to specific rendering methods based on object type.
+     *
+     * @param selectedObject the currently selected object
+     */
+    private void renderSelectedObjectInfo(Selectable selectedObject) {
+        if (selectedObject instanceof Villager) {
+            Villager villager = (Villager) selectedObject;
+            renderVillagerTaskInfo(villager);
+            renderTaskQueuePanel(villager);
+            renderVillagerInventory(villager);
+        } else if (selectedObject instanceof Tree) {
+            renderTreeInfo((Tree) selectedObject);
+        } else if (selectedObject instanceof Stone) {
+            renderStoneInfo((Stone) selectedObject);
+        }
+        // Add more specific rendering as needed for other object types
     }
 
     /**

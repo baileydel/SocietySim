@@ -46,6 +46,22 @@ public class RenderManager {
     }
     
     /**
+     * Initializes OpenGL-dependent components on the render thread.
+     * Must be called after OpenGL context is created.
+     */
+    public void initializeOpenGLComponents() {
+        if (uiManager != null) {
+            uiManager.initializeRenderer();
+        }
+
+        if (worldRenderer != null) {
+            worldRenderer.initializeOpenGLResources();
+        }
+
+        System.out.println("RenderManager OpenGL components initialized");
+    }
+    
+    /**
      * Registers a supplier that provides renderable objects.
      * This allows dynamic addition of new object types without modifying the render loop.
      *

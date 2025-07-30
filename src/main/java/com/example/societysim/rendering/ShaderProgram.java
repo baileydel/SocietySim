@@ -31,6 +31,12 @@ public class ShaderProgram {
      * @throws Exception if shader compilation or linking fails
      */
     public ShaderProgram(String vertexShaderSource, String fragmentShaderSource) throws Exception {
+        // check to see if the current thread is main thread
+
+        if (Thread.currentThread().getName().equals("main")) {
+            throw new Exception("ShaderProgram cannot be created on the main thread");
+        }
+
         programId = glCreateProgram();
 
         if (programId == 0) {

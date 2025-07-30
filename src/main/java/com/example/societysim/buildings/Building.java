@@ -1,15 +1,14 @@
 package com.example.societysim.buildings;
 
-import com.example.societysim.engine.ITickable;
 import com.example.societysim.engine.Camera;
+import com.example.societysim.engine.ITickable;
 import com.example.societysim.rendering.IRenderable;
 import com.example.societysim.rendering.WorldRenderer;
+import com.example.societysim.ui.Selectable;
 import com.example.societysim.ui.Tooltip;
 import com.example.societysim.world.Area;
-import org.joml.Vector2f;
 import org.joml.Vector4f;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -17,7 +16,7 @@ import java.util.List;
  * Updated to implement IRenderable interface for unified rendering.
  * Now extends Area to provide spatial container functionality.
  */
-public class Building extends Area implements ITickable, IRenderable {
+public class Building extends Area implements ITickable, IRenderable, Selectable {
 
     // Default colors for rendering
     private Vector4f color = new Vector4f(0.2f, 0.2f, 0.2f, 1.0f); // Dark gray
@@ -168,4 +167,74 @@ public class Building extends Area implements ITickable, IRenderable {
     public Vector4f getColor() { return color; }
     public Vector4f getBorderColor() { return borderColor; }
     public Vector4f getTextColor() { return textColor; }
+
+    /**
+     * Checks if this building overlaps with another building.
+     *
+     * @param other the other building to check against
+     * @return true if the buildings overlap
+     */
+    public boolean overlaps(Building other) {
+        if (other == null || other == this) {
+            return false;
+        }
+
+        // Check if rectangles overlap using standard AABB (Axis-Aligned Bounding Box) collision
+        return (getX() < other.getX() + other.getWidth() &&
+                getX() + getWidth() > other.getX() &&
+                getY() < other.getY() + other.getHeight() &&
+                getY() + getHeight() > other.getY());
+    }
+
+    /**
+     * Checks if this building would overlap with any building in the given list.
+     *
+     * @param buildings the list of buildings to check against
+     * @return true if this building would overlap with any building in the list
+     */
+    public boolean overlapsWithAny(List<Building> buildings) {
+        if (buildings == null) {
+            return false;
+        }
+
+        for (Building building : buildings) {
+            if (overlaps(building)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Checks if a building at the specified position and size would overlap with this building.
+     *
+     * @param x the x-coordinate of the potential building
+     * @param y the y-coordinate of the potential building
+     * @param width the width of the potential building
+     * @param height the height of the potential building
+     * @return true if there would be an overlap
+     */
+    public boolean wouldOverlap(float x, float y, float width, float height) {
+        return (getX() < x + width &&
+                getX() + getWidth() > x &&
+                getY() < y + height &&
+                getY() + getHeight() > y);
+    }
+
+    // Selectable implementation
+
+    @Override
+    public String getDisplayName() {
+        return getName();
+    }
+
+    @Override
+    public String getSelectionType() {
+        return "Building";
+    }
+
+    @Override
+    public String getSelectionInfo() {
+        return String.format("Position: (%.0f, %.0f) | Size: %.0fx%.0f", getX(), getY(), getWidth(), getHeight());
+    }
 }

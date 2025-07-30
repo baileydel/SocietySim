@@ -5,6 +5,7 @@ import com.example.societysim.engine.CalendarSystem;
 import com.example.societysim.engine.Camera;
 import com.example.societysim.engine.GameEngine;
 import com.example.societysim.engine.SimulationEngine;
+import com.example.societysim.engine.ThreadSafeStats;
 import com.example.societysim.engine.Window;
 import com.example.societysim.engine.input.InputHandler;
 import com.example.societysim.engine.input.MouseHandler;
@@ -32,11 +33,10 @@ public class GameApp implements GameEngine {
     // Game simulation components
     private SimulationEngine engine;
     private CalendarSystem calendar;
-    private static final int TICKS_PER_SECOND = 20;
-    private static final long SIM_STEP_NS = 1_000_000_000L / TICKS_PER_SECOND;
-    private long lastSimTime = 0, lastFpsTime = 0, lastTpsTime = 0;
-    private int frameCount = 0, tickCount = 0;
-    private double currentFps = 0, currentTps = 0;
+    private static final int BASE_TICKS_PER_SECOND = 20;
+    private long lastSimTime = 0, lastTpsTime = 0;
+    private int tickCount = 0;
+    private double currentTps = 0;
 
     // Rendering system
     private WorldRenderer worldRenderer;
@@ -56,6 +56,9 @@ public class GameApp implements GameEngine {
     // Debug overlay
     private DebugOverlay debugOverlay;
 
+    // Stats tracking
+    private ThreadSafeStats sharedStats;
+
     // Debug flags
     private boolean showProgressBars = true;
     private boolean showPaths = true;
@@ -65,18 +68,30 @@ public class GameApp implements GameEngine {
         init();
         loop();
 
+        // No render thread cleanup needed for single-threaded rendering
+
         // Cleanup window
         window.destroy();
     }
 
     private void init() {
+        // Initialize thread-safe stats sharing
+        sharedStats = new ThreadSafeStats();
+        
         // Initialize basic game components (non-OpenGL)
         initGameComponents();
 
         // Create and initialize window with components (uiManager will be null initially)
         window = new Window("Society Sim", camera, null, inputHandler, mouseHandler);
-        window.initialize();
+
+        // Initialize OpenGL context on main thread (single-threaded rendering)
+        window.makeContextCurrent();
         
+        // Set the clear color and enable blending
+        glClearColor(0.1f, 0.1f, 0.1f, 0.0f);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+
         // Initialize rendering system after OpenGL context is ready
         initRenderingSystem();
     }
@@ -109,7 +124,7 @@ public class GameApp implements GameEngine {
     
     private void initRenderingSystem() {
         try {
-            // Initialize UI manager with time controls (requires OpenGL context for UIRenderer)
+            // Initialize UI manager with time controls (will initialize OpenGL components on render thread)
             uiManager = new UIManager(Window.DEFAULT_WIDTH, Window.DEFAULT_HEIGHT, camera, engine);
             
             // Set the UI manager in the window for resize callbacks
@@ -117,11 +132,14 @@ public class GameApp implements GameEngine {
             
             // Set the UI manager in the mouse handler for tooltips
             mouseHandler.setUIManager(uiManager);
+            
+            // Set the mouse handler in the UI manager for tooltip updates
+            uiManager.setMouseHandler(mouseHandler);
 
             // Initialize debug overlay
             debugOverlay = new DebugOverlay(gameWorld);
             
-            // Initialize unified renderer (requires OpenGL context)
+            // Initialize unified renderer (OpenGL initialization on main thread)
             worldRenderer = new WorldRenderer(camera);
             worldRenderer.setShowPaths(showPaths);
             worldRenderer.setShowProgressBars(showProgressBars);
@@ -130,12 +148,17 @@ public class GameApp implements GameEngine {
             // Set the world renderer in UI manager for inventory rendering
             uiManager.setWorldRenderer(worldRenderer);
             
-            // Initialize render manager
+            // Initialize render manager (OpenGL setup on main thread)
             renderManager = new RenderManager(camera, worldRenderer, uiManager, debugOverlay);
             renderManager.setupWithGameWorld(gameWorld);
             
-            // Preload textures to avoid loading during rendering
+            // Initialize OpenGL components directly on main thread
+            renderManager.initializeOpenGLComponents();
+            
+            // Load villager texture after OpenGL context is ready
             com.example.societysim.entity.Villager.loadVillagerTexture();
+            
+            System.out.println("Rendering system components initialized (single-threaded)");
         }
         catch (Exception e) {
             System.err.println("Error during rendering system initialization:");
@@ -161,32 +184,32 @@ public class GameApp implements GameEngine {
         System.out.println("Press 'F8' to show pathfinding statistics and update grid");
         System.out.println("Press 'F9' to toggle coordinate debugging display");
     }
+    
 
     private void loop() {
-        // Set the clear color
-        glClearColor(0.1f, 0.1f, 0.1f, 0.0f);
-
-        // Enable alpha blending
-        glEnable(GL_BLEND);
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
         // Initialize timing
         lastSimTime = System.nanoTime();
-        lastFpsTime = lastSimTime;
         lastTpsTime = lastSimTime;
 
-        // Main game loop
+        // Frame timing
+        long lastFrameTime = 0;
+        int frameCount = 0;
+        double currentFps = 0;
+        long lastFpsTime = System.nanoTime();
+
+        // Main loop (simulation and rendering on main thread)
         while (!window.shouldClose()) {
             long now = System.nanoTime();
 
-            // Update simulation at fixed time step, respecting pause and speed
+            // Update simulation at dynamic time step based on speed, respecting pause
             if (!engine.isPaused()) {
-                int actualSpeedFactor = engine.getSpeedFactor();
+                int speedFactor = engine.getSpeedFactor();
+                long dynamicSimStepNs = 1_000_000_000L / (BASE_TICKS_PER_SECOND * speedFactor);
 
-                // Run multiple ticks based on speed multiplier
-                for (int i = 0; i < actualSpeedFactor && now - lastSimTime >= SIM_STEP_NS; i++) {
+                // Tick at the adjusted rate
+                if (now - lastSimTime >= dynamicSimStepNs) {
                     engine.tick();
-                    lastSimTime += SIM_STEP_NS;
+                    lastSimTime += dynamicSimStepNs;
                     tickCount++;
                     gameWorld.removeDeadVillagers();
                 }
@@ -198,19 +221,35 @@ public class GameApp implements GameEngine {
             // Update input handlers
             inputHandler.update();
 
-            // Update UI
+            // Update UI (non-rendering updates)
             uiManager.update();
 
-            // Update FPS and TPS counters
-            updateFps(now);
+            // Update TPS counter
             updateTps(now);
 
             // Render frame
-            render();
-
-            // Swap buffers and poll events
+            renderManager.render(calendar, window.getWidth(), window.getHeight(), currentFps, currentTps);
             window.swapBuffers();
+
+            // Update FPS counter
+            frameCount++;
+            if (now - lastFpsTime >= 1_000_000_000L) {
+                currentFps = frameCount * 1_000_000_000.0 / (now - lastFpsTime);
+                sharedStats.updateFps(currentFps);
+                frameCount = 0;
+                lastFpsTime = now;
+            }
+
+            // Poll events (required on main thread for GLFW)
             window.pollEvents();
+            
+            // Sleep briefly to avoid busy waiting
+            try {
+                Thread.sleep(1);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
         }
 
         // Clean up renderers
@@ -219,25 +258,13 @@ public class GameApp implements GameEngine {
         uiManager.cleanup();
     }
 
-    private void updateFps(long now) {
-        frameCount++;
-        if (now - lastFpsTime >= 1_000_000_000L) {
-            currentFps = frameCount * 1_000_000_000.0 / (now - lastFpsTime);
-            frameCount = 0;
-            lastFpsTime = now;
-        }
-    }
-
     private void updateTps(long now) {
         if (now - lastTpsTime >= 1_000_000_000L) {
             currentTps = tickCount * 1_000_000_000.0 / (now - lastTpsTime);
+            sharedStats.updateTps(currentTps); // Share TPS with render thread
             tickCount = 0;
             lastTpsTime = now;
         }
-    }
-
-    public void render() {
-        renderManager.render(calendar, window.getWidth(), window.getHeight(), currentFps, currentTps);
     }
 
     // GameEngine interface implementation

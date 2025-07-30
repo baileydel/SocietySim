@@ -91,25 +91,22 @@ public class GameWorld {
         village.setGameWorld(this);
         engine.registerSystem(village);
 
-        // Add a single house building with walls
-        float houseOffsetX = 20 + random.nextFloat() * 160;
-        float houseOffsetY = 20 + random.nextFloat() * 160;
-        House house = new House("Village House", village.getX() + houseOffsetX, village.getY() + houseOffsetY, 30, 30);
-        village.addBuilding(house);
-        engine.registerSystem(house);
-        
-        // Set the game world for the house so it can generate walls
-        house.setGameWorld(this);
+        // Add a single house building with walls - use safe placement
+        House house = placeBuildingSafely(village, "Village House", 30, 30);
+        if (house != null) {
+            engine.registerSystem(house);
+            // Set the game world for the house so it can generate walls
+            house.setGameWorld(this);
+        }
 
-        // Add a single farm
-        float farmOffsetX = 20 + random.nextFloat() * 160;
-        float farmOffsetY = 20 + random.nextFloat() * 160;
-        Farm farm = new Farm(village.getX() + farmOffsetX, village.getY() + farmOffsetY, 40, 40, new WheatPlantable());
-        village.addSubArea(farm);
-        engine.registerSystem(farm);
+        // Add a single farm - use safe placement
+        Farm farm = placeFarmSafely(village, 40, 40);
+        if (farm != null) {
+            engine.registerSystem(farm);
+        }
 
         // Add multiple villagers with the Farmer role
-        int villagerCount = 5; // Create 5 villagers instead of 1
+        int villagerCount = 2; // Create 2 villagers
         for (int i = 0; i < villagerCount; i++) {
             Villager villager = new Villager(village, 8);
             villager.setJob(new FarmerJob(village));
@@ -121,6 +118,123 @@ public class GameWorld {
             addVillager(villager);
             engine.registerSystem(villager);
         }
+    }
+
+    /**
+     * Safely places a house building in a village, trying multiple positions to avoid overlaps.
+     *
+     * @param village the village to place the building in
+     * @param name the name of the building
+     * @param width the width of the building
+     * @param height the height of the building
+     * @return the placed house, or null if placement failed
+     */
+    private House placeBuildingSafely(Village village, String name, float width, float height) {
+        int maxAttempts = 50; // Try up to 50 different positions
+        float padding = 5.0f; // Minimum space between buildings
+        
+        for (int attempt = 0; attempt < maxAttempts; attempt++) {
+            // Generate random position within village bounds with padding
+            float offsetX = padding + random.nextFloat() * (village.getWidth() - width - 2 * padding);
+            float offsetY = padding + random.nextFloat() * (village.getHeight() - height - 2 * padding);
+            
+            float buildingX = village.getX() + offsetX;
+            float buildingY = village.getY() + offsetY;
+            
+            House house = new House(name, buildingX, buildingY, width, height);
+            
+            if (village.addBuilding(house)) {
+                System.out.println("Successfully placed " + name + " after " + (attempt + 1) + " attempts");
+                return house;
+            }
+        }
+        
+        System.err.println("Failed to place " + name + " after " + maxAttempts + " attempts - village may be too crowded");
+        return null;
+    }
+
+    /**
+     * Safely places a farm in a village, trying multiple positions to avoid overlaps.
+     *
+     * @param village the village to place the farm in
+     * @param width the width of the farm
+     * @param height the height of the farm
+     * @return the placed farm, or null if placement failed
+     */
+    private Farm placeFarmSafely(Village village, float width, float height) {
+        int maxAttempts = 50; // Try up to 50 different positions
+        float padding = 5.0f; // Minimum space between buildings
+        
+        for (int attempt = 0; attempt < maxAttempts; attempt++) {
+            // Generate random position within village bounds with padding
+            float offsetX = padding + random.nextFloat() * (village.getWidth() - width - 2 * padding);
+            float offsetY = padding + random.nextFloat() * (village.getHeight() - height - 2 * padding);
+            
+            float farmX = village.getX() + offsetX;
+            float farmY = village.getY() + offsetY;
+            
+            Farm farm = new Farm(farmX, farmY, width, height, new WheatPlantable());
+            
+            // Check if farm would overlap with existing buildings
+            List<Building> existingBuildings = village.getBuildings();
+            boolean wouldOverlap = false;
+            
+            for (Building building : existingBuildings) {
+                if (building.wouldOverlap(farmX, farmY, width, height)) {
+                    wouldOverlap = true;
+                    break;
+                }
+            }
+            
+            if (!wouldOverlap) {
+                village.addSubArea(farm);
+                System.out.println("Successfully placed farm after " + (attempt + 1) + " attempts");
+                return farm;
+            }
+        }
+        
+        System.err.println("Failed to place farm after " + maxAttempts + " attempts - village may be too crowded");
+        return null;
+    }
+
+    /**
+     * Safely places any building in a village, trying multiple positions to avoid overlaps.
+     * This is a general utility method that can be used for placing any type of building.
+     *
+     * @param village the village to place the building in
+     * @param building the building to place (position will be modified)
+     * @param maxAttempts maximum number of placement attempts
+     * @return true if the building was placed successfully, false otherwise
+     */
+    public boolean placeBuildingSafely(Village village, Building building, int maxAttempts) {
+        if (village == null || building == null) {
+            return false;
+        }
+        
+        float padding = 5.0f; // Minimum space between buildings
+        float width = building.getWidth();
+        float height = building.getHeight();
+        
+        for (int attempt = 0; attempt < maxAttempts; attempt++) {
+            // Generate random position within village bounds with padding
+            float offsetX = padding + random.nextFloat() * (village.getWidth() - width - 2 * padding);
+            float offsetY = padding + random.nextFloat() * (village.getHeight() - height - 2 * padding);
+            
+            float buildingX = village.getX() + offsetX;
+            float buildingY = village.getY() + offsetY;
+            
+            // Update building position
+            building.setX(buildingX);
+            building.setY(buildingY);
+            
+            if (village.addBuilding(building)) {
+                System.out.println("Successfully placed " + building.getName() + " after " + (attempt + 1) + " attempts");
+                return true;
+            }
+        }
+        
+        System.err.println("Failed to place " + building.getName() + " after " + maxAttempts + " attempts - village may be too crowded");
+        return false;
     }
 
     /**

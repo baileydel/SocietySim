@@ -5,12 +5,14 @@ import com.example.societysim.buildings.Building;
 import com.example.societysim.buildings.Village;
 import com.example.societysim.engine.CalendarSystem;
 import com.example.societysim.job.Job;
+import com.example.societysim.rendering.RenderUtils;
 import com.example.societysim.rendering.Texture;
 import com.example.societysim.rendering.TextureManager;
 import com.example.societysim.rendering.WorldRenderer;
 import com.example.societysim.tasks.LocationalTask;
 import com.example.societysim.tasks.Task;
 import com.example.societysim.tasks.WanderTask;
+import com.example.societysim.ui.Selectable;
 import com.example.societysim.ui.Tooltip;
 import com.example.societysim.ui.components.ProgressBar;
 import com.example.societysim.world.Area;
@@ -26,7 +28,7 @@ import java.util.Random;
  * Handles movement, tasks, jobs, and stats tracking.
  * Updated to support hunger-based death.
  */
-public class Villager extends Entity {
+public class Villager extends Entity implements Selectable {
     // Random number generator for movement
     private final Random random = new Random();
 
@@ -45,7 +47,7 @@ public class Villager extends Entity {
     private double happiness = 100;
 
     // Hunger constants
-    private static final double VILLAGER_HUNGER_INCREASE_RATE = 0.02; // Villagers get hungry faster
+    private static final double VILLAGER_HUNGER_INCREASE_RATE = 0.05; // Increased from 0.02 for faster testing
     private static final Vector4f DEAD_COLOR = new Vector4f(0.5f, 0.5f, 0.5f, 0.5f); // Gray color for dead villagers
 
     // Rendering properties
@@ -61,6 +63,13 @@ public class Villager extends Entity {
     private static Texture villagerTexture = null;
     private static final String VILLAGER_TEXTURE_PATH = "src/main/resources/textures/villager.png";
     private boolean useTexture = true;
+
+    /**
+     * Gets the villager texture for rendering.
+     */
+    public static Texture getVillagerTexture() {
+        return villagerTexture;
+    }
 
     /**
      * Creates a new villager in the specified village.
@@ -168,6 +177,11 @@ public class Villager extends Entity {
 
         // Use villager-specific hunger rate instead of the base entity rate
         increaseHunger(VILLAGER_HUNGER_INCREASE_RATE);
+        
+        // Debug: Log hunger levels every 200 ticks (10 seconds at 20 TPS)
+        if (age % 200 == 0) {
+            System.out.println("Villager " + this + " hunger: " + String.format("%.1f", hunger) + "%");
+        }
 
         // Check for death by hunger - call the parent method to handle death
         if (hunger >= 100) {
@@ -195,8 +209,10 @@ public class Villager extends Entity {
             if (brainTask instanceof LocationalTask) {
                 LocationalTask t = (LocationalTask) brainTask;
                 
-                targetX = t.getRequiredBuilding().getX();
-                targetY = t.getRequiredBuilding().getY();
+                // Move to center of the area instead of top-left corner
+                Area area = t.getRequiredArea();
+                targetX = area.getX() + area.getWidth() / 2;
+                targetY = area.getY() + area.getHeight() / 2;
                 
                 applyMovement();
             }
@@ -738,16 +754,6 @@ public class Villager extends Entity {
         return home;
     }
 
-    @Override
-    protected boolean hasWallCollision(float newX, float newY) {
-        // Get game world through home village
-        if (home != null && home.getGameWorld() != null) {
-            // Check collision with a small buffer around the villager
-            float size = 8.0f; // Villager collision size
-            return home.getGameWorld().hasWallCollision(newX - size/2, newY - size/2, size, size);
-        }
-        return false; // No collision if no world access
-    }
 
     @Override
     protected GameWorld getGameWorld() {
@@ -873,4 +879,47 @@ public class Villager extends Entity {
         Vector4f pulseColor = new Vector4f(destinationColor.x, destinationColor.y, destinationColor.z, 0.3f);
         renderer.renderCircle(targetX, targetY, pulseRadius, 20, pulseColor, 1.0f);
     }
+
+    // Selectable interface implementation
+    @Override
+    public String getDisplayName() {
+        return "Villager #" + getId();
+    }
+
+    @Override
+    public String getSelectionType() {
+        return "Villager";
+    }
+
+    @Override
+    public String getSelectionInfo() {
+        StringBuilder info = new StringBuilder();
+        info.append("Age: ").append(age);
+        if (currentJob != null) {
+            info.append(" | Job: ").append(currentJob.getTitle());
+        }
+        info.append(" | Hunger: ").append(String.format("%.1f", hunger));
+        if (currentTask != null) {
+            info.append(" | Task: ").append(currentTask.getName());
+        }
+        return info.toString();
+    }
+
+    /**
+     * Override collision detection to use GameWorld wall collision detection.
+     * This is crucial for proper pathfinding and movement.
+     */
+    @Override
+    protected boolean hasWallCollision(float newX, float newY) {
+        com.example.societysim.world.GameWorld world = getGameWorld();
+        if (world == null) {
+            return false; // No world, no collision
+        }
+        
+        // Check collision with a small bounding box around the villager
+        float villagerSize = this.size;
+        return world.hasWallCollision(newX - villagerSize/2, newY - villagerSize/2, 
+                                     villagerSize, villagerSize);
+    }
+
 }

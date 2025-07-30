@@ -49,22 +49,21 @@ public class CookingBehavior implements Behavior {
             return tasks; // Not enough wheat
         }
 
-        /*
-        // Find a building to cook in (not a farm)
+        // Find a building to cook in
         for (Building building : villager.getHome().getBuildings()) {
-            if (!(building instanceof Farm)) {
-                try {
-                    // Create cooking task
-                    Task cookingTask = new CookingTask(villager, building);
-                    tasks.add(new TaskWithPriority(cookingTask, COOK_PRIORITY));
-                    
-                    // Just need one cooking task
-                    break;
-                } catch (Exception e) {
-                    // Skip if there's an issue creating the task
-                }
+            // Any building can be used for cooking
+            try {
+                // Create cooking task
+                Task cookingTask = new CookingTask(villager, building);
+                tasks.add(new TaskWithPriority(cookingTask, COOK_PRIORITY));
+                
+                // Just need one cooking task
+                break;
+            } catch (Exception e) {
+                // Skip if there's an issue creating the task
+                System.err.println("Error creating cooking task: " + e.getMessage());
             }
-        }*/
+        }
         
         return tasks;
     }

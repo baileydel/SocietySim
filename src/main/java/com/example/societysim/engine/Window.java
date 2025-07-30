@@ -73,38 +73,42 @@ public class Window {
         this.uiManager = uiManager;
         this.inputHandler = inputHandler;
         this.mouseHandler = mouseHandler;
+
+        initializeWithoutContext();
     }
     
     /**
-     * Initializes GLFW and creates the window.
-     * Sets up all necessary callbacks and configurations.
-     *
-     * @throws IllegalStateException if GLFW initialization fails
-     * @throws RuntimeException if window creation fails
+     * Initializes GLFW and creates the window without making the OpenGL context current.
+     * Used for multi-threaded rendering where context will be made current on render thread.
      */
-    public void initialize() {
+    public void initializeWithoutContext() {
         // Setup an error callback
         GLFWErrorCallback.createPrint(System.err).set();
-        
+
         // Initialize GLFW
         if (!glfwInit()) {
             throw new IllegalStateException("Unable to initialize GLFW");
         }
-        
+
         // Configure GLFW
         glfwDefaultWindowHints();
         glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
         glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
-        
+
         // Create the window
         windowHandle = glfwCreateWindow(width, height, title, NULL, NULL);
+
         if (windowHandle == NULL) {
             throw new RuntimeException("Failed to create the GLFW window");
         }
-        
+
         setupCallbacks();
         centerWindow();
-        finalizeSetup();
+
+
+
+        // Make the window visible
+        glfwShowWindow(windowHandle);
     }
     
     /**
@@ -162,23 +166,7 @@ public class Window {
             );
         } // the stack frame is popped automatically
     }
-    
-    /**
-     * Finalizes window setup by making context current and showing the window.
-     */
-    private void finalizeSetup() {
-        // Make the OpenGL context current
-        glfwMakeContextCurrent(windowHandle);
-        
-        // Disable v-sync (set to 0)
-        glfwSwapInterval(0);
-        
-        // Make the window visible
-        glfwShowWindow(windowHandle);
-        
-        // Initialize OpenGL capabilities
-        GL.createCapabilities();
-    }
+
     
     /**
      * Checks if the window should close.
@@ -206,6 +194,16 @@ public class Window {
     /**
      * Destroys the window and cleans up resources.
      */
+    /**
+     * Makes this window's OpenGL context current for the calling thread.
+     * Required for multi-threaded rendering.
+     */
+    public void makeContextCurrent() {
+        glfwMakeContextCurrent(windowHandle);
+        GL.createCapabilities(); // Initialize OpenGL bindings for this thread
+    }
+    
+    
     public void destroy() {
         // Free the window callbacks and destroy the window
         org.lwjgl.glfw.Callbacks.glfwFreeCallbacks(windowHandle);
