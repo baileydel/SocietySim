@@ -104,22 +104,3 @@ There are no automated tests.
 | `P` | Progress bars |
 | `T` | Villager paths |
 | `C` | Frustum culling |
-
-## Code layout
-
-Everything is under `src/main/java/com/example/societysim/`.
-
-| Package | Contents |
-|---|---|
-| `engine` | Window, camera, simulation tick loop, calendar, keyboard and mouse input |
-| `world` | The game world and the manager that spawns trees and stones |
-| `entity` | Villagers and inventories |
-| `ai` | The brain and the behaviours that propose tasks |
-| `tasks` | Units of work: plant, harvest, cook, eat, sleep, mine, chop, wander |
-| `job` | Farmer and baker jobs |
-| `buildings` | Village, house, farm and farm plots |
-| `objects` | Trees, stones and walls |
-| `items` | Wheat, bread, apples, wood, sticks, cobblestone |
-| `pathfinding` | A* pathfinder and its grid |
-| `rendering` | Batched OpenGL renderer, shaders, text, frustum culling, debug overlay |
-| `ui` | Buttons, tooltips, selection and inventory grids |
